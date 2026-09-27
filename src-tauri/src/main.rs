@@ -49,6 +49,34 @@ fn collapse_ws(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Minimal percent-encoding for query values (oEmbed passthrough).
+fn pct_encode(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            o.push(b as char);
+        } else {
+            o.push_str(&format!("%{b:02X}"));
+        }
+    }
+    o
+}
+
+/// YouTube serves consent/bot pages to scrapers, so page-HTML discovery
+/// fails there — but its oEmbed endpoint answers directly for any watch URL.
+fn is_youtube(host: &str) -> bool {
+    matches!(
+        host.to_lowercase().as_str(),
+        "youtube.com"
+            | "www.youtube.com"
+            | "m.youtube.com"
+            | "music.youtube.com"
+            | "youtu.be"
+            | "youtube-nocookie.com"
+            | "www.youtube-nocookie.com"
+    )
+}
+
 /// value of attr `name="..."` (or '...') inside a tag slice.
 fn attr_value(tag: &str, name: &str) -> Option<String> {
     let lower = tag.to_lowercase();
@@ -181,6 +209,39 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
         .build()
         .map_err(|e| e.to_string())?;
+    // YouTube serves consent/bot pages to scrapers, so skip its HTML entirely
+    // and ask oEmbed directly — exact video titles, first try.
+    if is_youtube(parsed.host_str().unwrap_or("")) {
+        let endpoint = format!(
+            "https://www.youtube.com/oembed?url={}&format=json",
+            pct_encode(parsed.as_str())
+        );
+        if let Ok(resp) = client.get(&endpoint).send().await {
+            if let Ok(text) = resp.text().await {
+                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                    if let Some(t) = json
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .and_then(|t| {
+                            let c = collapse_ws(&decode_entities(t));
+                            if c.is_empty() {
+                                None
+                            } else {
+                                Some(c)
+                            }
+                        })
+                    {
+                        return Ok(Unfurled {
+                            title: t,
+                            site,
+                            icon: Some("https://www.youtube.com/favicon.ico".to_string()),
+                        });
+                    }
+                }
+            }
+        }
+        // fall through to the generic page fetch below (favicon etc.)
+    }
     let html = client
         .get(parsed.clone())
         .send()

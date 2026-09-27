@@ -64,8 +64,21 @@ function siteBase(site: string): string {
  * Flip site-first titles ("GitHub - user/repo") to specific-first
  * ("user/repo - GitHub"). Only fires when the leading segment is the site
  * itself, so genuine "A - B" titles are never touched.
+ * Google search URLs get their query as the title ("Godrej Vanantara…").
  */
-export function flipSiteTitle(title: string, site: string): string {
+export function flipSiteTitle(title: string, site: string, url?: string): string {
+  if (url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\./, "");
+      if (/(^|\.)google\.[a-z.]+$/i.test(host) && u.pathname === "/search") {
+        const q = u.searchParams.get("q")?.replace(/\s+/g, " ").trim();
+        if (q) return q.length > 80 ? `${q.slice(0, 80)}…` : q;
+      }
+    } catch {
+      /* fall through to segment logic */
+    }
+  }
   const t = title.trim();
   const base = siteBase(site);
   const parts = t.split(/\s+(?:-|\||–|—)\s+/);

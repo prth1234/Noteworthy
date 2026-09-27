@@ -77,7 +77,7 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
     const d = domainOf(url);
     if (block.text === "" || block.text === d || block.text === `www.${d}`) {
       savedFor.current = url;
-      onPatch({ text: flipSiteTitle(meta.title, meta.site || d), icon: meta.icon ?? undefined });
+      onPatch({ text: flipSiteTitle(meta.title, meta.site || d, url), icon: meta.icon ?? undefined });
     } else if (!block.icon && meta.icon) {
       // Named by the user, but a favicon is still worth keeping.
       savedFor.current = url;
@@ -86,7 +86,7 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
   }, [meta, url, block.text, block.icon, onPatch]);
 
   const rawTitle = block.text || meta?.title || domainOf(url);
-  const title = flipSiteTitle(rawTitle, domainOf(url));
+  const title = flipSiteTitle(rawTitle, domainOf(url), url);
 
   if (editing) {
     return (
@@ -135,7 +135,7 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
 /** Inline mention for a bare URL sitting in a text/list block. */
 export function UrlPreview({ url }: { url: string }) {
   const meta = useUnfurl(url);
-  const title = meta?.title ? flipSiteTitle(meta.title, meta.site || domainOf(url)) : domainOf(url);
+  const title = meta?.title ? flipSiteTitle(meta.title, meta.site || domainOf(url), url) : domainOf(url);
   return (
     <button
       onClick={() => void openExternal(url)}
