@@ -92,11 +92,27 @@ eq("paste-plain", decorateUrlPaste("https://example.com", "plain"), { bookmark: 
 eq("paste-nonurl", decorateUrlPaste("hello world", "ask"), { bookmark: false, suggest: false });
 
 // 7. Wrap/unwrap formatting (powers ⌘B / ⌘I / ⌘E)
-eq("wrap-sel", toggleWrap("hello world", 6, 11, "**"), { text: "hello **world**", start: 8, end: 13 });
+eq("wrap-sel", toggleWrap("hello world", 6, 11, "**"), { text: "hello **world**", start: 6, end: 15 });
 eq("unwrap-sel", toggleWrap("hello **world**", 6, 15, "**"), { text: "hello world", start: 6, end: 11 });
+eq("retoggle", toggleWrap("hello **world**", 6, 15, "**").text, "hello world");
+
+// 14. Inline formatting core (menu + shortcuts share this)
+import { inlineWrap, clearInline } from "./src/lib/inline";
+eq("iw-bold", inlineWrap("bold"), ["**", "**"]);
+eq("iw-underline", inlineWrap("underline"), ["<u>", "</u>"]);
+eq("iw-color", inlineWrap("color", "#ef4444"), [`<span style="color:#ef4444">`, "</span>"]);
+eq("iw-color-noarg", inlineWrap("color"), null);
+eq("clear-all", clearInline("a **b** and `c` and ~~d~~ and <u>e</u> and <span style=\"color:#ef4444\">f</span> and $g$", 0, 999).text, "a b and c and d and e and f and g");
+eq("clear-range", clearInline("xx **b** yy", 3, 9), { text: "xx b yy", start: 3, end: 5 });
+eq("render-u", renderInline("<u>hi</u>").includes("<u>hi</u>"), true);
+eq("render-xss", renderInline(`<img src=x onerror="1">`).includes("<img"), false);
+eq("render-span", renderInline(`<span style="color:#ef4444">r</span>`).includes(`<span style="color:#ef4444">`), true);
+eq("render-span-evil", renderInline(`<span style="color:red;position:absolute">r</span>`).includes("<span style="), false);
+eq("render-equation", renderInline(`$E=mc^2$`).includes("font-style: italic"), true);
+eq("render-money-safe", renderInline(`costs $5 and $10 today`).includes("font-style: italic"), false);
 eq("wrap-caret", toggleWrap("hi", 2, 2, "**"), { text: "hi****", start: 4, end: 4 });
-eq("wrap-italic", toggleWrap("a b", 0, 1, "*"), { text: "*a* b", start: 1, end: 2 });
-eq("wrap-code", toggleWrap("x = 1", 0, 5, "`"), { text: "`x = 1`", start: 1, end: 6 });
+eq("wrap-italic", toggleWrap("a b", 0, 1, "*"), { text: "*a* b", start: 0, end: 3 });
+eq("wrap-code", toggleWrap("x = 1", 0, 5, "`"), { text: "`x = 1`", start: 0, end: 7 });
 
 // 8. Settings defaults (incl. global quick-open)
 import { DEFAULT_SETTINGS } from "./src/lib/types";
@@ -136,7 +152,7 @@ eq("place-both", [tabIconId("fire", "dot", "both"), sidebarIconId("fire", "dot",
 eq("place-side-tabs", tabIconId("fire", "dot", "sidebar"), "dot");
 
 // 13. Link helpers (unfurl fallbacks + mention detection)
-import { isBareUrl, siteHue, flipSiteTitle } from "./src/lib/urls";
+import { isBareUrl, siteHue, flipSiteTitle, amazonSlugTitle } from "./src/lib/urls";
 eq("bare-yes", isBareUrl("https://ikea.com/a?b=1"), true);
 eq("bare-no-text", isBareUrl("see https://ikea.com"), false);
 eq("bare-no-md", isBareUrl("[a](https://ikea.com)"), false);
@@ -147,6 +163,11 @@ eq("flip-github", flipSiteTitle("GitHub - prth1234/Noteworthy", "github.com"), "
 eq("flip-untouched", flipSiteTitle("Some Article - Blog Name", "example.com"), "Some Article - Blog Name");
 eq("flip-amazon", flipSiteTitle("Amazon.in: Buy X Online", "amazon.in"), "Buy X Online - Amazon.in");
 eq("flip-google", flipSiteTitle("Google Search", "google.com", "https://www.google.com/search?q=godrej+vanantara+how+is+it&sxsrf=abc"), "godrej vanantara how is it");
+eq("amz-slug", amazonSlugTitle("https://www.amazon.in/Nestasia-PickSip40-1-2L-Lilac-Haze/dp/B0G4GP792C/ref=xyz?th=1"), "Nestasia PickSip40 1 2L Lilac Haze");
+eq("amz-slug-short", amazonSlugTitle("https://www.amazon.in/dp/B0G4GP792C"), null);
+eq("amz-flip-generic", flipSiteTitle("amazon.in", "amazon.in", "https://www.amazon.in/Nestasia-PickSip40-1-2L-Lilac-Haze/dp/B0G4GP792C"), "Nestasia PickSip40 1 2L Lilac Haze");
+eq("amz-flip-captcha", flipSiteTitle("Sorry! Something went wrong!", "amazon.in", "https://www.amazon.in/dp/B0G4GP792C"), "amazon.in");
+eq("amz-strip-suffix", flipSiteTitle("Trunativ Everyday Sweet - Amazon.in", "amazon.in", "https://www.amazon.in/dp/X"), "Trunativ Everyday Sweet");
 
 // 10. Paste detectors (tables / fenced code)
 eq("fence", detectFencedCode("```python\nprint(1)\n```"), { language: "python", code: "print(1)" });

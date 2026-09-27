@@ -15,6 +15,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "h4", label: "Heading 4", keys: "⌘ ⌥ 4", action: "Turn block into H4" },
   { id: "bold", label: "Bold", keys: "⌘ B", action: "Wrap selection in **bold**" },
   { id: "italic", label: "Italic", keys: "⌘ I", action: "Wrap selection in *italic*" },
+  { id: "underline", label: "Underline", keys: "⌘ U", action: "Wrap selection in underline" },
   { id: "inline-code", label: "Inline code", keys: "⌘ E", action: "Wrap selection in `code`" },
   { id: "code-block", label: "Code block", keys: "⌘ ⌥ C", action: "Turn block into code" },
   { id: "bullet", label: "Bulleted list", keys: "⌘ ⇧ 7", action: "Turn block into bullet" },
