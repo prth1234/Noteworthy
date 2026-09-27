@@ -117,25 +117,96 @@ export function Sidebar(p: Props) {
           Search or ask… <kbd className="ml-auto rounded bg-muted px-1 font-mono text-[10px]">⌘K</kbd>
         </Button>
       </div>
+      {/* Filter tabs: All · Favorites · custom tags · + — tags filter like Fav */}
       <div className="flex items-center gap-1 px-2 pb-1.5">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <Tooltip><TooltipTrigger asChild>
+            <Button variant={section === "all" ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0" onClick={() => setSection("all")} aria-label="All notes">
+              <RiAppsLine className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild>
+            <Button variant={section === "favs" ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0" onClick={() => setSection(section === "favs" ? "all" : "favs")} aria-label="Favorites">
+              <FavIcon id={p.favIconId} className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
+          {(p.tags ?? []).map((t) => {
+            const key = `tag:${t.id}`;
+            const active = section === key;
+            return (
+              <Tooltip key={t.id}><TooltipTrigger asChild>
+                <Button
+                  variant={active ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={() => setSection(active ? "all" : key)}
+                  aria-label={t.name}
+                >
+                  <NoteIcon id={t.icon} className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger><TooltipContent side="bottom">{t.name}</TooltipContent></Tooltip>
+            );
+          })}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Add">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" collisionPadding={8} className="w-56 p-1">
+            <DropdownMenuItem onSelect={() => p.onSearch()}>
+              <Search className="h-4 w-4" /> New / open note <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <TagIcon className="h-4 w-4" /> New tag
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="p-2" sideOffset={8}>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={quickTagName}
+                    onChange={(e) => setQuickTagName(e.target.value)}
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === "Enter" && quickTagName.trim()) {
+                        const id = p.onAddTag(quickTagName.trim());
+                        if (id) {
+                          setQuickTagName("");
+                          setSection(`tag:${id}`);
+                        } else {
+                          toast.error("A tag with that name already exists");
+                        }
+                      }
+                    }}
+                    placeholder="Tag name…"
+                    maxLength={40}
+                    aria-label="New tag name"
+                    className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60"
+                  />
+                  <Button
+                    size="sm"
+                    className="h-7 shrink-0"
+                    disabled={!quickTagName.trim()}
+                    onClick={() => {
+                      const id = p.onAddTag(quickTagName.trim());
+                      if (id) {
+                        setQuickTagName("");
+                        setSection(`tag:${id}`);
+                      } else {
+                        toast.error("A tag with that name already exists");
+                      }
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Tooltip><TooltipTrigger asChild>
-          <Button variant={section === "all" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setSection("all")} aria-label="All notes">
-            <RiAppsLine className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
-        <Tooltip><TooltipTrigger asChild>
-          <Button variant={section === "favs" ? "secondary" : "ghost"} size="icon" className="h-7 w-7" onClick={() => setSection("favs")} aria-label="Favorites">
-            <FavIcon id={p.favIconId} className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
-        <Tooltip><TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={p.onSearch} aria-label="Add note">
-            <Plus className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger><TooltipContent side="bottom">New / open note (⌘ K)</TooltipContent></Tooltip>
-        <div className="flex-1" />
-        <Tooltip><TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={p.onToggle} aria-label="Hide sidebar">
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={p.onToggle} aria-label="Hide sidebar">
             <ChevronsLeft className="h-4 w-4" />
           </Button>
         </TooltipTrigger><TooltipContent side="bottom">Hide sidebar (⌘ \)</TooltipContent></Tooltip>
@@ -303,48 +374,59 @@ export function Sidebar(p: Props) {
                             </div>
                           );
                         })()}
-                        {(p.tags ?? []).map((t) => {
-                          const has = (n.tags ?? []).includes(t.id);
-                          return (
-                            <DropdownMenuItem
-                              key={t.id}
-                              onSelect={(e) => { e.preventDefault(); p.onToggleNoteTag(n.id, t.id); }}
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Plus className="h-4 w-4" /> Add tags
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="w-56 p-1" sideOffset={8}>
+                            {(p.tags ?? []).length === 0 && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">No tags yet — create one below.</p>
+                            )}
+                            {(p.tags ?? []).map((t) => {
+                              const has = (n.tags ?? []).includes(t.id);
+                              return (
+                                <DropdownMenuItem
+                                  key={t.id}
+                                  onSelect={(e) => { e.preventDefault(); p.onToggleNoteTag(n.id, t.id); }}
+                                >
+                                  {has ? (
+                                    <Check className="h-4 w-4 text-primary" />
+                                  ) : (
+                                    <span className="w-4 shrink-0" aria-hidden />
+                                  )}
+                                  <NoteIcon id={t.icon} className="text-muted-foreground" />
+                                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                                </DropdownMenuItem>
+                              );
+                            })}
+                            <DropdownMenuSeparator />
+                            <div
+                              className="flex items-center gap-1.5 px-1.5 py-1.5"
+                              onKeyDown={(e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); }}
                             >
-                              {has ? (
-                                <Check className="h-4 w-4 text-primary" />
-                              ) : (
-                                <span className="w-4 shrink-0" aria-hidden />
-                              )}
-                              <NoteIcon id={t.icon} className="text-muted-foreground" />
-                              <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                            </DropdownMenuItem>
-                          );
-                        })}
-                        <div
-                          className="flex items-center gap-1.5 px-1.5 py-1.5"
-                          onKeyDown={(e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); }}
-                        >
-                          <input
-                            value={newTagFor === n.id ? newTagName : ""}
-                            onChange={(e) => { setNewTagFor(n.id); setNewTagName(e.target.value); }}
-                            onKeyDown={(e) => {
-                              e.stopPropagation();
-                              if (e.key === "Enter") createAndAssignTag(n.id);
-                            }}
-                            placeholder="New tag…"
-                            maxLength={40}
-                            aria-label="New tag name"
-                            className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60"
-                          />
-                          <Button
-                            size="sm"
-                            className="h-7 shrink-0"
-                            disabled={!newTagName.trim()}
-                            onClick={() => createAndAssignTag(n.id)}
-                          >
-                            Add
-                          </Button>
-                        </div>
+                              <input
+                                value={newTagFor === n.id ? newTagName : ""}
+                                onChange={(e) => { setNewTagFor(n.id); setNewTagName(e.target.value); }}
+                                onKeyDown={(e) => {
+                                  e.stopPropagation();
+                                  if (e.key === "Enter") createAndAssignTag(n.id);
+                                }}
+                                placeholder="New tag…"
+                                maxLength={40}
+                                aria-label="New tag name"
+                                className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60"
+                              />
+                              <Button
+                                size="sm"
+                                className="h-7 shrink-0"
+                                disabled={!newTagName.trim()}
+                                onClick={() => createAndAssignTag(n.id)}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive focus:bg-destructive/10 focus:text-destructive"
@@ -372,31 +454,6 @@ export function Sidebar(p: Props) {
               </ContextMenuContent>
             </ContextMenu>
           )))}
-        {(p.tags ?? []).length > 0 && (
-          <div className="mt-1 border-t border-border pt-1">
-            <div className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              Tags
-            </div>
-            {(p.tags ?? []).map((t) => {
-              const active = section === `tag:${t.id}`;
-              const count = p.notes.filter((x) => (x.tags ?? []).includes(t.id)).length;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setSection(active ? "all" : `tag:${t.id}`)}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12.5px] transition-colors",
-                    active ? "bg-accent font-medium text-accent-foreground" : "text-foreground/85 hover:bg-accent/50",
-                  )}
-                >
-                  <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                  <span className="shrink-0 rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
       <Separator />
       <div className="flex items-center gap-1 p-2">
