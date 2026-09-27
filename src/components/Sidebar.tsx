@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
 import {
   ChevronsLeft, Heart, Plus, Search, Settings as SettingsIcon,
-  Trash2, MoreHorizontal, RotateCcw, Check,
+  Trash2, MoreHorizontal, RotateCcw, Check, Pin, PinOff,
 } from "lucide-react";
 import { NOTE_ICONS, NoteIcon, FavIcon, sidebarIconId } from "@/lib/noteIcons";
+import { applyClusters } from "@/lib/tags";
 import { RiAppsLine } from "react-icons/ri";
 import { GoDot } from "react-icons/go";
-import type { Note, Settings } from "@/lib/types";
+import type { Note, Settings, Tag, FavPosition } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./ui/dropdown-menu";
 import { Separator } from "./ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
@@ -39,6 +41,12 @@ interface Props {
   favIconId: string;
   onSetIcon: (id: string, icon: string | null) => void;
   onSetDefaultIcon: (icon: string) => void;
+  tags: Tag[];
+  pinPosition: "top" | "bottom";
+  favPosition: FavPosition;
+  onTogglePin: (id: string) => void;
+  onAddTag: (name: string) => string | null;
+  onToggleNoteTag: (noteId: string, tagId: string) => void;
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
@@ -48,9 +56,11 @@ const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
 };
 
 export function Sidebar(p: Props) {
-  const [section, setSection] = useState<"all" | "favs" | "recent">("all");
+  const [section, setSection] = useState<string>("all");
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
+  const [newTagFor, setNewTagFor] = useState<string | null>(null);
+  const [newTagName, setNewTagName] = useState("");
   // Which row's ··· menu is open — its trigger stays visible while open.
   const [menuFor, setMenuFor] = useState<string | null>(null);
 
@@ -58,9 +68,24 @@ export function Sidebar(p: Props) {
     // Chronological: oldest first — brand-new notes land at the bottom.
     let ns = [...p.notes].sort((a, b) => a.updatedAt - b.updatedAt);
     if (section === "favs") ns = ns.filter((n) => n.favorite);
-    if (section === "recent") ns = [...ns].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12);
+    else if (section === "recent") ns = [...ns].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12);
+    else if (section.startsWith("tag:")) {
+      const id = section.slice(4);
+      ns = ns.filter((n) => (n.tags ?? []).includes(id));
+    } else {
+      // Main + tag views: pinned cluster outside, fav clustering inside.
+      ns = applyClusters(ns, p.pinPosition, p.favPosition);
+    }
     return ns;
-  }, [p.notes, section]);
+  }, [p.notes, section, p.pinPosition, p.favPosition]);
+
+  const createAndAssignTag = (noteId: string) => {
+    const name = newTagName.trim();
+    if (!name) return;
+    const id = p.onAddTag(name);
+    if (id) p.onToggleNoteTag(noteId, id);
+    setNewTagName("");
+  };
 
   if (p.collapsed) {
     return (
@@ -166,6 +191,20 @@ export function Sidebar(p: Props) {
                         className={cn("h-3.5 w-3.5", n.favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground")}
                       />
                     </button>
+                    <button
+                      onClick={() => p.onTogglePin(n.id)}
+                      title={n.pinned ? "Unpin" : "Pin to top"}
+                      className={cn(
+                        "flex h-[22px] w-[22px] items-center justify-center rounded transition-colors hover:bg-accent",
+                        !n.pinned && "invisible group-hover:visible",
+                      )}
+                    >
+                      {n.pinned ? (
+                        <PinOff className="h-3.5 w-3.5 fill-sky-400 text-sky-400" />
+                      ) : (
+                        <Pin className="h-3.5 w-3.5 text-muted-foreground" />
+                      )}
+                    </button>
                     <DropdownMenu open={menuFor === n.id} onOpenChange={(v) => setMenuFor(v ? n.id : null)}>
                       <DropdownMenuTrigger asChild>
                         <button
@@ -178,8 +217,13 @@ export function Sidebar(p: Props) {
                           <MoreHorizontal className="h-3.5 w-3.5" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent side="bottom" align="end" collisionPadding={8} sideOffset={4} className="w-[248px] p-2">
-                        <DropdownMenuLabel>Note icon</DropdownMenuLabel>
+                      <DropdownMenuContent side="right" align="start" collisionPadding={8} sideOffset={6} className="w-56 p-1">
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <NoteIcon id={n.icon ?? p.noteIconDefault} className="text-muted-foreground" />
+                            Note icon
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="w-[248px] p-2" sideOffset={10}>
                         <div className="grid grid-cols-7 gap-1">
                           {NOTE_ICONS.map((o) => (
                             <button
@@ -223,6 +267,8 @@ export function Sidebar(p: Props) {
                             Use
                           </Button>
                         </div>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => p.onSetIcon(n.id, null)}>
                           <RotateCcw className="h-4 w-4" /> Use app default
@@ -230,6 +276,50 @@ export function Sidebar(p: Props) {
                         <DropdownMenuItem onSelect={() => n.icon && p.onSetDefaultIcon(n.icon)} disabled={!n.icon}>
                           <Check className="h-4 w-4" /> Set current as app default
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Tags</DropdownMenuLabel>
+                        {(p.tags ?? []).map((t) => {
+                          const has = (n.tags ?? []).includes(t.id);
+                          return (
+                            <DropdownMenuItem
+                              key={t.id}
+                              onSelect={(e) => { e.preventDefault(); p.onToggleNoteTag(n.id, t.id); }}
+                            >
+                              {has ? (
+                                <Check className="h-4 w-4 text-primary" />
+                              ) : (
+                                <span className="w-4 shrink-0" aria-hidden />
+                              )}
+                              <NoteIcon id={t.icon} className="text-muted-foreground" />
+                              <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                            </DropdownMenuItem>
+                          );
+                        })}
+                        <div
+                          className="flex items-center gap-1.5 px-1.5 py-1.5"
+                          onKeyDown={(e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); }}
+                        >
+                          <input
+                            value={newTagFor === n.id ? newTagName : ""}
+                            onChange={(e) => { setNewTagFor(n.id); setNewTagName(e.target.value); }}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === "Enter") createAndAssignTag(n.id);
+                            }}
+                            placeholder="New tag…"
+                            maxLength={40}
+                            aria-label="New tag name"
+                            className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60"
+                          />
+                          <Button
+                            size="sm"
+                            className="h-7 shrink-0"
+                            disabled={!newTagName.trim()}
+                            onClick={() => createAndAssignTag(n.id)}
+                          >
+                            Add
+                          </Button>
+                        </div>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive focus:bg-destructive/10 focus:text-destructive"
@@ -247,13 +337,40 @@ export function Sidebar(p: Props) {
                 <ContextMenuItem onSelect={() => p.onFavorite(n.id)}>
                   {n.favorite ? "Remove from favorites" : "Add to favorites"}
                 </ContextMenuItem>
+                <ContextMenuItem onSelect={() => p.onTogglePin(n.id)}>
+                  {n.pinned ? "Unpin" : "Pin to top"}
+                </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem className="text-destructive focus:text-destructive" onSelect={() => p.onDelete(n.id)}>
                   <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
-          ))
+          )))}
+        {(p.tags ?? []).length > 0 && (
+          <div className="mt-1 border-t border-border pt-1">
+            <div className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Tags
+            </div>
+            {(p.tags ?? []).map((t) => {
+              const active = section === `tag:${t.id}`;
+              const count = p.notes.filter((x) => (x.tags ?? []).includes(t.id)).length;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setSection(active ? "all" : `tag:${t.id}`)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12.5px] transition-colors",
+                    active ? "bg-accent font-medium text-accent-foreground" : "text-foreground/85 hover:bg-accent/50",
+                  )}
+                >
+                  <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                  <span className="shrink-0 rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">{count}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
       <Separator />

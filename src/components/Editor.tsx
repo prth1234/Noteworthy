@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, renderInline, toggleWrap } from "@/lib/blocks";
+import { BookmarkPill, UrlPreview } from "./LinkPreview";
+import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
 import { decorateUrlPaste, domainOf } from "@/lib/urls";
 import { cn, openExternal, uid } from "@/lib/utils";
@@ -52,6 +54,7 @@ const GROUP_ORDER = ["Suggested", "Basic blocks", "Lists", "Code", "Content", "P
 function AutoText({
   value, onChange, onKeyDown, onPaste, className, placeholder,
   mono = false, noWrap = false, style, spellcheck = true, blockRef,
+  onFocus, onBlur,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -65,6 +68,8 @@ function AutoText({
   style?: React.CSSProperties;
   spellcheck?: boolean;
   blockRef?: (el: HTMLTextAreaElement | null) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
@@ -85,6 +90,8 @@ function AutoText({
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
+      onFocus={onFocus}
+      onBlur={onBlur}
       className={cn(
         "w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
         mono && "font-mono text-[0.85rem] leading-relaxed",
@@ -178,11 +185,15 @@ function BlockGlyph({ type }: { type: BlockType }) {
 /* Code block — custom component (justified: no shadcn code primitive; */
 /* needs language select + copy + line numbers as one unit)            */
 /* ------------------------------------------------------------------ */
-function CodeBlock({ block, showNumbers, defaultSize, onPatch }: {
-  block: Block; showNumbers: boolean; defaultSize: number; onPatch: (p: Partial<Block>) => void;
+function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef }: {
+  block: Block; showNumbers: boolean; defaultSize: number;
+  hint: string | undefined; onFocus: () => void; onBlur: () => void;
+  onPatch: (p: Partial<Block>) => void;
+  registerRef: (el: HTMLTextAreaElement | null) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const wrapped = !!block.wrap;
   const size = Math.min(18, Math.max(10, block.codeSize ?? defaultSize));
   const bump = (d: number) => onPatch({ codeSize: Math.min(18, Math.max(10, size + d)) });
@@ -191,34 +202,34 @@ function CodeBlock({ block, showNumbers, defaultSize, onPatch }: {
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
-  const iconBtn = "flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  const iconBtn = "flex h-5 w-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
   return (
-    <div className="code-surface group/code relative overflow-hidden rounded-lg border">
+    <div className="code-surface group/code relative rounded-lg border">
       {/* Floating toolbar — hover only, compact: language · copy · wrap · more */}
       <div
         className={cn(
-          "absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md border bg-popover/95 p-0.5 shadow-sm transition-opacity",
-          menuOpen ? "opacity-100" : "opacity-0 group-hover/code:opacity-100 focus-within:opacity-100",
+          "absolute -top-3 right-3 z-10 flex items-center gap-px rounded-md border bg-popover/95 p-px shadow-sm transition-opacity",
+          menuOpen || langOpen ? "opacity-100" : "opacity-0 group-hover/code:opacity-100 focus-within:opacity-100",
         )}
       >
-        <Select value={block.language ?? "text"} onValueChange={(v) => onPatch({ language: v })}>
-          <SelectTrigger className="h-6 w-[104px] border-0 bg-transparent text-[11px] shadow-none"><SelectValue /></SelectTrigger>
-          <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
+        <Select value={block.language ?? "text"} onValueChange={(v) => onPatch({ language: v })} open={langOpen} onOpenChange={setLangOpen}>
+          <SelectTrigger className="h-5 w-[92px] border-0 bg-transparent text-[10px] shadow-none"><SelectValue /></SelectTrigger>
+          <SelectContent className="[&_[role=option]]:py-1 [&_[role=option]]:text-xs">{LANGUAGES.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
         </Select>
         <button className={iconBtn} title="Copy" onClick={copy}>
-          {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
         </button>
         <button
           className={cn(iconBtn, wrapped && "text-primary hover:text-primary")}
           title={wrapped ? "Stop wrapping code" : "Wrap code"}
           onClick={() => onPatch({ wrap: !wrapped })}
         >
-          <WrapText className="h-3.5 w-3.5" />
+          <WrapText className="h-3 w-3" />
         </button>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <button className={iconBtn} title="More actions">
-              <MoreHorizontal className="h-3.5 w-3.5" />
+              <MoreHorizontal className="h-3 w-3" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-52">
@@ -271,8 +282,7 @@ function CodeBlock({ block, showNumbers, defaultSize, onPatch }: {
             {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-8">{i + 1}</div>)}
           </div>
         )}
-        <AutoText value={block.text} mono spellcheck={false} noWrap={!wrapped} style={{ fontSize: size, lineHeight: 1.7 }} onChange={(v) => onPatch({ text: v })}
-          onKeyDown={(e) => {
+        <AutoText value={block.text} mono spellcheck={false} noWrap={!wrapped} style={{ fontSize: size, lineHeight: 1.7 }} onChange={(v) => onPatch({ text: v })} onFocus={onFocus} onBlur={onBlur} blockRef={registerRef}          onKeyDown={(e) => {
             if (e.key === "Tab") {
               // Code blocks keep Tab as indentation instead of focus escape.
               e.preventDefault();
@@ -282,7 +292,7 @@ function CodeBlock({ block, showNumbers, defaultSize, onPatch }: {
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
           }}
-          className="flex-1 px-3 leading-6" placeholder="// code" />
+          className="code-scroll flex-1 px-3 leading-6" placeholder={hint} />
       </div>
     </div>
   );
@@ -356,9 +366,12 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
-  const [editingBookmark, setEditingBookmark] = useState<string | null>(null);
   // Layered ⌘A: first press selects the block, second selects the whole page.
   const [selectAll, setSelectAll] = useState(false);
+  // Which block's gutter menu is open — its buttons stay visible while open.
+  const [blockMenuFor, setBlockMenuFor] = useState<string | null>(null);
+  // Which text block holds the caret — drives contextual placeholders.
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -375,7 +388,8 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     setSlash(null);
     setSuggestUrl(null);
     setSelectAll(false);
-    setEditingBookmark(null);
+    setBlockMenuFor(null);
+    setFocusedId(null);
     refs.current.clear();
   }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -702,6 +716,21 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
 
   const widthCls = settings.editorWidth === "narrow" ? "max-w-[620px]" : settings.editorWidth === "wide" ? "max-w-[900px]" : "max-w-[760px]";
 
+  // Content-first placeholders: the hint renders only on a completely fresh
+  // page, or on the empty block being hovered/focused. Toggling the native
+  // placeholder attribute never changes the single-line box, so no jumping.
+  const isFresh =
+    title.trim() === "" &&
+    blocks.every((x) => x.text.trim() === "" && !x.url && x.type !== "table" && x.type !== "divider");
+  const ph = (b: Block): string | undefined =>
+    b.text === "" && (isFresh || hover === b.id || focusedId === b.id)
+      ? (PLACEHOLDER[b.type] ?? "")
+      : undefined;
+  const focusHandlers = (id: string) => ({
+    onFocus: () => setFocusedId(id),
+    onBlur: () => setFocusedId((f) => (f === id ? null : f)),
+  });
+
   return (
     <div
       className={cn("mx-auto w-full px-8 pb-32 pt-10", widthCls)}
@@ -722,14 +751,14 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
           onMouseEnter={() => setHover(b.id)}
           onMouseLeave={() => setHover((h) => (h === b.id ? null : h))}
         >
-          {/* Gutter controls */}
-          <div className={cn("absolute -left-12 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id ? "opacity-100" : "opacity-0")}>
+          {/* Gutter controls — stay visible while this block's menu is open */}
+          <div className={cn("absolute -left-12 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
               title="Add block below"
               onClick={() => insertAfter(b.id, () => emptyBlock())}
             ><Plus className="h-3.5 w-3.5" /></button>
-            <DropdownMenu>
+            <DropdownMenu open={blockMenuFor === b.id} onOpenChange={(v) => setBlockMenuFor(v ? b.id : null)}>
               <DropdownMenuTrigger asChild>
                 <button className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Block menu">
                   <GripVertical className="h-3.5 w-3.5" />
@@ -775,12 +804,13 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
             {(b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" ||
               b.type === "h4" || b.type === "h5" || b.type === "h6") && (
               <AutoText
-                value={b.text} placeholder={PLACEHOLDER[b.type]}
+                value={b.text} placeholder={ph(b)}
                 spellcheck={settings.spellcheck}
                 blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
                 onChange={(v) => handleTextChange(b.id, v)}
                 onKeyDown={(e) => handleKey(b.id, e)}
                 onPaste={(e) => handlePaste(b.id, e)}
+                {...focusHandlers(b.id)}
                 className={HEADING_CLS[b.type]}
               />
             )}
@@ -789,34 +819,38 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
                 <span className="mt-[1px] w-5 shrink-0 select-none text-right text-muted-foreground">
                   {b.type === "bullet" ? "•" : `${idx + 1}.`}
                 </span>
-                <AutoText value={b.text} placeholder={PLACEHOLDER[b.type]} spellcheck={settings.spellcheck}
+                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
                   blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)} />
+                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                  {...focusHandlers(b.id)} />
               </div>
             )}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
                 <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })}
                   className="mt-[3px]" />
-                <AutoText value={b.text} placeholder="Todo" spellcheck={settings.spellcheck}
+                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
                   blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
                   onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                  {...focusHandlers(b.id)}
                   className={cn(b.checked && "text-muted-foreground line-through")} />
               </div>
             )}
             {b.type === "quote" && (
               <div className="border-l-[3px] border-primary/50 pl-3.5">
-                <AutoText value={b.text} placeholder="Quote" spellcheck={settings.spellcheck}
+                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
                   blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
                   onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                  {...focusHandlers(b.id)}
                   className="italic text-foreground/90" />
               </div>
             )}
             {b.type === "callout" && (
               <div className="rounded-lg border bg-muted/50 px-3.5 py-2.5">
-                <AutoText value={b.text} placeholder="Callout…" spellcheck={settings.spellcheck}
+                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
                   blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)} />
+                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                  {...focusHandlers(b.id)} />
               </div>
             )}
             {b.type === "divider" && (
@@ -828,7 +862,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
               </div>
             )}
             {b.type === "code" && (
-              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} onPatch={(p) => patchBlock(b.id, p)} />
+              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} />
             )}
             {b.type === "html" && (
               <div className="overflow-hidden rounded-lg border">
@@ -841,45 +875,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
             )}
             {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} />}
             {b.type === "bookmark" && (
-              <div className="group/bm flex items-center gap-1.5">
-                {editingBookmark === b.id ? (
-                  <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-ring px-2.5 py-1">
-                    <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <input
-                      autoFocus
-                      value={b.url ?? ""}
-                      onChange={(e) => patchBlock(b.id, { url: e.target.value })}
-                      onBlur={() => setEditingBookmark(null)}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === "Enter" || e.key === "Escape") (e.target as HTMLInputElement).blur();
-                      }}
-                      placeholder="https://…"
-                      className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-                    />
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => b.url && void openExternal(b.url)}
-                    title={b.url}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-[5px] text-left text-[13px] transition-colors hover:bg-accent/70"
-                  >
-                    <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">{b.text || domainOf(b.url ?? "")}</span>
-                      <span className="text-muted-foreground"> · {domainOf(b.url ?? "")}</span>
-                    </span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                )}
-                <button
-                  onClick={() => setEditingBookmark(editingBookmark === b.id ? null : b.id)}
-                  title="Edit link"
-                  className="rounded p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/bm:opacity-100"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <BookmarkPill block={b} onPatch={(p) => patchBlock(b.id, p)} />
             )}
             {b.type === "image" && (
               <div className="overflow-hidden rounded-lg border">
@@ -893,6 +889,9 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
                 )}
               </div>
             )}
+            {/* Inline mention for bare URLs in text blocks (title unfurls live). */}
+            {(b.type === "paragraph" || b.type === "bullet" || b.type === "numbered" || b.type === "todo") &&
+              isBareUrl(b.text) && <UrlPreview url={b.text.trim()} />}
             {/* Read-only inline preview for links inside plain text is handled at export; editing stays Markdown. */}
             {(b.type === "paragraph") && b.text.includes("](") && (
               <div className="prose-sm mt-0.5 text-[0.85em] text-muted-foreground" dangerouslySetInnerHTML={{ __html: renderInline(b.text) }} />
