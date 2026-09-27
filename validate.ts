@@ -111,6 +111,9 @@ eq("rich-nested", htmlToMarkdown("<strong>a <em>b</em></strong>"), "**a *b***");
 eq("rich-br", htmlToMarkdown("a<br>b"), "a\nb");
 eq("rich-dollar-safe", htmlToMarkdown("costs $5 and $10"), "costs $5 and $10");
 eq("rich-strip", htmlToMarkdown('<div class="x">a</div><script>evil()</script>'), "a\nevil()");
+eq("rich-style-bold", htmlToMarkdown('<span style="font-weight: bold;">b</span>'), "**b**");
+eq("rich-style-italic", htmlToMarkdown('<span style="font-style: italic;">i</span>'), "*i*");
+eq("rich-style-mixed", htmlToMarkdown('<span style="font-weight: bold; color:#ef4444">x</span>'), '<span style="color:#ef4444">**x**</span>');
 eq("rich-esc", escapeHtml("<b>&"), "&lt;b&gt;&amp;");
 eq("rich-roundtrip", htmlToMarkdown(mdToHtml("Hello **bold** and `code` and $E$")), "Hello **bold** and `code` and $E$");
 

@@ -27,6 +27,59 @@ export function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * Fold style-span presentational tags (what execCommand actually emits:
+ * font-weight/font-style/text-decoration spans) into canonical b/i/u/del,
+ * preserving color/background spans. Innermost-first, looped for nesting.
+ * Also used as a one-time migration for text stored before this existed.
+ */
+export function normalizeStyleSpans(s: string): string {
+  const one = (x: string) =>
+    x.replace(
+      /<span style="([^"]*)">((?:(?!<\/?span[\s>]).)*?)<\/span>/gis,
+      (m: string, style: string, inner: string) => {
+        // Serif math spans belong to the equation rule below — leave them.
+        if (/Georgia/i.test(style)) return m;
+        let o = inner;
+        let touched = false;
+        if (/font-weight:\s*(bold|[7-9]\d\d)/i.test(style)) {
+          o = `<b>${o}</b>`;
+          touched = true;
+        }
+        if (/font-style:\s*italic/i.test(style)) {
+          o = `<i>${o}</i>`;
+          touched = true;
+        }
+        if (/underline/i.test(style)) {
+          o = `<u>${o}</u>`;
+          touched = true;
+        }
+        if (/line-through/i.test(style)) {
+          o = `<del>${o}</del>`;
+          touched = true;
+        }
+        const color = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)?.[1]?.trim();
+        const bg = style.match(/background(?:-color)?\s*:\s*([^;]+)/i)?.[1]?.trim();
+        if (bg) {
+          o = `<span style="background:${bg}">${o}</span>`;
+          touched = true;
+        } else if (color) {
+          o = `<span style="color:${color}">${o}</span>`;
+          touched = true;
+        }
+        return touched ? o : m;
+      },
+    );
+  let prev = "";
+  let out = s;
+  let guard = 0;
+  while (out !== prev && guard++ < 5) {
+    prev = out;
+    out = one(out);
+  }
+  return out;
+}
+
 export function htmlToMarkdown(html: string): string {
   let s = html;
   // 0. Normalize: drop every attribute except href / style / data-math, so
@@ -44,6 +97,9 @@ export function htmlToMarkdown(html: string): string {
   s = s.replace(/<\/(div|p|li|h[1-6]|blockquote|ul|ol)>/gi, () => "\n");
   s = s.replace(/<(div|p|li|h[1-6]|blockquote|ul|ol)>/gi, () => "");
   s = s.replace(/<br\s*\/?>/gi, () => "\n");
+  // Fold execCommand-style spans to canonical tags FIRST so the rules below
+  // see <b>/<i>/<u>. Serif math spans are skipped here (later rule → $…$).
+  s = normalizeStyleSpans(s);
   s = s.replace(/<(strong|b)>(.*?)<\/\1>/gis, (_m, _t, inner: string) => `**${inner}**`);
   s = s.replace(/<(em|i)>(.*?)<\/\1>/gis, (_m, _t, inner: string) => `*${inner}*`);
   s = s.replace(/<u>(.*?)<\/u>/gis, (_m, inner: string) => `<u>${inner}</u>`);

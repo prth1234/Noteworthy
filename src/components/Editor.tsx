@@ -14,7 +14,7 @@ import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/li
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
 import { BookmarkPill } from "./LinkPreview";
-import { RichText } from "./RichText";
+import { RichText, recordEcho, clearAllEcho } from "./RichText";
 import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
@@ -498,7 +498,9 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     setBlockMenuFor(null);
     setFocusedId(null);
     setSel(null);
+    clearAllEcho();
     refs.current.clear();
+    richRefs.current.clear();
   }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const push = useCallback((t: string, b: Block[]) => {
@@ -688,6 +690,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     if ((el.textContent ?? "") === "") el.innerHTML = "";
     autoLinkAtCaret(el);
     const md = htmlToMarkdown(el.innerHTML);
+    recordEcho(id, md);
     if (md.startsWith("/") && !md.includes(" ") && md.length <= 24) {
       setSlash({ blockId: id, query: md });
     } else if (slash?.blockId === id) {
@@ -715,6 +718,52 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       return;
     }
     const mod = e.metaKey || e.ctrlKey;
+    // Whole page selected: replace / wipe / clear it; arrows release it.
+    if (selectAll) {
+      if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        commit(title, [emptyBlock()]);
+        setSelectAll(false);
+        return;
+      }
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const nb = emptyBlock();
+        commit(title, [nb]);
+        setSelectAll(false);
+        focusBlock(nb.id, "start");
+        return;
+      }
+      if (e.key.length === 1 && !mod) {
+        e.preventDefault();
+        const nb = { ...emptyBlock("paragraph"), text: e.key };
+        recordEcho(nb.id, e.key);
+        commit(title, [nb]);
+        setSelectAll(false);
+        focusBlock(nb.id);
+        return;
+      }
+      if (e.key.startsWith("Arrow")) {
+        setSelectAll(false);
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        return;
+      }
+      return;
+    }
+    // Layered ⌘A: native press selects the block; a second press (full block
+    // already selected) selects the whole page.
+    if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+      const full = el.textContent ?? "";
+      const selected = window.getSelection()?.toString() ?? "";
+      if (full.length > 0 && selected.length >= full.length) {
+        e.preventDefault();
+        setSelectAll(true);
+      }
+      return;
+    }
     if (mod && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); applyInline(id, "bold"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); applyInline(id, "italic"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "u") { e.preventDefault(); applyInline(id, "underline"); return; }
@@ -795,7 +844,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       e.preventDefault();
       patchBlock(id, { checked: !block.checked });
     }
-  }, [applyInline, blocks, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, slash, turnInto]);
+  }, [applyInline, blocks, commit, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, selectAll, slash, title, turnInto]);
 
   const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
     const raw = e.clipboardData.getData("text/plain");
@@ -1150,7 +1199,8 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
           setSel(null);
           return;
         }
-        setSel({ blockId: id, start: 0, end: 1, x: r.left + r.width / 2, y: r.bottom });
+        // Anchor toward the selection's right end.
+        setSel({ blockId: id, start: 0, end: 1, x: r.right - 40, y: r.bottom });
       } catch {
         setSel(null);
       }

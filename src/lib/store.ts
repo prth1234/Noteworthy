@@ -20,6 +20,7 @@ import { isTauri, uid } from "./utils";
  * underneath, blocks on top" guarantee.
  */
 import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks } from "./blocks";
+import { normalizeStyleSpans } from "./rich";
 
 const LS_KEY = "noto.v1";
 
@@ -61,11 +62,23 @@ function load(): Persisted {
     // so the user never has to select-delete placeholder text again.
     let migrated = false;
     p.notes = (p.notes ?? []).map((n) => {
-      if (n.title === "Untitled" && isEffectivelyEmpty(n.body ?? "")) {
+      let body = n.body ?? "";
+      // Heal text stored before execCommand-style spans were understood.
+      // Fenced code samples are left byte-identical.
+      const parts = body.split(/(```[\s\S]*?```)/g);
+      const healed = parts
+        .map((part, i) => (i % 2 === 1 ? part : normalizeStyleSpans(part)))
+        .join("");
+      if (healed !== body) {
         migrated = true;
-        return { ...n, title: "" };
+        body = healed;
       }
-      return n;
+      let title = n.title;
+      if (title === "Untitled" && isEffectivelyEmpty(body)) {
+        migrated = true;
+        title = "";
+      }
+      return { ...n, title, body };
     });
     const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
     if (!Array.isArray(out.tags)) out.tags = [];
