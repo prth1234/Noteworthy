@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import {
   ChevronsLeft, Heart, Plus, Search, Settings as SettingsIcon,
-  Trash2, MoreHorizontal, RotateCcw, Check, Pin, PinOff,
+  Trash2, MoreHorizontal, RotateCcw, Check, Pin, PinOff, Tag as TagIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { NOTE_ICONS, NoteIcon, FavIcon, sidebarIconId } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { RiAppsLine } from "react-icons/ri";
@@ -11,8 +12,8 @@ import type { Note, Settings, Tag, FavPosition } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./ui/dropdown-menu";
 import { Separator } from "./ui/separator";
@@ -61,6 +62,7 @@ export function Sidebar(p: Props) {
   const [customText, setCustomText] = useState("");
   const [newTagFor, setNewTagFor] = useState<string | null>(null);
   const [newTagName, setNewTagName] = useState("");
+  const [quickTagName, setQuickTagName] = useState("");
   // Which row's ··· menu is open — its trigger stays visible while open.
   const [menuFor, setMenuFor] = useState<string | null>(null);
 
@@ -278,6 +280,29 @@ export function Sidebar(p: Props) {
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel>Tags</DropdownMenuLabel>
+                        {(() => {
+                          const assigned = (p.tags ?? []).filter((t) => (n.tags ?? []).includes(t.id));
+                          if (assigned.length === 0) return null;
+                          return (
+                            <div className="flex items-center px-2 pb-1.5" aria-label="Tags on this note">
+                              <div className="flex -space-x-1.5">
+                                {assigned.map((t) => (
+                                  <button
+                                    key={t.id}
+                                    title={`${t.name} — click to remove`}
+                                    onClick={() => p.onToggleNoteTag(n.id, t.id)}
+                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted transition-transform hover:scale-110 hover:border-destructive"
+                                  >
+                                    <NoteIcon id={t.icon} className="h-3.5 w-3.5" />
+                                  </button>
+                                ))}
+                              </div>
+                              <span className="ml-2 truncate text-[11px] text-muted-foreground">
+                                {assigned.map((t) => t.name).join(" · ")}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         {(p.tags ?? []).map((t) => {
                           const has = (n.tags ?? []).includes(t.id);
                           return (

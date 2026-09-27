@@ -85,11 +85,11 @@ export function SettingsDialog(p: Props) {
     p.onChange(patch);
   };
 
-  // Picking a card records it for its kind (light/dark) and activates it now.
+  // Picking a card activates it immediately (Light or Dark follows the pick).
   const pickTheme = (id: string) => {
     const kind = THEMES.find((t) => t.id === id)?.kind;
-    if (kind === "Dark") p.onChange({ theme: id, darkTheme: id });
-    else p.onChange({ theme: id, lightTheme: id });
+    if (kind === "Dark") p.onChange({ theme: id, darkTheme: id, appearance: "dark" });
+    else p.onChange({ theme: id, lightTheme: id, appearance: "light" });
   };
 
   const themeCard = (t: (typeof THEMES)[number]) => (
@@ -166,27 +166,19 @@ export function SettingsDialog(p: Props) {
             <div className="space-y-5">
               <div>
                 <h4 className="mb-2 text-sm font-semibold">Theme <Badge variant="secondary" className="ml-1">{THEMES.length}</Badge></h4>
-                <div className="mb-3 flex rounded-lg border p-0.5" role="group" aria-label="Appearance mode">
-                  {(["system", "light", "dark"] as const).map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => set({ appearance: m })}
-                      className={cn(
-                        "h-7 flex-1 rounded-md text-xs font-medium capitalize transition-colors",
-                        s.appearance === m ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Light</p>
-                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {THEMES.filter((t) => t.kind === "Light").map(themeCard)}
-                </div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dark</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {THEMES.filter((t) => t.kind === "Dark").map(themeCard)}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Light</p>
+                    <div className="space-y-2">
+                      {THEMES.filter((t) => t.kind === "Light").map(themeCard)}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dark</p>
+                    <div className="space-y-2">
+                      {THEMES.filter((t) => t.kind === "Dark").map(themeCard)}
+                    </div>
+                  </div>
                 </div>
               </div>
               <Separator />

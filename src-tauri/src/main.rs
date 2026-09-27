@@ -88,6 +88,48 @@ fn title_tag(head_lower: &str, head: &str) -> Option<String> {
     head.get(start..end).map(|s| s.to_string())
 }
 
+/// First <h1> text — rescues pages whose <title> is generic but body has one.
+fn first_h1(head_lower: &str, head: &str) -> Option<String> {
+    let i = head_lower.find("<h1")?;
+    let start = head_lower.get(i..)?.find('>')? + i + 1;
+    let end = head_lower.get(start..)?.find("</h1>")? + start;
+    let raw = head.get(start..end)?;
+    // Strip any nested tags, keep text.
+    let mut out = String::new();
+    let mut inside = false;
+    for c in raw.chars() {
+        if c == '<' {
+            inside = true;
+        } else if c == '>' {
+            inside = false;
+        } else if !inside {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// oEmbed discovery: <link rel="alternate" type="application/json+oembed" href="...">.
+/// This is how YouTube/Vimeo/etc. expose exact video titles to bots.
+fn oembed_href(head_lower: &str, head: &str) -> Option<String> {
+    let mut search = 0;
+    while let Some(rel) = head_lower.get(search..)?.find("<link") {
+        let start = search + rel;
+        let end = head_lower.get(start..)?.find('>')? + start;
+        let tag_lower = head_lower.get(start..end)?;
+        let tag = head.get(start..end)?;
+        if tag_lower.contains("alternate") && tag_lower.contains("oembed") {
+            if let Some(href) = attr_value(tag, "href") {
+                if !href.trim().is_empty() {
+                    return Some(href.trim().to_string());
+                }
+            }
+        }
+        search = end + 1;
+    }
+    None
+}
+
 /// Best favicon candidate: apple-touch-icon (usually large PNG), else any
 /// rel=icon. Returns an absolute URL; data: URLs pass through untouched.
 fn favicon(head_lower: &str, head: &str, page: &reqwest::Url) -> Option<String> {
@@ -129,7 +171,11 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Err("only http(s) URLs can be unfurled".into());
     }
-    let site = parsed.host_str().unwrap_or("").to_string();
+    let site_raw = parsed.host_str().unwrap_or("").to_string();
+    let site = site_raw
+        .strip_prefix("www.")
+        .unwrap_or(&site_raw)
+        .to_string();
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(8))
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
@@ -146,12 +192,43 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     // Bound the parse window; chars() keeps UTF-8 boundaries intact.
     let head: String = html.chars().take(100_000).collect();
     let head_lower = head.to_lowercase();
-    let raw = meta_content(&head_lower, &head, "property", "og:title")
-        .or_else(|| meta_content(&head_lower, &head, "name", "twitter:title"))
-        .or_else(|| title_tag(&head_lower, &head));
-    let title = raw
-        .map(|t| collapse_ws(&decode_entities(&t)))
-        .filter(|t| !t.is_empty());
+    let clean = |s: String| {
+        let t = collapse_ws(&decode_entities(&s));
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
+    // oEmbed first for exact media titles (YouTube etc.), then meta tags,
+    // then <title>, then first <h1> — generic brand-only titles lose.
+    let mut oembed_title: Option<String> = None;
+    if let Some(href) = oembed_href(&head_lower, &head) {
+        if let Ok(oembed_url) = parsed.join(&href) {
+            if let Ok(resp) = client.get(oembed_url).send().await {
+                if let Ok(text) = resp.text().await {
+                    if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                        oembed_title = json
+                            .get("title")
+                            .and_then(|v| v.as_str())
+                            .and_then(|t| clean(t.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    let raw = oembed_title
+        .or_else(|| meta_content(&head_lower, &head, "property", "og:title").and_then(|t| clean(t)))
+        .or_else(|| meta_content(&head_lower, &head, "name", "twitter:title").and_then(|t| clean(t)))
+        .or_else(|| title_tag(&head_lower, &head).and_then(|t| clean(t)))
+        .or_else(|| first_h1(&head_lower, &head).and_then(|t| clean(t)));
+    // Drop brand-only titles ("YouTube", "Amazon.in") — domain fallback reads better.
+    let title = raw.filter(|t| {
+        let low = t.to_lowercase();
+        !(low == site.to_lowercase()
+            || low == format!("www.{}", site.to_lowercase())
+            || low.len() < 3)
+    });
     Ok(Unfurled {
         title: title.unwrap_or_else(|| site.clone()),
         site,
@@ -223,4 +300,52 @@ fn main() {
         .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url])
         .run(tauri::generate_context!())
         .expect("error while running Noteworthy");
+}
+
+#[cfg(test)]
+mod unfurl_tests {
+    use super::*;
+
+    const FIXTURE: &str = r#"<!doctype html><html><head>
+<meta property="og:title" content="Exact Video Title">
+<meta name="twitter:title" content="Other">
+<link rel="alternate" type="application/json+oembed" href="https://www.youtube.com/oembed?url=x">
+<title>Generic - Brand</title>
+</head><body><h1>Body <b>Heading</b></h1></body></html>"#;
+
+    fn lower(s: &str) -> String {
+        s.to_lowercase()
+    }
+
+    #[test]
+    fn discovers_oembed() {
+        let h = FIXTURE.to_string();
+        let l = lower(&h);
+        assert_eq!(
+            oembed_href(&l, &h).as_deref(),
+            Some("https://www.youtube.com/oembed?url=x")
+        );
+    }
+
+    #[test]
+    fn reads_og_title() {
+        let h = FIXTURE.to_string();
+        let l = lower(&h);
+        assert_eq!(
+            meta_content(&l, &h, "property", "og:title").as_deref(),
+            Some("Exact Video Title")
+        );
+    }
+
+    #[test]
+    fn strips_nested_h1_tags() {
+        let h = FIXTURE.to_string();
+        let l = lower(&h);
+        assert_eq!(first_h1(&l, &h).map(|t| collapse_ws(&t)).as_deref(), Some("Body Heading"));
+    }
+
+    #[test]
+    fn decodes_entities() {
+        assert_eq!(decode_entities("A &amp; B &#39;C&#39;"), "A & B 'C'");
+    }
 }

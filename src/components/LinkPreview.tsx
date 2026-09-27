@@ -71,11 +71,13 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
   const savedFor = useRef("");
 
   // Persist the fetched title (and favicon) once — unless the user already named it.
+  // A bare or www-prefixed domain counts as "not yet named" and refreshes.
   useEffect(() => {
     if (!meta || !url || savedFor.current === url) return;
-    if (block.text === "" || block.text === domainOf(url)) {
+    const d = domainOf(url);
+    if (block.text === "" || block.text === d || block.text === `www.${d}`) {
       savedFor.current = url;
-      onPatch({ text: flipSiteTitle(meta.title, meta.site || domainOf(url)), icon: meta.icon ?? undefined });
+      onPatch({ text: flipSiteTitle(meta.title, meta.site || d), icon: meta.icon ?? undefined });
     } else if (!block.icon && meta.icon) {
       // Named by the user, but a favicon is still worth keeping.
       savedFor.current = url;

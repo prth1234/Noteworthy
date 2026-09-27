@@ -4,7 +4,7 @@ import {
   Globe, Plus, Trash2, ArrowUp, ArrowDown, CopyPlus, Bookmark,
   Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
   List, ListOrdered, ListTodo, TextQuote, Info, Minus, FileCode,
-  ExternalLink, Pencil, EyeOff, WrapText, MoreHorizontal, RotateCcw,
+  ExternalLink, Pencil, EyeOff, WrapText, MoreHorizontal, RotateCcw, ALargeSmall,
   Table as TableIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +19,7 @@ import { Button } from "./ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Checkbox } from "./ui/checkbox";
@@ -185,11 +186,12 @@ function BlockGlyph({ type }: { type: BlockType }) {
 /* Code block — custom component (justified: no shadcn code primitive; */
 /* needs language select + copy + line numbers as one unit)            */
 /* ------------------------------------------------------------------ */
-function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef }: {
+function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
   block: Block; showNumbers: boolean; defaultSize: number;
   hint: string | undefined; onFocus: () => void; onBlur: () => void;
   onPatch: (p: Partial<Block>) => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
+  onDelete: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -232,43 +234,52 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
               <MoreHorizontal className="h-3 w-3" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" collisionPadding={8} className="w-52">
-            <DropdownMenuItem onSelect={() => { void copy(); }}>
-              <Copy className="h-4 w-4" /> Copy
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onPatch({ wrap: !wrapped })}>
-              <WrapText className="h-4 w-4" /> {wrapped ? "Stop wrapping code" : "Wrap code"}
-            </DropdownMenuItem>
+          <DropdownMenuContent align="end" collisionPadding={8} className="w-44 p-1">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="text-xs">
+                <ALargeSmall className="h-3.5 w-3.5" /> Text size
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="p-2" sideOffset={8}>
+                {/* Live stepper: plain buttons don't dismiss the menu, so the
+                    user can tap −/+ until the size looks right. */}
+                <div className="flex items-center gap-1">
+                  <button
+                    title="Smaller"
+                    disabled={size <= 10}
+                    onClick={() => bump(-1)}
+                    className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span className="w-11 rounded bg-muted px-1 py-0.5 text-center font-mono text-[11px] tabular-nums">
+                    {size}px
+                  </span>
+                  <button
+                    title="Larger"
+                    disabled={size >= 18}
+                    onClick={() => bump(1)}
+                    className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+                {block.codeSize !== undefined && (
+                  <button
+                    onClick={() => onPatch({ codeSize: undefined })}
+                    className="mt-1 flex w-full items-center gap-1.5 rounded-sm px-1.5 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Reset ({defaultSize}px)
+                  </button>
+                )}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuSeparator />
-            {/* Live stepper: plain buttons don't dismiss the menu, so the
-                user can tap −/+ until the size looks right. */}
-            <div className="flex items-center gap-1 px-2 py-1.5">
-              <span className="flex-1 text-sm">Text size</span>
-              <button
-                title="Smaller"
-                disabled={size <= 10}
-                onClick={() => bump(-1)}
-                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-12 rounded bg-muted px-1 py-0.5 text-center font-mono text-[11px] tabular-nums">
-                {size}px
-              </span>
-              <button
-                title="Larger"
-                disabled={size >= 18}
-                onClick={() => bump(1)}
-                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            {block.codeSize !== undefined && (
-              <DropdownMenuItem onSelect={() => onPatch({ codeSize: undefined })}>
-                <RotateCcw className="h-4 w-4" /> Reset size ({defaultSize}px)
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem
+              className="text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+              onSelect={() => onDelete()}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete code block
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -862,7 +873,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
               </div>
             )}
             {b.type === "code" && (
-              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} />
+              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
             )}
             {b.type === "html" && (
               <div className="overflow-hidden rounded-lg border">
