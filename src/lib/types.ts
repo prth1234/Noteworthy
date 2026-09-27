@@ -41,6 +41,16 @@ export interface Note {
 
 export interface Folder { id: string; name: string }
 
+/** User-created organization tag (icon or emoji + name). Order = array order. */
+export interface Tag {
+  id: string;
+  name: string;
+  /** Registry icon id or raw custom emoji. */
+  icon: string;
+}
+
+export type FavPosition = "top" | "bottom" | "keep";
+
 export type SmartUrlMode = "ask" | "plain" | "link" | "bookmark" | "off";
 
 export interface Settings {
@@ -58,6 +68,7 @@ export interface Settings {
   noteIcon: string;
   favIcon: string;
   iconPlacement: "tabs" | "sidebar" | "both";
+  favPosition: FavPosition;
   globalShortcut: string;
   globalShortcutEnabled: boolean;
 }
@@ -77,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noteIcon: "apps",
   favIcon: "heart",
   iconPlacement: "tabs",
+  favPosition: "keep",
   globalShortcut: "Cmd+H",
   globalShortcutEnabled: true,
 };
