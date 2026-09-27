@@ -257,6 +257,13 @@
   }
   .dialog-enter { animation: dialog-enter 170ms cubic-bezier(0.16, 1, 0.3, 1); }
   .pop-fade { animation: fade-only 130ms ease-out; }
+  /* Rich editor placeholder: shows only via data-ph (contextual logic),
+   * occupies the normal line box — appearing never shifts layout. */
+  [contenteditable][data-ph]:empty::before {
+    content: attr(data-ph);
+    color: hsl(var(--muted-foreground) / 0.5);
+    pointer-events: none;
+  }
   /* Tab strip scrolls horizontally (trackpad/wheel) with no visible bar,
    * so the bar never grows a scrollbar row as tabs overflow. */
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }

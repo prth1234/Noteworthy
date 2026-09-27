@@ -11,7 +11,10 @@ import {
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
-import { BookmarkPill, UrlPreview } from "./LinkPreview";
+import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
+import { toast } from "sonner";
+import { BookmarkPill } from "./LinkPreview";
+import { RichText } from "./RichText";
 import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
@@ -50,6 +53,91 @@ const HEADING_CLS: Partial<Record<BlockType, string>> = {
 };
 
 const GROUP_ORDER = ["Suggested", "Basic blocks", "Lists", "Code", "Content", "Productivity"];
+
+/* Rich-text caret helpers (contentEditable surface) */
+function placeCaret(el: HTMLElement, pos: "start" | "end") {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(pos === "start");
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function caretTextOffset(el: HTMLElement): number | null {
+  const s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !s.isCollapsed || !el.contains(s.anchorNode)) return null;
+  const r = s.getRangeAt(0).cloneRange();
+  r.selectNodeContents(el);
+  try {
+    r.setEnd(s.anchorNode!, s.anchorOffset);
+  } catch {
+    return null;
+  }
+  return r.toString().length;
+}
+
+function insertHtmlAtCaret(html: string) {
+  const s = window.getSelection();
+  if (!s || s.rangeCount === 0) return;
+  const range = s.getRangeAt(0);
+  range.deleteContents();
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
+  const frag = document.createDocumentFragment();
+  while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+  range.insertNode(frag);
+  range.collapse(false);
+  s.removeAllRanges();
+  s.addRange(range);
+}
+
+/** Replace <CODE>/<U>/etc wrappers with their bare contents (clear-format helper). */
+function unwrapRich(el: HTMLElement, tags: string[]) {
+  const lower = new Set(tags.map((t) => t.toLowerCase()));
+  el.querySelectorAll(tags.join(",")).forEach((node) => {
+    if (!lower.has(node.tagName.toLowerCase())) return;
+    const parent = node.parentNode;
+    if (!parent) return;
+    while (node.firstChild) parent.insertBefore(node.firstChild, node);
+    parent.removeChild(node);
+  });
+}
+
+function unwrapMathSpans(el: HTMLElement) {
+  el.querySelectorAll('span[data-math]').forEach((node) => {
+    const parent = node.parentNode;
+    if (!parent) return;
+    while (node.firstChild) parent.insertBefore(node.firstChild, node);
+    parent.removeChild(node);
+  });
+}
+
+/** Turn a just-typed trailing [label](url) into a real link element. */
+function autoLinkAtCaret(el: HTMLElement): boolean {
+  const s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !s.isCollapsed) return false;
+  const node = s.anchorNode;
+  if (!node || node.nodeType !== Node.TEXT_NODE) return false;
+  const upto = (node.textContent ?? "").slice(0, s.anchorOffset);
+  const m = upto.match(/\[([^\]]+)\]\((https?:[^)\s]+)\)$/);
+  if (!m) return false;
+  const range = document.createRange();
+  range.setStart(node, upto.length - m[0].length);
+  range.setEnd(node, upto.length);
+  range.deleteContents();
+  const a = document.createElement("a");
+  a.href = m[2];
+  a.textContent = m[1];
+  range.insertNode(a);
+  const after = document.createRange();
+  after.setStartAfter(a);
+  after.collapse(true);
+  s.removeAllRanges();
+  s.addRange(after);
+  return true;
+}
 
 /* ------------------------------------------------------------------ */
 /* Auto-growing textarea used by every text-ish block                  */
@@ -392,6 +480,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   const lastMouse = useRef<{ x: number; y: number } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
+  const richRefs = useRef(new Map<string, HTMLDivElement>());
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Consumes the keystroke already in flight when a / pick is confirmed,
   // so it can't ALSO trigger block creation via a stale handler closure.
@@ -433,11 +522,18 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
 
   const focusBlock = useCallback((id: string, caret: "start" | "end" = "end") => {
     requestAnimationFrame(() => {
-      const el = refs.current.get(id);
-      if (!el) return;
-      el.focus();
-      const pos = caret === "end" ? el.value.length : 0;
-      try { el.setSelectionRange(pos, pos); } catch { /* noop */ }
+      const ta = refs.current.get(id);
+      if (ta) {
+        ta.focus();
+        const pos = caret === "end" ? ta.value.length : 0;
+        try { ta.setSelectionRange(pos, pos); } catch { /* noop */ }
+        return;
+      }
+      const rd = richRefs.current.get(id);
+      if (rd) {
+        rd.focus();
+        try { placeCaret(rd, caret); } catch { /* noop */ }
+      }
     });
   }, []);
 
@@ -467,6 +563,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   }) => {
     const seed = opts?.seed ?? {};
     const fallbackTable = { headers: ["Name", "Value"], rows: [["", ""]] };
+    const resetText = opts?.clearText ? (seed.text ?? "") : undefined;
     setBlocks((prev) => {
       const next = prev.map((b) => {
         if (b.id !== id) return b;
@@ -484,6 +581,14 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       return next;
     });
     setSlash(null);
+    if (resetText !== undefined) {
+      // The rich surface is uncontrolled: explicitly reset its DOM, since the
+      // focused-skip reconciliation would otherwise keep showing stale text.
+      requestAnimationFrame(() => {
+        const el = richRefs.current.get(id);
+        if (el) el.innerHTML = renderInline(resetText);
+      });
+    }
     focusBlock(id, opts?.focus ?? "end");
   }, [focusBlock, push, title]);
 
@@ -576,28 +681,179 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     });
   }, [focusBlock, push, title]);
 
-  const handleTextChange = useCallback((id: string, v: string) => {
-    if (selectAll) return; // page-level selection consumes typing via keydown
-    // Slash trigger
-    if (v.startsWith("/") && !v.includes(" ") && v.length <= 24) {
-      setSlash({ blockId: id, query: v });
+  /** Serialize a rich block and pick up "/" slash state. */
+  const handleRichInput = useCallback((id: string) => {
+    const el = richRefs.current.get(id);
+    if (!el) return;
+    if ((el.textContent ?? "") === "") el.innerHTML = "";
+    autoLinkAtCaret(el);
+    const md = htmlToMarkdown(el.innerHTML);
+    if (md.startsWith("/") && !md.includes(" ") && md.length <= 24) {
+      setSlash({ blockId: id, query: md });
     } else if (slash?.blockId === id) {
       setSlash(null);
     }
-    // Markdown shortcut: "# " → heading etc. (fires once, at the space)
-    if (/(^|\n)(#{1,6}|```\w*|>\s|-\s\[\s\]\s|-\s|\*\s|\d+\.\s|---+)\s?$/.test(v) || markdownShortcut(v)) {
-      const sc = markdownShortcut(v);
-      if (sc && v.trim() !== "" && !v.startsWith("/")) {
-        setBlocks((prev) => {
-          const next = prev.map((b) => (b.id === id ? { ...b, type: sc.type, text: sc.rest, ...sc.extra } : b));
-          push(title, next);
-          return next;
-        });
+    patchBlock(id, { text: md });
+  }, [patchBlock, slash]);
+
+  const handleRichKey = useCallback((id: string, e: React.KeyboardEvent<HTMLDivElement>) => {
+    const el = richRefs.current.get(id);
+    if (!el) return;
+    const block = blocks.find((b) => b.id === id);
+    if (!block) return;
+    if (slashGuard.current) {
+      slashGuard.current = false;
+      e.preventDefault();
+      return;
+    }
+    if (slash?.blockId === id && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) {
+      if (e.key !== "Escape") e.preventDefault();
+      return;
+    }
+    if (e.key === "Escape" && sel?.blockId === id) {
+      setSel(null);
+      return;
+    }
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); applyInline(id, "bold"); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); applyInline(id, "italic"); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "u") { e.preventDefault(); applyInline(id, "underline"); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "e") { e.preventDefault(); applyInline(id, "code"); return; }
+    if (mod && e.shiftKey && e.code === "KeyK") { e.preventDefault(); void richLink(id); return; }
+    if (mod && e.altKey && ["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
+      e.preventDefault();
+      turnInto(id, (["h1", "h2", "h3", "h4"] as BlockType[])[Number(e.code.slice(5)) - 1]);
+      focusBlock(id);
+      return;
+    }
+    if (mod && e.altKey && e.code === "KeyC") { e.preventDefault(); turnInto(id, "code"); focusBlock(id); return; }
+    if (mod && e.altKey && e.code === "KeyT") { e.preventDefault(); turnInto(id, "todo"); focusBlock(id); return; }
+    if (mod && e.altKey && e.code === "KeyQ") { e.preventDefault(); turnInto(id, "quote"); focusBlock(id); return; }
+    if (mod && e.shiftKey && e.code === "Digit7") { e.preventDefault(); turnInto(id, "bullet"); focusBlock(id); return; }
+    if (mod && e.shiftKey && e.code === "Digit8") { e.preventDefault(); turnInto(id, "numbered"); focusBlock(id); return; }
+    // Markdown shortcut on Space ("# " → heading, "- " → bullet, …).
+    if (e.key === " ") {
+      const text = el.textContent ?? "";
+      const sc = markdownShortcut(`${text} `);
+      if (sc && text.trim() !== "" && !text.startsWith("/")) {
+        e.preventDefault();
+        morphBlock(id, sc.type, { seed: { text: sc.rest, ...sc.extra }, focus: "end" });
+        focusBlock(id);
         return;
       }
     }
-    patchBlock(id, { text: v });
-  }, [patchBlock, push, selectAll, slash, title]);
+    const commitMd = () => {
+      const md = htmlToMarkdown(el.innerHTML);
+      patchBlock(id, { text: md });
+      return md;
+    };
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      const text = commitMd();
+      if (text === "" && block.type !== "paragraph" && block.type !== "code") {
+        turnInto(id, "paragraph");
+        focusBlock(id);
+        return;
+      }
+      insertAfter(id, () => emptyBlock(block.type === "numbered" || block.type === "bullet" || block.type === "todo" ? block.type : "paragraph"));
+    } else if (e.key === "Backspace") {
+      const off = caretTextOffset(el);
+      const len = el.textContent?.length ?? 0;
+      if (off === 0) {
+        const text = commitMd();
+        if (text === "" && blocks.length > 1) {
+          e.preventDefault();
+          deleteBlock(id);
+        } else if (text !== "" && block.type !== "paragraph") {
+          e.preventDefault();
+          turnInto(id, "paragraph");
+          focusBlock(id);
+        } else if (text === "") {
+          // let the block empty out naturally
+        } else {
+          // merge with previous block could go here; default: move focus up
+          e.preventDefault();
+          commitMd();
+          moveFocus(id, -1);
+        }
+      } else if (off === null || len === 0) {
+        // fall through to native behavior
+      }
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const off = caretTextOffset(el);
+      const len = el.textContent?.length ?? 0;
+      if (e.key === "ArrowDown" && off !== null && off >= len) {
+        if (moveFocus(id, 1)) e.preventDefault();
+      } else if (e.key === "ArrowUp" && off === 0) {
+        if (moveFocus(id, -1)) e.preventDefault();
+      }
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      const lvl = Math.min(4, Math.max(0, (block.level ?? 0) + (e.shiftKey ? -1 : 1)));
+      patchBlock(id, { level: lvl });
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && block.type === "todo") {
+      e.preventDefault();
+      patchBlock(id, { checked: !block.checked });
+    }
+  }, [applyInline, blocks, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, slash, turnInto]);
+
+  const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
+    const raw = e.clipboardData.getData("text/plain");
+    if (!raw) return;
+    e.preventDefault();
+    const text = raw.replace(/\r\n?/g, "\n");
+    const block = blocks.find((b) => b.id === id);
+    const isList = !!block && (block.type === "bullet" || block.type === "numbered" || block.type === "todo");
+
+    const fence = detectFencedCode(text);
+    if (fence) {
+      morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+      return;
+    }
+    const table = detectTable(text);
+    if (table) {
+      morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
+      return;
+    }
+    const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
+    const url = text.trim();
+    if (bookmark && !isList) {
+      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
+      return;
+    }
+    const el = richRefs.current.get(id);
+    if (bookmark && isList && el) {
+      el.focus();
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+      patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
+      if (settings.smartUrl === "ask") setSuggestUrl({ blockId: id, url });
+      return;
+    }
+    if (suggest) setSuggestUrl({ blockId: id, url });
+    // Plain insert: bare URLs become real links so they stay clickable.
+    if (el) {
+      el.focus();
+      if (isBareUrl(text)) {
+        insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+      } else {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          range.deleteContents();
+          const frag = document.createDocumentFragment();
+          text.split("\n").forEach((line, i, arr) => {
+            frag.appendChild(document.createTextNode(line));
+            if (i < arr.length - 1) frag.appendChild(document.createElement("br"));
+          });
+          range.insertNode(frag);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+      patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
+    }
+  }, [blocks, morphBlock, patchBlock, settings.smartUrl]);
 
   const handleKey = useCallback((id: string, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const block = blocks.find((b) => b.id === id);
@@ -774,29 +1030,134 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     setSel({ blockId: id, start: s, end: e, x: m?.x ?? r.left + 120, y: m?.y ?? r.top });
   }, [blocks, selectAll]);
 
-  const applyInline = useCallback((blockId: string, kind: InlineKind, arg?: string) => {
-    const el = refs.current.get(blockId);
+  function applyInline(blockId: string, kind: InlineKind, arg?: string) {
+    // Rich surface: native ops keep WYSIWYG + selection alive.
+    const el = richRefs.current.get(blockId);
     if (!el) return;
-    const s = el.selectionStart, e = el.selectionEnd;
-    if (s === e) return;
-    let r: { text: string; start: number; end: number };
-    if (kind === "clear") {
-      r = clearInline(el.value, s, e);
-    } else {
-      const wrap = inlineWrap(kind, arg);
-      if (!wrap) return;
-      r = toggleWrap(el.value, s, e, wrap[0], wrap[1]);
+    el.focus();
+    try {
+      document.execCommand("styleWithCSS", false, "true");
+    } catch {
+      /* older engines ignore this; ops below still work */
     }
-    patchBlock(blockId, { text: r.text });
-    setSel((prev) => (prev ? { ...prev, start: r.start, end: r.end } : prev));
-    requestAnimationFrame(() => {
-      const target = refs.current.get(blockId);
-      if (target) {
-        target.focus();
-        try { target.setSelectionRange(r.start, r.end); } catch { /* noop */ }
+    if (kind === "clear") {
+      unwrapRich(el, ["CODE"]);
+      unwrapMathSpans(el);
+      try {
+        document.execCommand("removeFormat");
+      } catch {
+        /* noop */
       }
-    });
-  }, [patchBlock]);
+    } else if (kind === "bold") {
+      try {
+        document.execCommand("bold");
+      } catch {
+        /* noop */
+      }
+    } else if (kind === "italic") {
+      try {
+        document.execCommand("italic");
+      } catch {
+        /* noop */
+      }
+    } else if (kind === "underline") {
+      try {
+        document.execCommand("underline");
+      } catch {
+        /* noop */
+      }
+    } else if (kind === "strike") {
+      try {
+        document.execCommand("strikeThrough");
+      } catch {
+        /* noop */
+      }
+    } else if (kind === "code" || kind === "equation") {
+      const t = window.getSelection()?.toString() ?? "";
+      if (!t) return;
+      const tag = kind === "code" ? `<code>${escapeHtml(t)}</code>` : `<span data-math="1">${escapeHtml(t)}</span>`;
+      try {
+        document.execCommand("insertHTML", false, tag);
+      } catch {
+        /* noop */
+      }
+    } else if (kind === "color" || kind === "bg") {
+      // Unwrap existing color spans first so re-coloring never nests.
+      const s = window.getSelection();
+      if (!s || s.rangeCount === 0 || s.isCollapsed || !arg) return;
+      const holder = document.createElement("div");
+      holder.appendChild(s.getRangeAt(0).cloneContents());
+      const clean = holder.innerHTML.replace(/<\/?span\b[^>]*>/gi, "");
+      const prop = kind === "color" ? `color:${arg}` : `background:${arg}`;
+      insertHtmlAtCaret(`<span style="${prop}">${clean}</span>`);
+    } else {
+      return;
+    }
+    patchBlock(blockId, { text: htmlToMarkdown(el.innerHTML) });
+  }
+
+  async function richLink(id: string) {
+    const el = richRefs.current.get(id);
+    if (!el) return;
+    el.focus();
+    let href = "";
+    try {
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (/^https?:\/\//i.test(clip)) href = clip;
+    } catch {
+      /* clipboard unavailable */
+    }
+    if (!href) {
+      toast.info("Copy a URL first, then ⌘⇧K");
+      return;
+    }
+    const t = window.getSelection()?.toString() || href;
+    try {
+      document.execCommand("insertHTML", false, `<a href="${escapeHtml(href)}">${escapeHtml(t)}</a>`);
+    } catch {
+      /* noop */
+    }
+    patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
+  }
+
+  // Global selection tracking: any collapse/move anywhere dismisses or moves
+  // the format menu, so it can never go stale on another block's selection.
+  useEffect(() => {
+    const onSelChange = () => {
+      if (selectAll) return;
+      const s = window.getSelection();
+      if (!s || s.rangeCount === 0 || s.isCollapsed) {
+        setSel(null);
+        return;
+      }
+      const anchor = s.anchorNode as Node | null;
+      const host = anchor instanceof Element
+        ? anchor.closest?.("[data-rich-block]")
+        : anchor?.parentElement?.closest?.("[data-rich-block]");
+      const id = (host as HTMLElement | null)?.dataset?.richBlock;
+      if (!id) {
+        setSel(null);
+        return;
+      }
+      const block = blocks.find((b) => b.id === id);
+      if (!block || !TEXT_BLOCK_TYPES.has(block.type)) {
+        setSel(null);
+        return;
+      }
+      try {
+        const r = s.getRangeAt(0).getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) {
+          setSel(null);
+          return;
+        }
+        setSel({ blockId: id, start: 0, end: 1, x: r.left + r.width / 2, y: r.bottom });
+      } catch {
+        setSel(null);
+      }
+    };
+    document.addEventListener("selectionchange", onSelChange);
+    return () => document.removeEventListener("selectionchange", onSelChange);
+  }, [selectAll, blocks]);
 
   // Dismiss the format menu on any scroll (it is viewport-anchored).
   useEffect(() => {
@@ -878,14 +1239,15 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
           <div className="py-[3px]" style={b.level ? { paddingLeft: b.level * 24 } : undefined}>
             {(b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" ||
               b.type === "h4" || b.type === "h5" || b.type === "h6") && (
-              <AutoText
-                value={b.text} placeholder={ph(b)}
+              <RichText
+                blockId={b.id} text={b.text} hint={ph(b)}
                 spellcheck={settings.spellcheck}
-                blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                onChange={(v) => handleTextChange(b.id, v)}
-                onKeyDown={(e) => handleKey(b.id, e)}
-                onPaste={(e) => handlePaste(b.id, e)}
+                registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                onInput={() => handleRichInput(b.id)}
+                onKeyDown={(e) => handleRichKey(b.id, e)}
+                onPaste={(e) => handleRichPaste(b.id, e)}
                 {...focusHandlers(b.id)}
+                onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
                 className={HEADING_CLS[b.type]}
               />
             )}
@@ -894,38 +1256,52 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
                 <span className="mt-[1px] w-5 shrink-0 select-none text-right text-muted-foreground">
                   {b.type === "bullet" ? "•" : `${idx + 1}.`}
                 </span>
-                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
-                  blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
-                  {...focusHandlers(b.id)} />
+                <RichText
+                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={() => handleRichInput(b.id)}
+                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
+                  {...focusHandlers(b.id)}
+                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                />
               </div>
             )}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
                 <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })}
                   className="mt-[3px]" />
-                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
-                  blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                <RichText
+                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={() => handleRichInput(b.id)}
+                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
+                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
                   className={cn(b.checked && "text-muted-foreground line-through")} />
               </div>
             )}
             {b.type === "quote" && (
               <div className="border-l-[3px] border-primary/50 pl-3.5">
-                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
-                  blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
+                <RichText
+                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={() => handleRichInput(b.id)}
+                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
+                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
                   className="italic text-foreground/90" />
               </div>
             )}
             {b.type === "callout" && (
               <div className="rounded-lg border bg-muted/50 px-3.5 py-2.5">
-                <AutoText value={b.text} placeholder={ph(b)} spellcheck={settings.spellcheck}
-                  blockRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }}
-                  onChange={(v) => handleTextChange(b.id, v)} onKeyDown={(e) => handleKey(b.id, e)} onPaste={(e) => handlePaste(b.id, e)}
-                  {...focusHandlers(b.id)} />
+                <RichText
+                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={() => handleRichInput(b.id)}
+                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
+                  {...focusHandlers(b.id)}
+                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                />
               </div>
             )}
             {b.type === "divider" && (
@@ -964,13 +1340,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
                 )}
               </div>
             )}
-            {/* Inline mention for bare URLs in text blocks (title unfurls live). */}
-            {(b.type === "paragraph" || b.type === "bullet" || b.type === "numbered" || b.type === "todo") &&
-              isBareUrl(b.text) && <UrlPreview url={b.text.trim()} />}
-            {/* Read-only inline preview for links inside plain text is handled at export; editing stays Markdown. */}
-            {(b.type === "paragraph") && b.text.includes("](") && (
-              <div className="prose-sm mt-0.5 text-[0.85em] text-muted-foreground" dangerouslySetInnerHTML={{ __html: renderInline(b.text) }} />
-            )}
+            {/* Links now render inline in the rich surface itself. */}
           </div>
 
           {/* Slash popup — opens upward when the block sits near the viewport bottom */}
