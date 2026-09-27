@@ -154,7 +154,7 @@ export function Sidebar(p: Props) {
               <Plus className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" collisionPadding={8} className="w-56 p-1">
+          <DropdownMenuContent side="right" align="start" collisionPadding={8} sideOffset={6} className="w-56 p-1">
             <DropdownMenuItem onSelect={() => p.onSearch()}>
               <Search className="h-4 w-4" /> New / open note <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
             </DropdownMenuItem>
@@ -362,21 +362,18 @@ export function Sidebar(p: Props) {
                                     key={t.id}
                                     title={`${t.name} — click to remove`}
                                     onClick={() => p.onToggleNoteTag(n.id, t.id)}
-                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted transition-transform hover:scale-110 hover:border-destructive"
+                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted hover:border-foreground"
                                   >
                                     <NoteIcon id={t.icon} className="h-3.5 w-3.5" />
                                   </button>
                                 ))}
                               </div>
-                              <span className="ml-2 truncate text-[11px] text-muted-foreground">
-                                {assigned.map((t) => t.name).join(" · ")}
-                              </span>
                             </div>
                           );
                         })()}
                         <DropdownMenuSub>
                           <DropdownMenuSubTrigger>
-                            <Plus className="h-4 w-4" /> Add tags
+                            <Plus className="h-4 w-4" /> Assign Tag
                           </DropdownMenuSubTrigger>
                           <DropdownMenuSubContent className="w-56 p-1" sideOffset={8}>
                             {(p.tags ?? []).length === 0 && (

@@ -136,13 +136,17 @@ eq("place-both", [tabIconId("fire", "dot", "both"), sidebarIconId("fire", "dot",
 eq("place-side-tabs", tabIconId("fire", "dot", "sidebar"), "dot");
 
 // 13. Link helpers (unfurl fallbacks + mention detection)
-import { isBareUrl, siteHue } from "./src/lib/urls";
+import { isBareUrl, siteHue, flipSiteTitle } from "./src/lib/urls";
 eq("bare-yes", isBareUrl("https://ikea.com/a?b=1"), true);
 eq("bare-no-text", isBareUrl("see https://ikea.com"), false);
 eq("bare-no-md", isBareUrl("[a](https://ikea.com)"), false);
 eq("hue-range", siteHue("ikea.com") >= 0 && siteHue("ikea.com") < 360, true);
 eq("hue-stable", siteHue("ikea.com") === siteHue("ikea.com"), true);
 eq("domain-strip", domainOf("https://www.amazon.in/dp/X?th=1"), "amazon.in");
+eq("flip-github", flipSiteTitle("GitHub - prth1234/Noteworthy", "github.com"), "prth1234/Noteworthy - GitHub");
+eq("flip-untouched", flipSiteTitle("Some Article - Blog Name", "example.com"), "Some Article - Blog Name");
+eq("flip-amazon", flipSiteTitle("Amazon.in: Buy X Online", "amazon.in"), "Buy X Online - Amazon.in");
+eq("flip-google", flipSiteTitle("Google Search", "google.com", "https://www.google.com/search?q=godrej+vanantara+how+is+it&sxsrf=abc"), "godrej vanantara how is it");
 
 // 10. Paste detectors (tables / fenced code)
 eq("fence", detectFencedCode("```python\nprint(1)\n```"), { language: "python", code: "print(1)" });
