@@ -131,10 +131,12 @@ export function toggleWrap(text: string, start: number, end: number, before: str
   if (start === end) {
     return { text: text.slice(0, start) + before + after + text.slice(end), start: start + before.length, end: start + before.length };
   }
+  // Wrap AND expand the selection to cover the markers, so pressing the
+  // shortcut again sees the markers and unwraps instead of stacking more.
   return {
     text: text.slice(0, start) + before + sel + after + text.slice(end),
-    start: start + before.length,
-    end: end + before.length,
+    start,
+    end: end + before.length + after.length,
   };
 }
 
@@ -146,6 +148,17 @@ export function renderInline(text: string): string {
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;!?]|$)/g, "$1<em>$2</em>");
   out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, `<a href="$2" class="underline decoration-primary/40 underline-offset-2">$1</a>`);
   out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)(?![^<]*>)/g, `$1<a href="$2" class="underline decoration-primary/40 underline-offset-2">$2</a>`);
+  // Equations ($…$, tight): math-styled text.
+  out = out.replace(
+    /\$(?!\s)([^$\n]+?)(?<!\s)\$/g,
+    `<span style="font-family: Georgia, 'Times New Roman', serif; font-style: italic; background: hsl(var(--muted)); border-radius: 4px; padding: 0 4px;">$1</span>`,
+  );
+  // Restore formatter-produced safe tags (u, mark, single-prop color spans).
+  // Everything else stays escaped: no script/style handlers can pass through.
+  out = out
+    .replace(/&lt;(\/?)(u|mark)&gt;/g, "<$1$2>")
+    .replace(/&lt;span style="((?:color|background(?:-color)?):\s*[a-zA-Z0-9#(), .%]+)"&gt;/g, '<span style="$1">')
+    .replace(/&lt;\/span&gt;/g, "</span>");
   return out;
 }
 

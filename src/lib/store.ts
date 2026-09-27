@@ -214,12 +214,13 @@ export function useStore() {
   }, [patch, persisted.tags, persisted.notes]);
 
   const toggleNoteTag = useCallback((noteId: string, tagId: string) => {
+    // Metadata only: updatedAt is untouched so (un)tagging never reorders notes.
     patch((p) => ({
       ...p,
       notes: p.notes.map((n) => {
         if (n.id !== noteId) return n;
         const tags = n.tags ?? [];
-        return { ...n, tags: tags.includes(tagId) ? tags.filter((t) => t !== tagId) : [...tags, tagId], updatedAt: Date.now() };
+        return { ...n, tags: tags.includes(tagId) ? tags.filter((t) => t !== tagId) : [...tags, tagId] };
       }),
     }));
   }, [patch]);

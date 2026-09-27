@@ -47,7 +47,41 @@ export function unfurlUrl(url: string): Promise<Unfurled | null> {
   return p;
 }
 
-/** Deterministic hue per domain for offline letter tiles. */
+/**
+ * Amazon blocks scrapers, but product URLs carry a readable slug:
+ * /Nestasia-PickSip40-1-2L-Lilac-Haze/dp/B0G4GP792C/ → product words.
+ */
+export function amazonSlugTitle(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!/(^|\.)amazon\.[a-z.]+$/i.test(u.hostname)) return null;
+    const segs = u.pathname.split("/").filter(Boolean);
+    const dp = segs.findIndex((s) => /^(dp|gp|product|aw)$/i.test(s));
+    let slug = "";
+    if (dp > 0) slug = segs[dp - 1] ?? "";
+    else {
+      const asin = segs.findIndex((s) => /^[A-Z0-9]{10}$/.test(s));
+      if (asin > 0) slug = segs[asin - 1] ?? "";
+    }
+    if (!slug || /^[A-Z0-9]{10}$/.test(slug) || /^(gp|dp|product|aw|d)$/i.test(slug)) return null;
+    const words = slug.replace(/[_+]+/g, " ").replace(/-+/g, " ").replace(/\s+/g, " ").trim();
+    if (words.length < 4) return null;
+    return words.length > 90 ? `${words.slice(0, 90)}…` : words;
+  } catch {
+    return null;
+  }
+}
+
+/** A title carrying zero information (brand-only, captcha page, empty). */
+function isGenericTitle(t: string, site: string): boolean {
+  if (!t) return true;
+  const low = t.toLowerCase();
+  return (
+    low === site.toLowerCase() ||
+    low === `www.${site.toLowerCase()}` ||
+    /sorry|something went wrong|captcha|robot check|verify you are|enter the characters/i.test(t)
+  );
+}
 export function siteHue(domain: string): number {
   let h = 0;
   for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) % 360;
@@ -74,6 +108,16 @@ export function flipSiteTitle(title: string, site: string, url?: string): string
       if (/(^|\.)google\.[a-z.]+$/i.test(host) && u.pathname === "/search") {
         const q = u.searchParams.get("q")?.replace(/\s+/g, " ").trim();
         if (q) return q.length > 80 ? `${q.slice(0, 80)}…` : q;
+      }
+      // Amazon walls off scrapers: a useless title falls back to the product
+      // slug baked into the URL; a successful fetch just loses its store suffix.
+      if (/(^|\.)amazon\.[a-z.]+$/i.test(host)) {
+        if (isGenericTitle(title, site)) {
+          return amazonSlugTitle(url) ?? domainOf(url);
+        } else {
+          const m = title.trim().match(/^(.*?)\s*[-|:]\s*Amazon\.[a-z.]+$/i);
+          if (m && m[1].trim().length > 10) return m[1].trim();
+        }
       }
     } catch {
       /* fall through to segment logic */

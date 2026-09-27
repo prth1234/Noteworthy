@@ -17,6 +17,7 @@ import {
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "./ui/dropdown-menu";
 import { Separator } from "./ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem,
@@ -117,37 +118,38 @@ export function Sidebar(p: Props) {
           Search or ask… <kbd className="ml-auto rounded bg-muted px-1 font-mono text-[10px]">⌘K</kbd>
         </Button>
       </div>
-      {/* Filter tabs: All · Favorites · custom tags · + — tags filter like Fav */}
+      {/* Filter tabs (shadcn): All · Favorites · custom tags — tags filter like Fav */}
       <div className="flex items-center gap-1 px-2 pb-1.5">
-        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          <Tooltip><TooltipTrigger asChild>
-            <Button variant={section === "all" ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0" onClick={() => setSection("all")} aria-label="All notes">
-              <RiAppsLine className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
-          <Tooltip><TooltipTrigger asChild>
-            <Button variant={section === "favs" ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0" onClick={() => setSection(section === "favs" ? "all" : "favs")} aria-label="Favorites">
-              <FavIcon id={p.favIconId} className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
-          {(p.tags ?? []).map((t) => {
-            const key = `tag:${t.id}`;
-            const active = section === key;
-            return (
-              <Tooltip key={t.id}><TooltipTrigger asChild>
-                <Button
-                  variant={active ? "secondary" : "ghost"}
-                  size="icon"
-                  className="h-7 w-7 shrink-0"
-                  onClick={() => setSection(active ? "all" : key)}
-                  aria-label={t.name}
-                >
-                  <NoteIcon id={t.icon} className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger><TooltipContent side="bottom">{t.name}</TooltipContent></Tooltip>
-            );
-          })}
-        </div>
+        <Tabs value={section} className="min-w-0 flex-1">
+          <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-muted/50 p-0.5">
+            <Tooltip><TooltipTrigger asChild>
+              <TabsTrigger value="all" onClick={() => setSection("all")} className="h-7 w-7 shrink-0 p-0" aria-label="All notes">
+                <RiAppsLine className="h-4 w-4" />
+              </TabsTrigger>
+            </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
+            <Tooltip><TooltipTrigger asChild>
+              <TabsTrigger value="favs" onClick={() => setSection(section === "favs" ? "all" : "favs")} className="h-7 w-7 shrink-0 p-0" aria-label="Favorites">
+                <FavIcon id={p.favIconId} className="h-4 w-4" />
+              </TabsTrigger>
+            </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
+            {(p.tags ?? []).map((t) => {
+              const key = `tag:${t.id}`;
+              const active = section === key;
+              return (
+                <Tooltip key={t.id}><TooltipTrigger asChild>
+                  <TabsTrigger
+                    value={key}
+                    onClick={() => setSection(active ? "all" : key)}
+                    className="h-7 w-7 shrink-0 p-0"
+                    aria-label={t.name}
+                  >
+                    <NoteIcon id={t.icon} className="h-4 w-4" />
+                  </TabsTrigger>
+                </TooltipTrigger><TooltipContent side="bottom">{t.name}</TooltipContent></Tooltip>
+              );
+            })}
+          </TabsList>
+        </Tabs>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Add">
@@ -211,7 +213,6 @@ export function Sidebar(p: Props) {
           </Button>
         </TooltipTrigger><TooltipContent side="bottom">Hide sidebar (⌘ \)</TooltipContent></Tooltip>
       </div>
-      <Separator />
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {list.length === 0 ? (
           <div className="flex flex-col items-center px-3 py-10 text-center">

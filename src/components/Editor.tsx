@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, renderInline, toggleWrap } from "@/lib/blocks";
+import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { BookmarkPill, UrlPreview } from "./LinkPreview";
+import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
 import { decorateUrlPaste, domainOf } from "@/lib/urls";
@@ -39,8 +41,8 @@ const PLACEHOLDER: Partial<Record<BlockType, string>> = {
 };
 
 const HEADING_CLS: Partial<Record<BlockType, string>> = {
-  h1: "text-[1.7rem] font-bold tracking-tight",
-  h2: "text-[1.35rem] font-semibold tracking-tight",
+  h1: "text-[1.7rem] font-extrabold tracking-tight",
+  h2: "text-[1.35rem] font-extrabold tracking-tight",
   h3: "text-[1.15rem] font-semibold",
   h4: "text-[1rem] font-semibold",
   h5: "text-[0.9rem] font-semibold uppercase tracking-wide",
@@ -55,7 +57,7 @@ const GROUP_ORDER = ["Suggested", "Basic blocks", "Lists", "Code", "Content", "P
 function AutoText({
   value, onChange, onKeyDown, onPaste, className, placeholder,
   mono = false, noWrap = false, style, spellcheck = true, blockRef,
-  onFocus, onBlur,
+  onFocus, onBlur, onSelect,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -71,6 +73,7 @@ function AutoText({
   blockRef?: (el: HTMLTextAreaElement | null) => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  onSelect?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
@@ -93,6 +96,7 @@ function AutoText({
       onPaste={onPaste}
       onFocus={onFocus}
       onBlur={onBlur}
+      onSelect={onSelect}
       className={cn(
         "w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
         mono && "font-mono text-[0.85rem] leading-relaxed",
@@ -383,6 +387,9 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   const [blockMenuFor, setBlockMenuFor] = useState<string | null>(null);
   // Which text block holds the caret — drives contextual placeholders.
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  // Floating format menu: active text selection + anchor point.
+  const [sel, setSel] = useState<{ blockId: string; start: number; end: number; x: number; y: number } | null>(null);
+  const lastMouse = useRef<{ x: number; y: number } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -401,6 +408,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     setSelectAll(false);
     setBlockMenuFor(null);
     setFocusedId(null);
+    setSel(null);
     refs.current.clear();
   }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -603,6 +611,10 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       e.preventDefault();
       return;
     }
+    if (e.key === "Escape" && sel?.blockId === id) {
+      setSel(null);
+      return;
+    }
     if (slash?.blockId === id && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) {
       // Let the slash menu (capture listener) handle these.
       if (e.key !== "Escape") e.preventDefault();
@@ -648,6 +660,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     }
     if (mod && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); wrapSelection(id, "**"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); wrapSelection(id, "*"); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "u") { e.preventDefault(); wrapSelection(id, "<u>", "</u>"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "e") { e.preventDefault(); wrapSelection(id, "`"); return; }
     if (mod && e.shiftKey && e.code === "KeyK") { e.preventDefault(); linkWrap(id); return; }
     if (mod && e.altKey && ["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
@@ -686,7 +699,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       e.preventDefault();
       patchBlock(id, { checked: !block.checked });
     }
-  }, [blocks, slash, selectAll, commit, focusBlock, insertAfter, deleteBlock, turnInto, moveFocus, patchBlock, wrapSelection, linkWrap]);
+  }, [blocks, slash, sel, selectAll, commit, focusBlock, insertAfter, deleteBlock, turnInto, moveFocus, patchBlock, wrapSelection, linkWrap]);
 
   const handlePaste = useCallback((id: string, e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const raw = e.clipboardData.getData("text/plain");
@@ -740,13 +753,64 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   const focusHandlers = (id: string) => ({
     onFocus: () => setFocusedId(id),
     onBlur: () => setFocusedId((f) => (f === id ? null : f)),
+    onSelect: () => handleSelect(id),
   });
+
+  const handleSelect = useCallback((id: string) => {
+    const el = refs.current.get(id);
+    if (!el) return;
+    const s = el.selectionStart, e = el.selectionEnd;
+    if (s === e || selectAll) {
+      setSel((p) => (p?.blockId === id ? null : p));
+      return;
+    }
+    const block = blocks.find((b) => b.id === id);
+    if (!block || !TEXT_BLOCK_TYPES.has(block.type)) {
+      setSel(null);
+      return;
+    }
+    const m = lastMouse.current;
+    const r = el.getBoundingClientRect();
+    setSel({ blockId: id, start: s, end: e, x: m?.x ?? r.left + 120, y: m?.y ?? r.top });
+  }, [blocks, selectAll]);
+
+  const applyInline = useCallback((blockId: string, kind: InlineKind, arg?: string) => {
+    const el = refs.current.get(blockId);
+    if (!el) return;
+    const s = el.selectionStart, e = el.selectionEnd;
+    if (s === e) return;
+    let r: { text: string; start: number; end: number };
+    if (kind === "clear") {
+      r = clearInline(el.value, s, e);
+    } else {
+      const wrap = inlineWrap(kind, arg);
+      if (!wrap) return;
+      r = toggleWrap(el.value, s, e, wrap[0], wrap[1]);
+    }
+    patchBlock(blockId, { text: r.text });
+    setSel((prev) => (prev ? { ...prev, start: r.start, end: r.end } : prev));
+    requestAnimationFrame(() => {
+      const target = refs.current.get(blockId);
+      if (target) {
+        target.focus();
+        try { target.setSelectionRange(r.start, r.end); } catch { /* noop */ }
+      }
+    });
+  }, [patchBlock]);
+
+  // Dismiss the format menu on any scroll (it is viewport-anchored).
+  useEffect(() => {
+    const onScroll = () => setSel(null);
+    document.addEventListener("scroll", onScroll, true);
+    return () => document.removeEventListener("scroll", onScroll, true);
+  }, []);
 
   return (
     <div
       className={cn("mx-auto w-full px-8 pb-32 pt-10", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
       onMouseDown={() => { if (selectAll) setSelectAll(false); }}
+      onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
       <input
         value={title}
@@ -933,6 +997,17 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
           )}
         </div>
       ))}
+      {sel && (() => {
+        const b = blocks.find((x) => x.id === sel.blockId);
+        if (!b || b.text.slice(sel.start, sel.end).length === 0) return null;
+        return (
+          <FormatMenu
+            x={sel.x} y={sel.y} blockType={b.type}
+            onAction={(kind, arg) => applyInline(sel.blockId, kind, arg)}
+            onTurnInto={(t) => morphBlock(sel.blockId, t)}
+          />
+        );
+      })()}
       {settings.showAddBlock && (
         <div className="group/add mt-3 flex items-center gap-1">
           <button
