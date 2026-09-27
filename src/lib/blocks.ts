@@ -145,6 +145,7 @@ export function renderInline(text: string): string {
   let out = esc(text);
   out = out.replace(/`([^`]+)`/g, "<code class=\"rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]\">$1</code>");
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/~~(.+?)~~/g, "<del>$1</del>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;!?]|$)/g, "$1<em>$2</em>");
   out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, `<a href="$2" class="underline decoration-primary/40 underline-offset-2">$1</a>`);
   out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)(?![^<]*>)/g, `$1<a href="$2" class="underline decoration-primary/40 underline-offset-2">$2</a>`);

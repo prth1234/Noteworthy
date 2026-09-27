@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Type, Heading1, Heading2, Heading3, Heading4, List, ListOrdered,
   ListTodo, TextQuote, Info, Code2, Bold, Italic, Underline,
@@ -42,11 +42,28 @@ interface Props {
 
 const BTN = "flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-accent";
 
-/** Notion-style floating selection toolbar. */
+/** Notion-style floating selection toolbar — sits BELOW the selection. */
 export function FormatMenu({ x, y, blockType, onAction, onTurnInto }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false);
-  const left = Math.min(Math.max(8, x - 110), Math.max(8, window.innerWidth - 250));
-  const top = Math.max(8, y - (colorsOpen ? 250 : 150));
+  // Type picker opens on hover (as well as click); a grace timer bridges
+  // the gap between trigger and list so it doesn't flicker shut in transit.
+  const [typeOpen, setTypeOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setTypeOpen(false), 140);
+  };
+  const estH = colorsOpen ? 270 : 150;
+  const left = Math.min(Math.max(8, x - 110), Math.max(8, window.innerWidth - 240));
+  // Below the selection; flip above only when the viewport bottom is near.
+  const below = y + 26;
+  const top = below + estH > window.innerHeight - 8 ? Math.max(8, y - estH - 8) : below;
 
   return (
     <div

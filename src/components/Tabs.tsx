@@ -25,13 +25,21 @@ interface Props {
  */
 export function Tabs(p: Props) {
   const activeRef = useRef<HTMLDivElement | null>(null);
-  // Keep the active tab in view as tabs overflow; block:"nearest" avoids
-  // ever scrolling the page itself.
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  // Keep the strip on real content: clamp stale scroll offsets (they strand
+  // the strip on blank space after tabs close), then reveal the active tab.
+  // block:"nearest" never scrolls the page itself.
   useEffect(() => {
+    const strip = stripRef.current;
+    if (strip) {
+      const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      if (strip.scrollLeft > max) strip.scrollLeft = max;
+    }
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [p.activeId, p.tabs.length]);
   return (
     <div
+      ref={stripRef}
       data-tauri-drag-region
       className="no-scrollbar flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
       role="tablist"

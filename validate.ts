@@ -96,6 +96,24 @@ eq("wrap-sel", toggleWrap("hello world", 6, 11, "**"), { text: "hello **world**"
 eq("unwrap-sel", toggleWrap("hello **world**", 6, 15, "**"), { text: "hello world", start: 6, end: 11 });
 eq("retoggle", toggleWrap("hello **world**", 6, 15, "**").text, "hello world");
 
+// 15. Rich bridge (WYSIWYG surface ⇄ Markdown storage)
+import { htmlToMarkdown, mdToHtml, escapeHtml } from "./src/lib/rich";
+eq("rich-bold", htmlToMarkdown("<strong>x</strong>"), "**x**");
+eq("rich-b", htmlToMarkdown("<b>x</b>"), "**x**");
+eq("rich-italic", htmlToMarkdown("<em>x</em> and <i>y</i>"), "*x* and *y*");
+eq("rich-u", htmlToMarkdown("<u>x</u>"), "<u>x</u>");
+eq("rich-del", htmlToMarkdown("<del>x</del> and <s>y</s>"), "~~x~~ and ~~y~~");
+eq("rich-code", htmlToMarkdown("<code>x</code>"), "`x`");
+eq("rich-eq", htmlToMarkdown('<span data-math="1">E</span>'), "$E$");
+eq("rich-color", htmlToMarkdown('<span style="color:#ef4444">r</span>'), '<span style="color:#ef4444">r</span>');
+eq("rich-link", htmlToMarkdown('<a href="https://x.io">T</a>'), "[T](https://x.io)");
+eq("rich-nested", htmlToMarkdown("<strong>a <em>b</em></strong>"), "**a *b***");
+eq("rich-br", htmlToMarkdown("a<br>b"), "a\nb");
+eq("rich-dollar-safe", htmlToMarkdown("costs $5 and $10"), "costs $5 and $10");
+eq("rich-strip", htmlToMarkdown('<div class="x">a</div><script>evil()</script>'), "a\nevil()");
+eq("rich-esc", escapeHtml("<b>&"), "&lt;b&gt;&amp;");
+eq("rich-roundtrip", htmlToMarkdown(mdToHtml("Hello **bold** and `code` and $E$")), "Hello **bold** and `code` and $E$");
+
 // 14. Inline formatting core (menu + shortcuts share this)
 import { inlineWrap, clearInline } from "./src/lib/inline";
 eq("iw-bold", inlineWrap("bold"), ["**", "**"]);
