@@ -51,6 +51,17 @@ eq("rt-code", [back[7].type, back[7].language, back[7].text], ["code", "python",
 eq("rt-table", [back[9].type, back[9].table?.headers, back[9].table?.rows], ["table", ["A", "B"], [["1", "2"]]]);
 eq("rt-divider", back[8].type, "divider");
 
+// 2b. Bookmark + image survive save → reload (no demotion to paragraphs)
+const linkBlocks: Block[] = [
+  { id: "b1", type: "bookmark", text: "GitHub - me/app", url: "https://github.com/me/app" },
+  { id: "b2", type: "image", text: "pic", url: "https://example.com/a.png" },
+  { id: "b3", type: "paragraph", text: "see [docs](https://example.com) here" },
+];
+const linkBack = markdownToBlocks(blocksToMarkdown("T", linkBlocks, false), "T");
+eq("rt-bookmark", [linkBack[0].type, linkBack[0].text, linkBack[0].url], ["bookmark", "GitHub - me/app", "https://github.com/me/app"]);
+eq("rt-image", [linkBack[1].type, linkBack[1].text, linkBack[1].url], ["image", "pic", "https://example.com/a.png"]);
+eq("rt-inline-link-stays-para", linkBack[2].type, "paragraph");
+
 // Legacy body that still embeds the title must not duplicate it on load.
 const legacy = markdownToBlocks("# Doc\n\n# Title", "Doc");
 eq("legacy-strip", [legacy.length, legacy[0].type, legacy[0].text], [1, "h1", "Title"]);
@@ -93,6 +104,7 @@ eq("global-default", DEFAULT_SETTINGS.globalShortcut, "Cmd+H");
 eq("global-enabled", DEFAULT_SETTINGS.globalShortcutEnabled, true);
 eq("density-default", DEFAULT_SETTINGS.sidebarDensity, "compact");
 eq("code-size-default", DEFAULT_SETTINGS.codeFontSize, 12);
+eq("ui-scale-default", DEFAULT_SETTINGS.uiScale, 16);
 
 // 9. Untitled migration: empty bodies count as empty, content does not
 eq("empty-blank", isEffectivelyEmpty(""), true);
@@ -122,6 +134,15 @@ eq("place-tabs", tabIconId("fire", "dot", "tabs"), "fire");
 eq("place-tabs-dot", sidebarIconId("fire", "dot", "tabs"), null);
 eq("place-both", [tabIconId("fire", "dot", "both"), sidebarIconId("fire", "dot", "both")], ["fire", "fire"]);
 eq("place-side-tabs", tabIconId("fire", "dot", "sidebar"), "dot");
+
+// 13. Link helpers (unfurl fallbacks + mention detection)
+import { isBareUrl, siteHue } from "./src/lib/urls";
+eq("bare-yes", isBareUrl("https://ikea.com/a?b=1"), true);
+eq("bare-no-text", isBareUrl("see https://ikea.com"), false);
+eq("bare-no-md", isBareUrl("[a](https://ikea.com)"), false);
+eq("hue-range", siteHue("ikea.com") >= 0 && siteHue("ikea.com") < 360, true);
+eq("hue-stable", siteHue("ikea.com") === siteHue("ikea.com"), true);
+eq("domain-strip", domainOf("https://www.amazon.in/dp/X?th=1"), "amazon.in");
 
 // 10. Paste detectors (tables / fenced code)
 eq("fence", detectFencedCode("```python\nprint(1)\n```"), { language: "python", code: "print(1)" });

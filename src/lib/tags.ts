@@ -39,6 +39,23 @@ export function partitionFavs<T extends { favorite: boolean }>(
   return pos === "top" ? [...favs, ...rest] : [...rest, ...favs];
 }
 
+/**
+ * Full sidebar ordering: pinned cluster (top/bottom per setting) outside,
+ * favorite clustering applied to the middle. All stable, data untouched.
+ */
+export function applyClusters<T extends { favorite: boolean; pinned: boolean }>(
+  list: T[],
+  pinPos: "top" | "bottom",
+  favPos: "top" | "bottom" | "keep",
+): T[] {
+  const pinned = list.filter((n) => n.pinned);
+  const rest = partitionFavs(
+    list.filter((n) => !n.pinned),
+    favPos,
+  );
+  return pinPos === "top" ? [...pinned, ...rest] : [...rest, ...pinned];
+}
+
 /** Display name for a note.tags entry: registry name if it's a tag id, else raw text. */
 export function tagDisplayName(entry: string, tags: Tag[]): string {
   return tags.find((t) => t.id === entry)?.name ?? entry;

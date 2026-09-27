@@ -261,6 +261,13 @@
    * so the bar never grows a scrollbar row as tabs overflow. */
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* Code block horizontal scroll: hidden until hover so it never eats space. */
+  .code-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .code-scroll:hover { scrollbar-color: hsl(var(--border)) transparent; }
+  .code-scroll::-webkit-scrollbar { height: 8px; }
+  .code-scroll::-webkit-scrollbar-track { background: transparent; }
+  .code-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
+  .code-scroll:hover::-webkit-scrollbar-thumb { background: hsl(var(--border)); }
   /*
    * Titlebar dragging (Tauri data-tauri-drag-region + WebKit app regions).
    * The tab strip is a scroll container, which breaks drag inheritance from

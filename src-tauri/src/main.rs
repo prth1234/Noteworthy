@@ -23,6 +23,142 @@ use std::sync::Mutex;
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+/// Link unfurling (Notion-style mentions): fetch a page's title without any
+/// tracking or third-party service — plain GET with a browser UA, first
+/// ~100k chars only, 8s timeout. Offline or unreachable → clean error and
+/// the UI falls back to the domain name.
+#[derive(serde::Serialize)]
+struct Unfurled {
+    title: String,
+    site: String,
+    /// Absolute favicon URL when the page declares one (best candidate first).
+    icon: Option<String>,
+}
+
+fn decode_entities(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&nbsp;", " ")
+}
+
+fn collapse_ws(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// value of attr `name="..."` (or '...') inside a tag slice.
+fn attr_value(tag: &str, name: &str) -> Option<String> {
+    let lower = tag.to_lowercase();
+    let pat = format!("{name}=");
+    let i = lower.find(&pat)?;
+    let rest = tag.get(i + pat.len()..)?.trim_start();
+    let q = rest.chars().next()?;
+    if q == '"' || q == '\'' {
+        rest.get(1..)?.split(q).next().map(|v| v.to_string())
+    } else {
+        None
+    }
+}
+
+/// content="..." of the first <meta> tag carrying key="val" (e.g. property="og:title").
+fn meta_content(head_lower: &str, head: &str, key: &str, val: &str) -> Option<String> {
+    let mut search = 0;
+    while let Some(rel) = head_lower.get(search..)?.find("<meta") {
+        let start = search + rel;
+        let end = head_lower.get(start..)?.find('>')? + start;
+        let tag_lower = head_lower.get(start..end)?;
+        let tag = head.get(start..end)?;
+        if tag_lower.contains(key) && tag_lower.contains(val) {
+            if let Some(v) = attr_value(tag, "content") {
+                return Some(v);
+            }
+        }
+        search = end + 1;
+    }
+    None
+}
+
+fn title_tag(head_lower: &str, head: &str) -> Option<String> {
+    let i = head_lower.find("<title")?;
+    let start = head_lower.get(i..)?.find('>')? + i + 1;
+    let end = head_lower.get(start..)?.find("</title>")? + start;
+    head.get(start..end).map(|s| s.to_string())
+}
+
+/// Best favicon candidate: apple-touch-icon (usually large PNG), else any
+/// rel=icon. Returns an absolute URL; data: URLs pass through untouched.
+fn favicon(head_lower: &str, head: &str, page: &reqwest::Url) -> Option<String> {
+    let mut fallback: Option<String> = None;
+    let mut search = 0;
+    while let Some(rel) = head_lower.get(search..)?.find("<link") {
+        let start = search + rel;
+        let end = head_lower.get(start..)?.find('>')? + start;
+        let tag_lower = head_lower.get(start..end)?;
+        let tag = head.get(start..end)?;
+        if tag_lower.contains("rel=") && tag_lower.contains("icon") {
+            if let Some(href) = attr_value(tag, "href") {
+                let href = href.trim().to_string();
+                if href.is_empty() {
+                    // keep scanning
+                } else if href.starts_with("data:image/") {
+                    if fallback.is_none() {
+                        fallback = Some(href);
+                    }
+                } else if let Ok(abs) = page.join(&href) {
+                    let is_touch = tag_lower.contains("apple-touch-icon");
+                    if is_touch {
+                        return Some(abs.to_string());
+                    }
+                    if fallback.is_none() {
+                        fallback = Some(abs.to_string());
+                    }
+                }
+            }
+        }
+        search = end + 1;
+    }
+    fallback
+}
+
+#[tauri::command]
+async fn unfurl_url(url: String) -> Result<Unfurled, String> {
+    let parsed = reqwest::Url::parse(url.trim()).map_err(|e| e.to_string())?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("only http(s) URLs can be unfurled".into());
+    }
+    let site = parsed.host_str().unwrap_or("").to_string();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let html = client
+        .get(parsed.clone())
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .text()
+        .await
+        .map_err(|e| e.to_string())?;
+    // Bound the parse window; chars() keeps UTF-8 boundaries intact.
+    let head: String = html.chars().take(100_000).collect();
+    let head_lower = head.to_lowercase();
+    let raw = meta_content(&head_lower, &head, "property", "og:title")
+        .or_else(|| meta_content(&head_lower, &head, "name", "twitter:title"))
+        .or_else(|| title_tag(&head_lower, &head));
+    let title = raw
+        .map(|t| collapse_ws(&decode_entities(&t)))
+        .filter(|t| !t.is_empty());
+    Ok(Unfurled {
+        title: title.unwrap_or_else(|| site.clone()),
+        site,
+        icon: favicon(&head_lower, &head, &parsed),
+    })
+}
+
 struct CurrentShortcut(Mutex<Option<Shortcut>>);
 
 /// (Re)register the system-wide quick-open hotkey. Empty string = disabled.
@@ -84,7 +220,7 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_global_shortcut])
+        .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url])
         .run(tauri::generate_context!())
         .expect("error while running Noteworthy");
 }

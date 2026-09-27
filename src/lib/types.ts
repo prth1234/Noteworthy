@@ -22,6 +22,8 @@ export interface Block {
   wrap?: boolean;
   /** Code blocks: per-block font-size override (falls back to settings). */
   codeSize?: number;
+  /** Bookmark blocks: fetched favicon URL (offline letter tile fallback). */
+  icon?: string;
   table?: TableData;
   url?: string;
 }
@@ -32,6 +34,8 @@ export interface Note {
   blocks: Block[];
   tags: string[];
   favorite: boolean;
+  /** Pinned notes always cluster top/bottom (see pinPosition). */
+  pinned: boolean;
   /** Per-note icon override (registry id or emoji id); null = app default. */
   icon: string | null;
   folderId: string | null;
@@ -63,12 +67,19 @@ export interface Settings {
   spellcheck: boolean;
   showLineNumbers: boolean;
   codeFontSize: number;
+  /** Root font-size px: scales the whole interface (rem-based). */
+  uiScale: number;
   sidebarDensity: "compact" | "comfortable" | "spacious";
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
   iconPlacement: "tabs" | "sidebar" | "both";
   favPosition: FavPosition;
+  pinPosition: "top" | "bottom";
+  /** Light / Dark / follow macOS. */
+  appearance: "system" | "light" | "dark";
+  lightTheme: string;
+  darkTheme: string;
   globalShortcut: string;
   globalShortcutEnabled: boolean;
 }
@@ -83,12 +94,17 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   showLineNumbers: false,
   codeFontSize: 12,
+  uiScale: 16,
   sidebarDensity: "compact",
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",
   iconPlacement: "tabs",
   favPosition: "keep",
+  pinPosition: "top",
+  appearance: "system",
+  lightTheme: "light-graphite",
+  darkTheme: "dark-graphite",
   globalShortcut: "Cmd+H",
   globalShortcutEnabled: true,
 };

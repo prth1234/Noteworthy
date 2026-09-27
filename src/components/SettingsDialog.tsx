@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Upload, Trash2, Info, Keyboard } from "lucide-react";
+import { Check, Download, Upload, Trash2, Info, Keyboard, Plus, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
-import type { Settings, SmartUrlMode } from "@/lib/types";
+import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, FAV_ICONS, NoteIcon, FavIcon } from "@/lib/noteIcons";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Checkbox } from "./ui/checkbox";
@@ -25,9 +26,15 @@ interface Props {
   onReset: () => void;
   emptyCount: number;
   onDeleteEmptyNotes: () => void;
+  tags: Tag[];
+  onAddTag: (name: string) => string | null;
+  onRenameTag: (id: string, name: string) => boolean;
+  onSetTagIcon: (id: string, icon: string) => void;
+  onMoveTag: (id: string, dir: 1 | -1) => void;
+  onDeleteTag: (id: string) => () => void;
 }
 
-const TABS = ["Appearance", "Editor", "Keyboard", "Data", "About"] as const;
+const TABS = ["Appearance", "Editor", "Organize", "Keyboard", "Data", "About"] as const;
 
 const formatAccel = (acc: string) =>
   acc.replace(/Cmd/g, "⌘").replace(/Control/g, "⌃").replace(/Alt/g, "⌥").replace(/Shift/g, "⇧");
@@ -46,13 +53,65 @@ async function pushShortcutToShell(accelerator: string): Promise<boolean> {
 export function SettingsDialog(p: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Appearance");
   const [recording, setRecording] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+  const [expandedTag, setExpandedTag] = useState<string | null>(null);
+  const [tagEmoji, setTagEmoji] = useState("");
+  const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const s = p.settings;
+
+  const createTag = () => {
+    const id = p.onAddTag(newTagName);
+    if (!id) {
+      toast.error(newTagName.trim() ? "A tag with that name already exists" : "Tag name can't be empty");
+      return;
+    }
+    setNewTagName("");
+  };
+
+  const commitTagName = (id: string, current: string) => {
+    const draft = nameDrafts[id];
+    if (draft === undefined || draft === current) return;
+    if (!p.onRenameTag(id, draft)) toast.error("That name is taken or empty");
+    setNameDrafts((d) => {
+      const next = { ...d };
+      delete next[id];
+      return next;
+    });
+  };
 
   const set = (patch: Partial<Settings>) => {
     if (patch.font) ensureFontLoaded(patch.font);
     p.onChange(patch);
   };
+
+  // Picking a card records it for its kind (light/dark) and activates it now.
+  const pickTheme = (id: string) => {
+    const kind = THEMES.find((t) => t.id === id)?.kind;
+    if (kind === "Dark") p.onChange({ theme: id, darkTheme: id });
+    else p.onChange({ theme: id, lightTheme: id });
+  };
+
+  const themeCard = (t: (typeof THEMES)[number]) => (
+    <button
+      key={t.id}
+      onClick={() => pickTheme(t.id)}
+      className={cn(
+        "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors",
+        s.theme === t.id ? "border-primary bg-accent" : "hover:bg-accent/50",
+      )}
+    >
+      <span className="flex h-6 w-10 shrink-0 overflow-hidden rounded border" data-theme={t.id}>
+        <span className="h-full w-1/2" style={{ background: "hsl(var(--sidebar))" }} />
+        <span className="h-full w-1/2" style={{ background: "hsl(var(--editor))" }} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-medium">{t.label}</span>
+        <span className="block text-[11px] text-muted-foreground">{t.kind}</span>
+      </span>
+      {s.theme === t.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
+    </button>
+  );
 
   const groupedFonts = (["System", "Sans", "Serif", "Mono", "Writing"] as const).map((c) => ({
     cat: c, fonts: FONTS.filter((f) => f.category === c),
@@ -107,22 +166,27 @@ export function SettingsDialog(p: Props) {
             <div className="space-y-5">
               <div>
                 <h4 className="mb-2 text-sm font-semibold">Theme <Badge variant="secondary" className="ml-1">{THEMES.length}</Badge></h4>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {THEMES.map((t) => (
-                    <button key={t.id} onClick={() => set({ theme: t.id })}
-                      className={cn("flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors",
-                        s.theme === t.id ? "border-primary bg-accent" : "hover:bg-accent/50")}>
-                      <span className="flex h-6 w-10 shrink-0 overflow-hidden rounded border" data-theme={t.id}>
-                        <span className="h-full w-1/2" style={{ background: "hsl(var(--sidebar))" }} />
-                        <span className="h-full w-1/2" style={{ background: "hsl(var(--editor))" }} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium">{t.label}</span>
-                        <span className="block text-[11px] text-muted-foreground">{t.kind}</span>
-                      </span>
-                      {s.theme === t.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                <div className="mb-3 flex rounded-lg border p-0.5" role="group" aria-label="Appearance mode">
+                  {(["system", "light", "dark"] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => set({ appearance: m })}
+                      className={cn(
+                        "h-7 flex-1 rounded-md text-xs font-medium capitalize transition-colors",
+                        s.appearance === m ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {m}
                     </button>
                   ))}
+                </div>
+                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Light</p>
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {THEMES.filter((t) => t.kind === "Light").map(themeCard)}
+                </div>
+                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dark</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {THEMES.filter((t) => t.kind === "Dark").map(themeCard)}
                 </div>
               </div>
               <Separator />
@@ -173,6 +237,9 @@ export function SettingsDialog(p: Props) {
                 </label>
                 <label className="text-sm">Code font size <span className="text-muted-foreground">· {s.codeFontSize}px</span>
                   <input type="range" min={10} max={16} step={1} value={s.codeFontSize} onChange={(e) => set({ codeFontSize: Number(e.target.value) })} className="mt-1 w-full" />
+                </label>
+                <label className="text-sm">Interface size <span className="text-muted-foreground">· {s.uiScale}px</span>
+                  <input type="range" min={13} max={18} step={1} value={s.uiScale} onChange={(e) => set({ uiScale: Number(e.target.value) })} className="mt-1 w-full" />
                 </label>
               </div>
               <Separator />
@@ -252,6 +319,148 @@ export function SettingsDialog(p: Props) {
               <label className="flex items-center gap-2.5 text-sm">
                 <Checkbox checked={s.showLineNumbers} onCheckedChange={(c) => set({ showLineNumbers: c === true })} /> Line numbers in code blocks
               </label>
+            </div>
+          )}
+          {tab === "Organize" && (
+            <div className="space-y-5">
+              <div>
+                <h4 className="mb-2 text-sm font-semibold">Favorite notes position</h4>
+                <Select value={s.favPosition} onValueChange={(v) => set({ favPosition: v as Settings["favPosition"] })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="keep">Keep original position</SelectItem>
+                    <SelectItem value="top">Cluster at the top</SelectItem>
+                    <SelectItem value="bottom">Cluster at the bottom</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">Favorites always exist; this only changes sidebar order.</p>
+              </div>
+              <div>
+                <h4 className="mb-2 text-sm font-semibold">Pinned notes position</h4>
+                <Select value={s.pinPosition} onValueChange={(v) => set({ pinPosition: v as Settings["pinPosition"] })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="top">Cluster at the top</SelectItem>
+                    <SelectItem value="bottom">Cluster at the bottom</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Separator />
+              <div>
+                <h4 className="mb-1 text-sm font-semibold">Custom tags <Badge variant="secondary" className="ml-1">{p.tags.length}</Badge></h4>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  One note can carry many tags; each tag becomes a sidebar section. Deleting a tag never deletes notes.
+                </p>
+                <div className="mb-2 flex items-center gap-1.5">
+                  <Input
+                    value={newTagName}
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") createTag(); }}
+                    placeholder="New tag name…"
+                    maxLength={40}
+                    className="h-8 text-xs"
+                  />
+                  <Button size="sm" className="h-8 shrink-0" onClick={createTag}>
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {p.tags.length === 0 && (
+                    <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                      No tags yet — create one above, then assign it from any note's ··· menu.
+                    </p>
+                  )}
+                  {p.tags.map((t, i) => (
+                    <div key={t.id} className="rounded-lg border">
+                      <div className="flex items-center gap-1.5 px-2 py-1.5">
+                        <button
+                          title="Change icon"
+                          onClick={() => { setExpandedTag(expandedTag === t.id ? null : t.id); setTagEmoji(""); }}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border hover:bg-accent"
+                        >
+                          <NoteIcon id={t.icon} className="h-4 w-4" />
+                        </button>
+                        <input
+                          value={nameDrafts[t.id] ?? t.name}
+                          onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
+                          onBlur={() => commitTagName(t.id, t.name)}
+                          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                          maxLength={40}
+                          aria-label="Tag name"
+                          className="h-7 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm outline-none focus:bg-accent/50"
+                        />
+                        <button
+                          title="Move up"
+                          disabled={i === 0}
+                          onClick={() => p.onMoveTag(t.id, -1)}
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          title="Move down"
+                          disabled={i === p.tags.length - 1}
+                          onClick={() => p.onMoveTag(t.id, 1)}
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          title="Delete tag (keeps notes)"
+                          onClick={() => {
+                            const undo = p.onDeleteTag(t.id);
+                            toast("Deleted tag", { action: { label: "Undo", onClick: undo } });
+                          }}
+                          className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {expandedTag === t.id && (
+                        <div className="border-t border-border px-2 py-2">
+                          <div className="grid grid-cols-7 gap-1">
+                            {NOTE_ICONS.map((o) => (
+                              <button
+                                key={o.id}
+                                title={o.label}
+                                onClick={() => p.onSetTagIcon(t.id, o.id)}
+                                className={cn(
+                                  "flex h-8 w-8 items-center justify-center rounded-md border transition-colors",
+                                  t.icon === o.id ? "border-primary bg-accent" : "border-transparent hover:bg-accent",
+                                )}
+                              >
+                                <NoteIcon id={o.id} className="h-4 w-4 text-foreground" />
+                              </button>
+                            ))}
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <Input
+                              value={tagEmoji}
+                              onChange={(e) => setTagEmoji(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && tagEmoji.trim()) {
+                                  p.onSetTagIcon(t.id, tagEmoji.trim());
+                                  setTagEmoji("");
+                                }
+                              }}
+                              placeholder="Or type/paste any emoji…"
+                              className="h-7 text-xs"
+                            />
+                            <Button
+                              size="sm"
+                              className="h-7 shrink-0"
+                              disabled={!tagEmoji.trim()}
+                              onClick={() => { p.onSetTagIcon(t.id, tagEmoji.trim()); setTagEmoji(""); }}
+                            >
+                              Use
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
           {tab === "Keyboard" && (

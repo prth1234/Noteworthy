@@ -17,6 +17,7 @@ export function welcomeNote(): Note {
     title: "Welcome to Noteworthy",
     tags: ["getting-started"],
     favorite: true,
+    pinned: false,
     icon: null,
     folderId: null,
     createdAt: now,
@@ -220,7 +221,19 @@ export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
     } else if (line.trim() === "") {
       // Blank separator lines carry no content — never materialize a block.
     } else {
-      blocks.push({ id: uid(), type: "paragraph", text: line });
+      // Bookmark / image links must round-trip back to their block types —
+      // otherwise every reload demotes them to raw "[text](url)" paragraphs.
+      const img = line.trim().match(/^!\[([^\]]*)\]\((\S+?)\)$/);
+      if (img) {
+        blocks.push({ id: uid(), type: "image", text: img[1], url: img[2] });
+      } else {
+        const bm = line.trim().match(/^\[([^\]]+)\]\((https?:\S+?)\)$/);
+        if (bm) {
+          blocks.push({ id: uid(), type: "bookmark", text: bm[1], url: bm[2] });
+        } else {
+          blocks.push({ id: uid(), type: "paragraph", text: line });
+        }
+      }
     }
     i++;
   }

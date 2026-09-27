@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Plus, Search, Settings as SettingsIcon } from "lucide-react";
+import { Plus, Search, Settings as SettingsIcon, ExternalLink, Copy, Type } from "lucide-react";
 import { HiSquares2X2 } from "react-icons/hi2";
 import { Toaster, toast } from "sonner";
 import { useStore } from "@/lib/store";
@@ -22,11 +22,36 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(264);
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
 
   // Apply theme + font globally.
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
+
+  // Follow macOS light/dark when appearance is "system".
+  const [systemDark, setSystemDark] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const fn = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", fn);
+    return () => mq.removeEventListener("change", fn);
+  }, []);
+
+  // Resolve Light/Dark/System mode into the single active theme id.
+  useEffect(() => {
+    const resolved =
+      settings.appearance === "dark" ? settings.darkTheme
+      : settings.appearance === "light" ? settings.lightTheme
+      : systemDark ? settings.darkTheme : settings.lightTheme;
+    if (resolved && resolved !== settings.theme) store.setSettings({ theme: resolved });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.appearance, settings.lightTheme, settings.darkTheme, systemDark]);
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${settings.uiScale}px`;
+  }, [settings.uiScale]);
   useEffect(() => {
     ensureFontLoaded(settings.font);
     const f = FONTS.find((x) => x.name === settings.font);
@@ -47,6 +72,43 @@ export default function App() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, []);
+
+  // Secondary-click on any rendered link: copy actions, Google search, open.
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      const tagged = t?.closest?.("[data-link-url]") as HTMLElement | null;
+      const anchor = t?.closest?.("a[href]") as HTMLAnchorElement | null;
+      const raw = tagged?.dataset.linkUrl || anchor?.getAttribute("href") || "";
+      if (!/^https?:\/\//i.test(raw)) return;
+      e.preventDefault();
+      const label =
+        tagged?.dataset.linkText || anchor?.textContent || raw;
+      setLinkMenu({ x: e.clientX, y: e.clientY, url: raw, text: label.trim().slice(0, 120) || raw });
+    };
+    const dismiss = () => setLinkMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
+    document.addEventListener("contextmenu", onCtx);
+    document.addEventListener("click", dismiss);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("contextmenu", onCtx);
+      document.removeEventListener("click", dismiss);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const copyLinkText = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error("Copy failed");
+    }
+    setLinkMenu(null);
+  };
 
   // Global quick-open: (re)register the system-wide shortcut in the shell.
   useEffect(() => {
@@ -221,7 +283,7 @@ export default function App() {
     const ids = new Set(emptyNotes.map((n) => n.id));
     const snapshot = emptyNotes.map((n) => ({
       id: n.id, title: n.title, body: blocksToMarkdown(n.title, n.blocks, false),
-      tags: n.tags, favorite: n.favorite, icon: n.icon, folderId: n.folderId,
+      tags: n.tags, favorite: n.favorite, pinned: n.pinned, icon: n.icon, folderId: n.folderId,
       createdAt: n.createdAt, updatedAt: n.updatedAt,
     }));
     store.patch((p) => {
@@ -259,22 +321,21 @@ export default function App() {
         onMouseDown={onTitlebarMouseDown}
         className="flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2"
       >
-        {/* Brand zone mirrors the live sidebar width, so tabs always start at the content edge */}
+        {/* Brand zone mirrors the live sidebar width, so tabs always start at the content edge.
+            Widths are fixed px (not rem) so small Interface sizes can't slide content under the traffic lights. */}
         <div
           data-tauri-drag-region
           className="flex shrink-0 select-none items-center"
-          style={{ width: sidebarOpen ? sidebarWidth : 48 }}
+          style={{ width: sidebarOpen ? sidebarWidth : 88 }}
           aria-hidden
         >
-          <span data-tauri-drag-region className="w-20 shrink-0" />
+          <span data-tauri-drag-region className="w-[72px] shrink-0" />
           {sidebarOpen && (
             <span className="truncate text-[13px] font-semibold tracking-tight text-foreground/90">
               Noteworthy
             </span>
           )}
         </div>
-        {/* sidebar partition continued to the top */}
-        <div data-tauri-drag-region className="h-5 w-px shrink-0 bg-border" aria-hidden />
         <Tabs
           tabs={tabs}
           activeId={store.activeId}
@@ -318,6 +379,12 @@ export default function App() {
           favIconId={settings.favIcon}
           onSetIcon={store.setNoteIcon}
           onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
+          tags={store.tags}
+          pinPosition={settings.pinPosition}
+          favPosition={settings.favPosition}
+          onTogglePin={store.togglePin}
+          onAddTag={store.addTag}
+          onToggleNoteTag={store.toggleNoteTag}
         />
       )}
       {!sidebarOpen && (
@@ -334,6 +401,12 @@ export default function App() {
           favIconId={settings.favIcon}
           onSetIcon={store.setNoteIcon}
           onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
+          tags={store.tags}
+          pinPosition={settings.pinPosition}
+          favPosition={settings.favPosition}
+          onTogglePin={store.togglePin}
+          onAddTag={store.addTag}
+          onToggleNoteTag={store.toggleNoteTag}
         />
       )}
 
@@ -377,7 +450,6 @@ export default function App() {
         <footer className="flex items-center gap-3 border-t border-border px-4 py-1 text-[11px] text-muted-foreground">
           <span>{store.notes.length} notes</span>
           <span aria-hidden>·</span>
-          <span>SQLite · local-first · offline</span>
           <span className="ml-auto capitalize">{settings.theme.replace(/-/g, " ")}</span>
         </footer>
       </main>
@@ -387,6 +459,7 @@ export default function App() {
         notes={store.notes}
         noteIconDefault={settings.noteIcon}
         iconPlacement={settings.iconPlacement}
+        tags={store.tags}
         onClose={() => setPalette(false)}
         onOpen={openNote}
         onNew={(title) => {
@@ -408,7 +481,62 @@ export default function App() {
         onReset={resetAll}
         emptyCount={emptyNotes.length}
         onDeleteEmptyNotes={deleteEmptyNotes}
+        tags={store.tags}
+        onAddTag={store.addTag}
+        onRenameTag={store.renameTag}
+        onSetTagIcon={store.setTagIcon}
+        onMoveTag={store.moveTag}
+        onDeleteTag={(id) => {
+          const undo = store.deleteTag(id);
+          return undo;
+        }}
       />
+      {linkMenu && (
+        <div
+          className="fixed z-[100] min-w-[230px] rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl pop-fade"
+          style={{
+            left: Math.min(linkMenu.x, window.innerWidth - 250),
+            top: Math.min(linkMenu.y, window.innerHeight - 200),
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+          role="menu"
+          aria-label="Link actions"
+        >
+          {([
+            {
+              label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
+              run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
+            },
+            {
+              label: "Copy link", icon: <Copy className="h-4 w-4" />,
+              run: () => void copyLinkText("Link", linkMenu.url),
+            },
+            {
+              label: `Copy “${linkMenu.text.length > 32 ? `${linkMenu.text.slice(0, 32)}…` : linkMenu.text}”`,
+              icon: <Type className="h-4 w-4" />,
+              run: () => void copyLinkText("Text", linkMenu.text),
+            },
+            {
+              label: "Search with Google", icon: <Search className="h-4 w-4" />,
+              run: () => {
+                const q = linkMenu.text && linkMenu.text !== linkMenu.url ? linkMenu.text : linkMenu.url;
+                void openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
+                setLinkMenu(null);
+              },
+            },
+          ] as const).map((item) => (
+            <button
+              key={item.label}
+              onClick={item.run}
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              {item.icon}
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <Toaster position="bottom-right" richColors closeButton />
       </div>
     </div>

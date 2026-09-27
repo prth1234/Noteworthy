@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { FilePlus, Star } from "lucide-react";
+import { FilePlus, Plus, Star } from "lucide-react";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
-import type { Note } from "@/lib/types";
+import { tagDisplayName } from "@/lib/tags";
+import type { Note, Tag } from "@/lib/types";
 import { fuzzyMatch } from "@/lib/utils";
 import { Dialog, DialogContent } from "./ui/dialog";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
@@ -11,23 +12,26 @@ interface Props {
   notes: Note[];
   noteIconDefault: string;
   iconPlacement: IconPlacement;
+  tags: Tag[];
   onClose: () => void;
   onOpen: (id: string) => void;
   onNew: (title: string) => void;
 }
 
-export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, onClose, onOpen, onNew }: Props) {
+export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, tags, onClose, onOpen, onNew }: Props) {
   const [q, setQ] = useState("");
+  const trimmed = q.trim();
   useEffect(() => { if (open) setQ(""); }, [open ]);
 
-  // ⌘N anywhere in the palette creates the page instantly.
+  // ⌘N anywhere in the palette creates a blank page;
+  // ⇧⌘N creates one titled with the current query.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "n") {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         e.stopPropagation();
-        onNew(q);
+        onNew(e.shiftKey ? q : "");
         onClose();
       }
     };
@@ -41,7 +45,8 @@ export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, onC
     const out: { note: Note; score: number; snippet: string }[] = [];
     for (const n of notes) {
       const titleHit = fuzzyMatch(n.title, query);
-      const tagHit = n.tags.some((t) => fuzzyMatch(t, query));
+      const tagNames = (n.tags ?? []).map((t) => tagDisplayName(t, tags));
+      const tagHit = tagNames.some((t) => fuzzyMatch(t, query));
       const body = n.blocks.map((b) => b.text).join(" ");
       const li = body.toLowerCase().indexOf(query.toLowerCase());
       if (titleHit || tagHit || li >= 0) {
@@ -59,19 +64,42 @@ export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, onC
         <Command label="Search notes" shouldFilter={false}>
           <CommandInput value={q} onValueChange={setQ} placeholder="Search titles, content, tags…" />
           <CommandList className="min-h-[220px]">
-            <CommandGroup heading="Create">
-              <CommandItem
-                value="__new-page"
-                onSelect={() => { onNew(q); onClose(); }}
-                className="gap-2.5 px-3 py-2"
-              >
-                <FilePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="font-medium">
-                  {q.trim() ? <>New page <span className="font-normal text-muted-foreground">“{q.trim()}”</span></> : "New page"}
-                </span>
-                <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">↵</kbd>
-              </CommandItem>
-            </CommandGroup>
+            {trimmed ? (
+              // Typing: search existing notes (first match focused).
+              // Creation moves to explicit chips + shortcuts below.
+              <div className="flex flex-wrap gap-1.5 px-2 pb-1 pt-2">
+                <button
+                  onClick={() => { onNew(""); onClose(); }}
+                  className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:bg-accent"
+                >
+                  <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+                  New page
+                  <kbd className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">⌘N</kbd>
+                </button>
+                <button
+                  onClick={() => { onNew(trimmed); onClose(); }}
+                  className="flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:bg-accent"
+                >
+                  <FilePlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="max-w-[220px] truncate">
+                    New <span className="text-muted-foreground">“{trimmed.length > 28 ? `${trimmed.slice(0, 28)}…` : trimmed}”</span>
+                  </span>
+                  <kbd className="shrink-0 rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">⇧⌘N</kbd>
+                </button>
+              </div>
+            ) : (
+              <CommandGroup heading="Create">
+                <CommandItem
+                  value="__new-page"
+                  onSelect={() => { onNew(q); onClose(); }}
+                  className="gap-2.5 px-3 py-2"
+                >
+                  <FilePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="font-medium">New page</span>
+                  <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">↵</kbd>
+                </CommandItem>
+              </CommandGroup>
+            )}
             <CommandGroup heading={q ? `Results (${results.length})` : "Recent"}>
               {results.map(({ note, snippet }) => (
                 <CommandItem key={note.id} value={note.id}
@@ -86,8 +114,8 @@ export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, onC
                     </span>
                     {snippet && <span className="block truncate text-xs text-muted-foreground">{snippet}</span>}
                   </span>
-                  {note.tags.slice(0, 2).map((t) => (
-                    <span key={t} className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">#{t}</span>
+                  {(note.tags ?? []).slice(0, 2).map((t) => (
+                    <span key={t} className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">#{tagDisplayName(t, tags)}</span>
                   ))}
                 </CommandItem>
               ))}
@@ -96,7 +124,8 @@ export function SearchPalette({ open, notes, noteIconDefault, iconPlacement, onC
           <div className="flex items-center gap-3 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
             <span><kbd className="rounded bg-muted px-1 font-mono">↑↓</kbd> navigate</span>
             <span><kbd className="rounded bg-muted px-1 font-mono">↵</kbd> open</span>
-            <span><kbd className="rounded bg-muted px-1 font-mono">⌘N</kbd> new page</span>
+            <span><kbd className="rounded bg-muted px-1 font-mono">⌘N</kbd> blank page</span>
+            <span><kbd className="rounded bg-muted px-1 font-mono">⇧⌘N</kbd> titled page</span>
             <span><kbd className="rounded bg-muted px-1 font-mono">esc</kbd> close</span>
           </div>
         </Command>

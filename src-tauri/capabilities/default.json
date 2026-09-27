@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Noto default capability",
   "windows": ["main"],
-  "permissions": ["core:default", "sql:default", "sql:allow-load", "sql:allow-execute", "sql:allow-select", "opener:allow-open-url"]
+  "permissions": ["core:default", "sql:default", "sql:allow-load", "sql:allow-execute", "sql:allow-select", "opener:allow-open-url", "opener:allow-default-urls"]
 }

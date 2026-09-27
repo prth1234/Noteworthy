@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Folder, Note, Settings } from "./types";
+import type { Folder, Note, Settings, Tag } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { welcomeNote } from "./blocks";
 import { isTauri, uid } from "./utils";
@@ -26,6 +26,7 @@ const LS_KEY = "noto.v1";
 interface Persisted {
   notes: (Omit<Note, "blocks"> & { body: string })[];
   folders: Folder[];
+  tags: Tag[];
   openTabs: string[];
   activeId: string | null;
   settings: Settings;
@@ -38,6 +39,7 @@ function seed(): Persisted {
   return {
     notes: [{ ...rest, body: blocksToMarkdown(w.title, w.blocks, false) }],
     folders: [{ id: "quick", name: "Quick notes" }],
+    tags: [],
     openTabs: [w.id],
     activeId: w.id,
     settings: DEFAULT_SETTINGS,
@@ -66,6 +68,7 @@ function load(): Persisted {
       return n;
     });
     const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+    if (!Array.isArray(out.tags)) out.tags = [];
     // Default note icon moved to the first registry entry ("apps");
     // early installs stored the interim "squares" default — carry them over.
     if (out.settings.noteIcon === "squares") out.settings.noteIcon = "apps";
@@ -82,6 +85,9 @@ export function useStore() {
   const [persisted, setPersisted] = useState<Persisted>(() => load());
   const [query, setQuery] = useState("");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Synchronous mirror for pre-patch validation (updaters must stay pure).
+  const tagsRef = useRef<Tag[]>(persisted.tags ?? []);
+  tagsRef.current = persisted.tags ?? [];
 
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -96,6 +102,7 @@ export function useStore() {
     () =>
       persisted.notes.map((n) => ({
         id: n.id, title: n.title, tags: n.tags ?? [], favorite: !!n.favorite,
+        pinned: !!n.pinned,
         icon: n.icon ?? null,
         folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
         blocks: markdownToBlocks(n.body ?? "", n.title),
@@ -114,7 +121,7 @@ export function useStore() {
     // Title stays empty: "Untitled" is display-only (placeholder/fallbacks).
     patch((p) => ({
       ...p,
-      notes: [{ id, title: "", body, tags: [], favorite: false, icon: null, folderId, createdAt: now, updatedAt: now }, ...p.notes],
+      notes: [{ id, title: "", body, tags: [], favorite: false, pinned: false, icon: null, folderId, createdAt: now, updatedAt: now }, ...p.notes],
       openTabs: p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id],
       activeId: id,
     }));
@@ -140,8 +147,81 @@ export function useStore() {
     patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === id ? { ...n, favorite: !n.favorite } : n)) }));
   }, [patch]);
 
+  const togglePin = useCallback((id: string) => {
+    patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)) }));
+  }, [patch]);
+
   const setNoteIcon = useCallback((id: string, icon: string | null) => {
-    patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === id ? { ...n, icon, updatedAt: Date.now() } : n)) }));
+    // Metadata only: updatedAt is untouched so icon changes never reorder notes.
+    patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === id ? { ...n, icon } : n)) }));
+  }, [patch]);
+
+  // ---- Custom tags (registry + many-to-many via note.tags ids) ----
+
+  const addTag = useCallback((name: string, icon = "dot"): string | null => {
+    const clean = name.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!clean) return null;
+    if (tagsRef.current.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return null;
+    const id = uid();
+    patch((p) => {
+      if (p.tags.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return p;
+      return { ...p, tags: [...p.tags, { id, name: clean, icon }] };
+    });
+    return id;
+  }, [patch]);
+
+  const renameTag = useCallback((id: string, name: string): boolean => {
+    const clean = name.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!clean) return false;
+    if (tagsRef.current.some((t) => t.id !== id && t.name.toLowerCase() === clean.toLowerCase())) return false;
+    patch((p) => ({ ...p, tags: p.tags.map((t) => (t.id === id ? { ...t, name: clean } : t)) }));
+    return true;
+  }, [patch]);
+
+  const setTagIcon = useCallback((id: string, icon: string) => {
+    patch((p) => ({ ...p, tags: p.tags.map((t) => (t.id === id ? { ...t, icon } : t)) }));
+  }, [patch]);
+
+  const moveTag = useCallback((id: string, dir: 1 | -1) => {
+    patch((p) => {
+      const i = p.tags.findIndex((t) => t.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= p.tags.length) return p;
+      const tags = [...p.tags];
+      [tags[i], tags[j]] = [tags[j], tags[i]];
+      return { ...p, tags };
+    });
+  }, [patch]);
+
+  const deleteTag = useCallback((id: string) => {
+    // Removes the tag + its relationships; notes themselves are untouched.
+    const snapshot = { tags: persisted.tags, notes: persisted.notes.map((n) => ({ id: n.id, tags: n.tags })) };
+    patch((p) => ({
+      ...p,
+      tags: p.tags.filter((t) => t.id !== id),
+      notes: p.notes.map((n) => ({ ...n, tags: (n.tags ?? []).filter((t) => t !== id) })),
+    }));
+    return () => {
+      patch((p) => ({
+        ...p,
+        tags: snapshot.tags,
+        notes: p.notes.map((n) => {
+          const s = snapshot.notes.find((x) => x.id === n.id);
+          return s ? { ...n, tags: s.tags } : n;
+        }),
+      }));
+    };
+  }, [patch, persisted.tags, persisted.notes]);
+
+  const toggleNoteTag = useCallback((noteId: string, tagId: string) => {
+    patch((p) => ({
+      ...p,
+      notes: p.notes.map((n) => {
+        if (n.id !== noteId) return n;
+        const tags = n.tags ?? [];
+        return { ...n, tags: tags.includes(tagId) ? tags.filter((t) => t !== tagId) : [...tags, tagId], updatedAt: Date.now() };
+      }),
+    }));
   }, [patch]);
 
   const setSettings = useCallback((s: Partial<Settings>) => {
@@ -149,10 +229,11 @@ export function useStore() {
   }, [patch]);
 
   return {
-    notes, folders: persisted.folders, openTabs: persisted.openTabs,
+    notes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
     query, setQuery, patch, setPersisted,
-    createNote, updateBlocks, removeNote, toggleFavorite, setNoteIcon, setSettings,
+    createNote, updateBlocks, removeNote, toggleFavorite, togglePin, setNoteIcon, setSettings,
+    addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
   };
 }
 
@@ -179,6 +260,7 @@ async function mirrorToSqlite(p: Persisted) {
     }
     await db.execute("INSERT INTO app_state(key,value) VALUES('tabs',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify({ openTabs: p.openTabs, activeId: p.activeId })]);
     await db.execute("INSERT INTO app_state(key,value) VALUES('settings',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify(p.settings)]);
+    await db.execute("INSERT INTO app_state(key,value) VALUES('tags',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify(p.tags ?? [])]);
   } catch {
     // SQLite unavailable (e.g. plugin not wired yet) — localStorage remains source of truth.
   }

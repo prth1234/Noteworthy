@@ -1,4 +1,5 @@
 import type { SmartUrlMode } from "./types";
+import { isTauri } from "./utils";
 
 export const URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
 
@@ -6,8 +7,81 @@ export function findUrls(text: string): string[] {
   return text.match(URL_RE) ?? [];
 }
 
+/** True when the whole string is one bare URL (for mention rendering). */
+export function isBareUrl(text: string): boolean {
+  return /^https?:\/\/\S+$/i.test(text.trim());
+}
+
 export function domainOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+}
+
+export interface Unfurled {
+  title: string;
+  site: string;
+  icon: string | null;
+}
+
+const unfurlCache = new Map<string, Promise<Unfurled | null>>();
+
+/**
+ * Page title for a URL (session-cached, deduped in flight).
+ * Shell fetches it via Rust; outside Tauri it resolves null → domain fallback.
+ */
+export function unfurlUrl(url: string): Promise<Unfurled | null> {
+  const key = url.trim();
+  let p = unfurlCache.get(key);
+  if (!p) {
+    p = (async (): Promise<Unfurled | null> => {
+      try {
+        if (!isTauri()) return null;
+        const { invoke } = await import("@tauri-apps/api/core");
+        const r = await invoke<Unfurled>("unfurl_url", { url: key });
+        return r && r.title ? r : null;
+      } catch {
+        return null;
+      }
+    })();
+    unfurlCache.set(key, p);
+  }
+  return p;
+}
+
+/** Deterministic hue per domain for offline letter tiles. */
+export function siteHue(domain: string): number {
+  let h = 0;
+  for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) % 360;
+  return h;
+}
+
+const SITE_SUFFIX = /\.(com|in|org|net|io|co|dev|app)$/;
+
+function siteBase(site: string): string {
+  return site.replace(/^www\./, "").split(".")[0].toLowerCase();
+}
+
+/**
+ * Flip site-first titles ("GitHub - user/repo") to specific-first
+ * ("user/repo - GitHub"). Only fires when the leading segment is the site
+ * itself, so genuine "A - B" titles are never touched.
+ */
+export function flipSiteTitle(title: string, site: string): string {
+  const t = title.trim();
+  const base = siteBase(site);
+  const parts = t.split(/\s+(?:-|\||–|—)\s+/);
+  if (parts.length >= 2) {
+    const first = parts[0].trim().toLowerCase().replace(SITE_SUFFIX, "");
+    if (first === base) {
+      return [...parts.slice(1), parts[0].trim()].join(" - ");
+    }
+    return t;
+  }
+  // Amazon-style "Amazon.in: Buy X" → "Buy X - Amazon.in"
+  const colon = t.match(/^([^:]{2,30}):\s+(.+)$/);
+  if (colon && colon[1].toLowerCase().replace(SITE_SUFFIX, "") === base) {
+    return `${colon[2].trim()} - ${colon[1].trim()}`;
+  }
+  return t;
 }
 
 /**
