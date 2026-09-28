@@ -121,7 +121,7 @@ export function Sidebar(p: Props) {
       {/* Filter tabs (shadcn): All · Favorites · custom tags — tags filter like Fav */}
       <div className="flex items-center gap-1 px-2 pb-1.5">
         <Tabs value={section} className="min-w-0 flex-1">
-          <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-muted/50 p-0.5">
+          <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-0.5 overflow-x-auto bg-transparent p-0.5">
             <Tooltip><TooltipTrigger asChild>
               <TabsTrigger value="all" onClick={() => setSection("all")} className={cn("h-7 w-7 shrink-0 p-0", section === "all" && "bg-background text-foreground shadow ring-1 ring-inset ring-primary/40")} aria-label="All notes">
                 <RiAppsLine className="h-4 w-4" />
