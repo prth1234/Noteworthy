@@ -16,6 +16,19 @@ export function QuickSearch() {
   useEffect(() => {
     document.documentElement.dataset.theme = store.settings.theme;
   }, [store.settings.theme]);
+  // Transparent floating window: the global body background must not paint.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.background;
+    const prevBody = body.style.background;
+    html.style.background = "transparent";
+    body.style.background = "transparent";
+    return () => {
+      html.style.background = prevHtml;
+      body.style.background = prevBody;
+    };
+  }, []);
   useEffect(() => {
     ensureFontLoaded(store.settings.font);
     const f = FONTS.find((x) => x.name === store.settings.font);
@@ -57,12 +70,20 @@ export function QuickSearch() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") void hide();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        void hide();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "w") {
+        // ⌘W hides the frameless window (native menu Close is unreliable here).
+        e.preventDefault();
+        e.stopPropagation();
+        void hide();
+      }
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("blur", hide);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("blur", hide);
     };
   }, [hide]);
