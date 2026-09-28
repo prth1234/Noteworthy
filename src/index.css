@@ -257,6 +257,12 @@
   }
   .dialog-enter { animation: dialog-enter 170ms cubic-bezier(0.16, 1, 0.3, 1); }
   .pop-fade { animation: fade-only 130ms ease-out; }
+  /* Floating quick-search window: nothing behind the panel may paint. */
+  html.quick,
+  html.quick body,
+  html.quick #root {
+    background: transparent !important;
+  }
   /* Rich editor placeholder: shows only via data-ph (contextual logic),
    * occupies the normal line box — appearing never shifts layout. */
   [contenteditable][data-ph]:empty::before {

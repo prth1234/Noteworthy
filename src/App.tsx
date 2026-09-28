@@ -216,6 +216,22 @@ export default function App() {
     if (isQuick) return;
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      // Interface zoom (browser-style, works everywhere including inputs).
+      if (mod && !e.shiftKey && !e.altKey && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        store.setSettings({ uiScale: Math.min(18, settings.uiScale + 1) });
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        store.setSettings({ uiScale: Math.max(13, settings.uiScale - 1) });
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && e.key === "0") {
+        e.preventDefault();
+        store.setSettings({ uiScale: 16 });
+        return;
+      }
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
       else if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); newNote(); }
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarOpen((v) => !v); }
@@ -241,7 +257,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs, isQuick]);
+  }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale]);
 
   const tabs = useMemo(
     () => store.openTabs
