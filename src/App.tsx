@@ -136,22 +136,6 @@ export default function App() {
     return () => unlisten?.();
   }, []);
 
-  // Titlebar drag: empty areas move the window via the Tauri API.
-  // (Attribute-based drag regions don't survive the tab strip's scroll
-  // container in WebKit; the API call always works.) Tabs/buttons are
-  // excluded so they stay fully interactive.
-  const onTitlebarMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0 || !isTauri()) return;
-    const t = e.target as HTMLElement | null;
-    if (t?.closest?.('button, [role="tab"], input, [role="menu"], [role="menuitem"]')) return;
-    void (async () => {
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        await getCurrentWindow().startDragging();
-      } catch { /* browser dev */ }
-    })();
-  }, []);
-
   const openNote = useCallback((id: string) => {
     store.patch((p) => ({
       ...p,
@@ -314,11 +298,12 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-      {/* Unified titlebar: traffic lights + tabs + new-note, Notion-style */}
+      {/* Unified titlebar: traffic lights + tabs + new-note, Notion-style.
+          "deep" drag region: empty areas drag the window; buttons, tabs
+          (role=tab), inputs and textareas automatically opt out. */}
       <header
         id="titlebar"
-        data-tauri-drag-region
-        onMouseDown={onTitlebarMouseDown}
+        data-tauri-drag-region="deep"
         className="flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2"
       >
         {/* Brand zone mirrors the live sidebar width, so tabs always start at the content edge.

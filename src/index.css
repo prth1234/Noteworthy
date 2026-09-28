@@ -275,16 +275,6 @@
   .code-scroll::-webkit-scrollbar-track { background: transparent; }
   .code-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
   .code-scroll:hover::-webkit-scrollbar-thumb { background: hsl(var(--border)); }
-  /*
-   * Titlebar dragging (Tauri data-tauri-drag-region + WebKit app regions).
-   * The tab strip is a scroll container, which breaks drag inheritance from
-   * the header — so fillers carry the attribute explicitly, while tabs and
-   * buttons opt OUT: they stay fully clickable and never start a window move.
-   */
-  #titlebar button,
-  #titlebar [role="tab"] {
-    -webkit-app-region: no-drag;
-  }
   /* Dialogs: opacity-only enter. Any transform/scale keyframe risks replaying
    * over Radix positioning and flashing the panel off-center first. */
   .fade-enter { animation: fade-only 140ms ease-out; }
