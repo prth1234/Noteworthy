@@ -23,9 +23,13 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
   const trimmed = q.trim();
 
   // ⌘N anywhere in the palette creates a blank page;
-  // ⇧⌘N creates one titled with the current query.
+  // ⇧⌘N creates one titled with the current query; Esc dismisses.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onDismiss();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         e.stopPropagation();
