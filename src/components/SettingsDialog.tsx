@@ -166,19 +166,8 @@ export function SettingsDialog(p: Props) {
             <div className="space-y-5">
               <div>
                 <h4 className="mb-2 text-sm font-semibold">Theme <Badge variant="secondary" className="ml-1">{THEMES.length}</Badge></h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Light</p>
-                    <div className="space-y-2">
-                      {THEMES.filter((t) => t.kind === "Light").map(themeCard)}
-                    </div>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dark</p>
-                    <div className="space-y-2">
-                      {THEMES.filter((t) => t.kind === "Dark").map(themeCard)}
-                    </div>
-                  </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {THEMES.map(themeCard)}
                 </div>
               </div>
               <Separator />
@@ -203,6 +192,7 @@ export function SettingsDialog(p: Props) {
                   <Select value={s.sidebarDensity} onValueChange={(v) => set({ sidebarDensity: v as Settings["sidebarDensity"] })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="ultra">Ultra compact</SelectItem>
                       <SelectItem value="compact">Compact</SelectItem>
                       <SelectItem value="comfortable">Comfortable</SelectItem>
                       <SelectItem value="spacious">Spacious</SelectItem>

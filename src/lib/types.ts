@@ -38,6 +38,11 @@ export interface Note {
   pinned: boolean;
   /** Per-note icon override (registry id or emoji id); null = app default. */
   icon: string | null;
+  /** Per-page display prefs (all optional; unset = app defaults). */
+  font?: string | null;
+  smallText?: boolean;
+  fullWidth?: boolean;
+  locked?: boolean;
   folderId: string | null;
   createdAt: number;
   updatedAt: number;
@@ -69,7 +74,7 @@ export interface Settings {
   codeFontSize: number;
   /** Root font-size px: scales the whole interface (rem-based). */
   uiScale: number;
-  sidebarDensity: "compact" | "comfortable" | "spacious";
+  sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;

@@ -101,6 +101,8 @@ export function useStore() {
   // Synchronous mirror for pre-patch validation (updaters must stay pure).
   const tagsRef = useRef<Tag[]>(persisted.tags ?? []);
   tagsRef.current = persisted.tags ?? [];
+  // Undo history per note (previous title+body snapshots, capped).
+  const historyRef = useRef<Record<string, { title: string; body: string }[]>>({});
 
   useEffect(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -142,10 +144,52 @@ export function useStore() {
   }, [patch]);
 
   const updateBlocks = useCallback((id: string, title: string, body: string) => {
+    patch((p) => {
+      const cur = p.notes.find((n) => n.id === id);
+      if (cur) {
+        const stack = historyRef.current[id] ?? [];
+        stack.push({ title: cur.title, body: cur.body });
+        if (stack.length > 50) stack.shift();
+        historyRef.current[id] = stack;
+      }
+      return {
+        ...p,
+        notes: p.notes.map((n) => (n.id === id ? { ...n, title, body, updatedAt: Date.now() } : n)),
+      };
+    });
+  }, [patch]);
+
+  /** Undo the last content change of a note (menu-driven; native ⌘Z still works inline). */
+  const undoNote = useCallback((id: string): boolean => {
+    const stack = historyRef.current[id];
+    const prev = stack?.pop();
+    if (!prev) return false;
     patch((p) => ({
       ...p,
-      notes: p.notes.map((n) => (n.id === id ? { ...n, title, body, updatedAt: Date.now() } : n)),
+      notes: p.notes.map((n) => (n.id === id ? { ...n, title: prev.title, body: prev.body, updatedAt: Date.now() } : n)),
     }));
+    return true;
+  }, [patch]);
+
+  const duplicateNote = useCallback((id: string): string | null => {
+    let newId: string | null = null;
+    patch((p) => {
+      const src = p.notes.find((n) => n.id === id);
+      if (!src || newId) return p;
+      newId = uid();
+      const now = Date.now();
+      const copy = {
+        ...src,
+        id: newId as string,
+        title: src.title ? `${src.title} copy` : "",
+        favorite: false,
+        pinned: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      return { ...p, notes: [copy, ...p.notes], openTabs: [...p.openTabs, newId as string], activeId: newId };
+    });
+    return newId;
   }, [patch]);
 
   const removeNote = useCallback((id: string) => {
@@ -246,7 +290,7 @@ export function useStore() {
     notes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
     query, setQuery, patch, setPersisted,
-    createNote, updateBlocks, removeNote, toggleFavorite, togglePin, setNoteIcon, setSettings,
+    createNote, updateBlocks, undoNote, duplicateNote, removeNote, toggleFavorite, togglePin, setNoteIcon, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
   };
 }

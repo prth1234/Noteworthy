@@ -24,9 +24,11 @@ export function QuickSearch() {
     const prevBody = body.style.background;
     html.style.background = "transparent";
     body.style.background = "transparent";
+    html.classList.add("quick");
     return () => {
       html.style.background = prevHtml;
       body.style.background = prevBody;
+      html.classList.remove("quick");
     };
   }, []);
   useEffect(() => {

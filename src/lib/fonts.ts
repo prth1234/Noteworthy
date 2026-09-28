@@ -44,7 +44,6 @@ export const FONTS: FontMeta[] = [
 ];
 
 const loaded = new Set<string>();
-
 export function ensureFontLoaded(name: string) {
   const f = FONTS.find((x) => x.name === name);
   if (!f?.google || loaded.has(name)) return;
@@ -53,4 +52,11 @@ export function ensureFontLoaded(name: string) {
   link.rel = "stylesheet";
   link.href = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`;
   document.head.appendChild(link);
+}
+
+/** Per-page font override: undefined = inherit the app font. */
+export function pageFontStack(key?: string | null): string | undefined {
+  if (key === "serif") return `"Noto Serif", Georgia, serif`;
+  if (key === "mono") return `ui-monospace, "SF Mono", Menlo, monospace`;
+  return undefined;
 }

@@ -52,6 +52,7 @@ interface Props {
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
+  ultra: "px-2 py-0.5 text-xs",
   compact: "px-2 py-1 text-[12.5px]",
   comfortable: "px-2 py-[7px] text-[13px]",
   spacious: "px-2 py-2.5 text-sm",
