@@ -123,12 +123,12 @@ export function Sidebar(p: Props) {
         <Tabs value={section} className="min-w-0 flex-1">
           <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-muted/50 p-0.5">
             <Tooltip><TooltipTrigger asChild>
-              <TabsTrigger value="all" onClick={() => setSection("all")} className="h-7 w-7 shrink-0 p-0" aria-label="All notes">
+              <TabsTrigger value="all" onClick={() => setSection("all")} className={cn("h-7 w-7 shrink-0 p-0", section === "all" && "bg-background text-foreground shadow ring-1 ring-inset ring-primary/40")} aria-label="All notes">
                 <RiAppsLine className="h-4 w-4" />
               </TabsTrigger>
             </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
             <Tooltip><TooltipTrigger asChild>
-              <TabsTrigger value="favs" onClick={() => setSection(section === "favs" ? "all" : "favs")} className="h-7 w-7 shrink-0 p-0" aria-label="Favorites">
+              <TabsTrigger value="favs" onClick={() => setSection(section === "favs" ? "all" : "favs")} className={cn("h-7 w-7 shrink-0 p-0", section === "favs" && "bg-background text-foreground shadow ring-1 ring-inset ring-primary/40")} aria-label="Favorites">
                 <FavIcon id={p.favIconId} className="h-4 w-4" />
               </TabsTrigger>
             </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
@@ -140,7 +140,7 @@ export function Sidebar(p: Props) {
                   <TabsTrigger
                     value={key}
                     onClick={() => setSection(active ? "all" : key)}
-                    className="h-7 w-7 shrink-0 p-0"
+                    className={cn("h-7 w-7 shrink-0 p-0", active && "bg-background text-foreground shadow ring-1 ring-inset ring-primary/40")}
                     aria-label={t.name}
                   >
                     <NoteIcon id={t.icon} className="h-4 w-4" />
