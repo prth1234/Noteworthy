@@ -19,9 +19,8 @@ interface Props {
 }
 
 /**
- * Notion-style tab strip: borderless, compact (h-7), lives in the overlay
- * titlebar next to the traffic lights. The + button lives in the titlebar
- * itself (App), not here — but the prop stays for context-menu actions.
+ * Classic bordered tab system in the overlay titlebar: each tab is a real
+ * box, and the active one is unmistakable (editor fill + border + merge).
  */
 export function Tabs(p: Props) {
   const activeRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +40,7 @@ export function Tabs(p: Props) {
     <div
       ref={stripRef}
       data-tauri-drag-region
-      className="no-scrollbar flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+      className="no-scrollbar flex h-full min-w-0 flex-1 items-end gap-1 overflow-x-auto px-1"
       role="tablist"
       aria-label="Open notes"
     >
@@ -57,10 +56,10 @@ export function Tabs(p: Props) {
                 onClick={() => p.onSelect(t.id)}
                 onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); p.onClose(t.id); } }}
                 className={cn(
-                  "group flex h-6 max-w-[180px] min-w-[100px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs transition-colors",
+                  "group flex h-[29px] max-w-[200px] min-w-[110px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border px-2 text-xs transition-colors",
                   active
-                    ? "bg-accent font-semibold text-foreground shadow-sm ring-1 ring-inset ring-primary/40"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    ? "-mb-px border-border border-b-0 bg-[hsl(var(--editor))] font-semibold text-foreground shadow-sm"
+                    : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
                 <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0" />
