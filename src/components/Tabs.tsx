@@ -58,7 +58,7 @@ export function Tabs(p: Props) {
                 className={cn(
                   "group flex h-6 max-w-[180px] min-w-[100px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs transition-colors",
                   active
-                    ? "bg-accent font-semibold text-foreground shadow-sm ring-1 ring-inset ring-primary/40"
+                    ? "bg-accent font-semibold text-foreground shadow-sm ring-1 ring-inset ring-border/50"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
