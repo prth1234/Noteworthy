@@ -299,6 +299,30 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
 
 struct CurrentShortcut(Mutex<Option<Shortcut>>);
 
+/// Quick-search action from the floating window: hide it, show the main
+/// window, and hand the action (open note / create note) to the frontend.
+#[tauri::command]
+async fn quick_action(
+    app: tauri::AppHandle,
+    action: String,
+    id: Option<String>,
+    title: Option<String>,
+) -> Result<(), String> {
+    if let Some(quick) = app.get_webview_window("quick") {
+        let _ = quick.hide();
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    let _ = app.emit(
+        "noto:quick-action",
+        serde_json::json!({ "action": action, "id": id, "title": title }),
+    );
+    Ok(())
+}
+
 /// (Re)register the system-wide quick-open hotkey. Empty string = disabled.
 #[tauri::command]
 fn set_global_shortcut(app: tauri::AppHandle, accelerator: String) -> Result<(), String> {
@@ -337,14 +361,28 @@ fn main() {
                 .build(),
         )
         .plugin(
-            tauri_plugin_global_shortcut::Builder::new()                .with_handler(|app, _shortcut, event| {
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
+                        // Spotlight behavior: main window visible → focus it and
+                        // open the palette inside; otherwise show ONLY the
+                        // floating quick-search window.
+                        let main_visible = app
+                            .get_webview_window("main")
+                            .map(|w| w.is_visible().unwrap_or(true))
+                            .unwrap_or(false);
+                        if main_visible {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                            let _ = app.emit("noto:quick-open", ());
+                        } else if let Some(quick) = app.get_webview_window("quick") {
+                            let _ = quick.show();
+                            let _ = quick.set_focus();
+                            let _ = app.emit("noto:quick-fresh", ());
                         }
-                        let _ = app.emit("noto:quick-open", ());
                     }
                 })
                 .build(),
@@ -358,7 +396,7 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url])
+        .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url, quick_action])
         .build(tauri::generate_context!())
         .expect("error while building Noteworthy")
         .run(|app, event| {

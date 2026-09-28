@@ -21,6 +21,20 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": false
+      },
+      {
+        "label": "quick",
+        "title": "Noteworthy Quick Search",
+        "width": 680,
+        "height": 540,
+        "minWidth": 560,
+        "minHeight": 420,
+        "decorations": false,
+        "transparent": true,
+        "visible": false,
+        "center": true,
+        "resizable": true,
+        "alwaysOnTop": true
       }
     ],
     "security": { "csp": null },

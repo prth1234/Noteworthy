@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Noto default capability",
-  "windows": ["main"],
+  "windows": ["main", "quick"],
   "permissions": ["core:default", "sql:default", "sql:allow-load", "sql:allow-execute", "sql:allow-select", "opener:allow-open-url", "opener:allow-default-urls"]
 }
