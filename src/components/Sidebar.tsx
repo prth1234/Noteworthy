@@ -93,7 +93,7 @@ export function Sidebar(p: Props) {
 
   if (p.collapsed) {
     return (
-      <div className="app-sidebar flex h-full w-12 flex-col items-center gap-1 border-r border-border py-2">
+      <div className="app-sidebar flex h-full w-full flex-col items-center gap-1 overflow-hidden border-r border-border py-2 pop-fade">
         <TooltipProvider>
           <Tooltip><TooltipTrigger asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={p.onToggle}><RiAppsLine className="h-4 w-4" /></Button>
@@ -113,7 +113,7 @@ export function Sidebar(p: Props) {
   }
 
   return (
-    <div className="app-sidebar relative flex h-full shrink-0 flex-col border-r border-border" style={{ width: p.width }}>
+    <div className="app-sidebar relative flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-border pop-fade">
       <div className="p-2 pb-1.5">
         <Button variant="outline" size="sm" className="h-7 w-full justify-start bg-transparent text-xs font-normal text-muted-foreground shadow-none" onClick={p.onSearch}>
           Search or ask… <kbd className="ml-auto rounded bg-muted px-1 font-mono text-[10px]">⌘K</kbd>

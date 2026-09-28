@@ -828,6 +828,30 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       } else if (off === null || len === 0) {
         // fall through to native behavior
       }
+    } else if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      // Word-like cross-block extension: at the edge, grow the selection
+      // into the adjacent block instead of stopping dead.
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      const off = caretTextOffset(el);
+      const len = el.textContent?.length ?? 0;
+      const atEdge = dir === 1 ? off !== null && off >= len : off === 0;
+      if (atEdge) {
+        const i = blocks.findIndex((b) => b.id === id);
+        const n = blocks[i + dir];
+        const target = n ? richRefs.current.get(n.id) : undefined;
+        const s = window.getSelection();
+        if (n && target && s && s.rangeCount > 0) {
+          try {
+            e.preventDefault();
+            // extend() moves the focus end, preserving the anchor side.
+            s.extend(target, dir === 1 ? 0 : target.childNodes.length);
+          } catch {
+            /* noop */
+          }
+          return;
+        }
+      }
+      return; // otherwise native intra-block extension proceeds
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const off = caretTextOffset(el);
       const len = el.textContent?.length ?? 0;
@@ -847,9 +871,11 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   }, [applyInline, blocks, commit, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, selectAll, slash, title, turnInto]);
 
   const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
-    const raw = e.clipboardData.getData("text/plain");
-    if (!raw) return;
+    const dt = e.clipboardData;
+    const raw = dt?.getData("text/plain") || dt?.getData("text") || "";
+    if (!raw) return; // non-textual clipboard: leave native behavior alone
     e.preventDefault();
+    if (selectAll) setSelectAll(false);
     const text = raw.replace(/\r\n?/g, "\n");
     const block = blocks.find((b) => b.id === id);
     const isList = !!block && (block.type === "bullet" || block.type === "numbered" || block.type === "todo");
@@ -870,9 +896,24 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
       return;
     }
-    const el = richRefs.current.get(id);
-    if (bookmark && isList && el) {
-      el.focus();
+    // Resolve the editable with a DOM fallback (ref maps can lag remounts),
+    // then guarantee a caret inside it — paste must never silently drop.
+    const el = richRefs.current.get(id) ?? document.querySelector(`[data-rich-block="${CSS.escape(id)}"]`);
+    if (!(el instanceof HTMLElement)) return;
+    el.focus();
+    const ensureCaret = (): Selection | null => {
+      const s = window.getSelection();
+      if (s && s.rangeCount > 0 && el.contains(s.anchorNode)) return s;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      const s2 = window.getSelection();
+      s2?.removeAllRanges();
+      s2?.addRange(r);
+      return s2;
+    };
+    if (bookmark && isList) {
+      ensureCaret();
       insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
       patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
       if (settings.smartUrl === "ask") setSuggestUrl({ blockId: id, url });
@@ -880,29 +921,27 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     }
     if (suggest) setSuggestUrl({ blockId: id, url });
     // Plain insert: bare URLs become real links so they stay clickable.
-    if (el) {
-      el.focus();
-      if (isBareUrl(text)) {
-        insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
-      } else {
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0) {
-          const range = sel.getRangeAt(0);
-          range.deleteContents();
-          const frag = document.createDocumentFragment();
-          text.split("\n").forEach((line, i, arr) => {
-            frag.appendChild(document.createTextNode(line));
-            if (i < arr.length - 1) frag.appendChild(document.createElement("br"));
-          });
-          range.insertNode(frag);
-          range.collapse(false);
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
+    ensureCaret();
+    if (isBareUrl(text)) {
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const frag = document.createDocumentFragment();
+        text.split("\n").forEach((line, i, arr) => {
+          frag.appendChild(document.createTextNode(line));
+          if (i < arr.length - 1) frag.appendChild(document.createElement("br"));
+        });
+        range.insertNode(frag);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
       }
-      patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
     }
-  }, [blocks, morphBlock, patchBlock, settings.smartUrl]);
+    patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
+  }, [blocks, morphBlock, patchBlock, selectAll, settings.smartUrl]);
 
   const handleKey = useCallback((id: string, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const block = blocks.find((b) => b.id === id);
@@ -1057,8 +1096,13 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       : undefined;
   const focusHandlers = (id: string) => ({
     onFocus: () => setFocusedId(id),
-    onBlur: () => setFocusedId((f) => (f === id ? null : f)),
-    onSelect: () => handleSelect(id),
+    onBlur: () => {
+      setFocusedId((f) => (f === id ? null : f));
+      // Heal cross-block mutations (multi-block delete/cut touches neighbors
+      // whose own onInput never fired).
+      const el = richRefs.current.get(id);
+      if (el) patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
+    },
   });
 
   const handleSelect = useCallback((id: string) => {

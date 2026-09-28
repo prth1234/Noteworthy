@@ -403,6 +403,11 @@ export default function App() {
         </TooltipTrigger><TooltipContent side="bottom">New / open note (⌘ K)</TooltipContent></Tooltip>
       </header>
       <div className="flex min-h-0 flex-1">
+      {/* Width-animated shell so collapse/expand glides instead of snapping. */}
+      <div
+        className="h-full shrink-0 overflow-hidden transition-[width] duration-200 ease-out"
+        style={{ width: sidebarOpen ? sidebarWidth : 48 }}
+      >
       {sidebarOpen && (
         <Sidebar
           notes={store.notes}
@@ -453,6 +458,7 @@ export default function App() {
           onToggleNoteTag={store.toggleNoteTag}
         />
       )}
+      </div>
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="app-editor min-h-0 flex-1 overflow-y-auto">
