@@ -87,10 +87,23 @@ function insertHtmlAtCaret(html: string) {
   tmp.innerHTML = html;
   const frag = document.createDocumentFragment();
   while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+  // Capture the last node BEFORE insert (frag empties on insert) so the
+  // caret lands AFTER the pasted content, never before it.
+  const nodes = Array.from(frag.childNodes);
   range.insertNode(frag);
-  range.collapse(false);
+  const after = document.createRange();
+  if (nodes.length > 0) {
+    try {
+      after.setStartAfter(nodes[nodes.length - 1]);
+    } catch {
+      after.setStart(range.endContainer, range.endOffset);
+    }
+  } else {
+    after.setStart(range.endContainer, range.endOffset);
+  }
+  after.collapse(true);
   s.removeAllRanges();
-  s.addRange(range);
+  s.addRange(after);
 }
 
 /** Replace <CODE>/<U>/etc wrappers with their bare contents (clear-format helper). */
@@ -934,10 +947,21 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
           frag.appendChild(document.createTextNode(line));
           if (i < arr.length - 1) frag.appendChild(document.createElement("br"));
         });
+        const nodes = Array.from(frag.childNodes);
         range.insertNode(frag);
-        range.collapse(false);
+        const after = document.createRange();
+        if (nodes.length > 0) {
+          try {
+            after.setStartAfter(nodes[nodes.length - 1]);
+          } catch {
+            after.setStart(range.endContainer, range.endOffset);
+          }
+        } else {
+          after.setStart(range.endContainer, range.endOffset);
+        }
+        after.collapse(true);
         sel.removeAllRanges();
-        sel.addRange(range);
+        sel.addRange(after);
       }
     }
     patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
