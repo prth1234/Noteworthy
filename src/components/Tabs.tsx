@@ -56,12 +56,16 @@ export function Tabs(p: Props) {
                 onClick={() => p.onSelect(t.id)}
                 onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); p.onClose(t.id); } }}
                 className={cn(
-                  "group flex h-[29px] max-w-[200px] min-w-[110px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border px-2 text-xs transition-colors",
+                  "group relative flex h-[29px] max-w-[200px] min-w-[110px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border px-2 text-xs transition-colors",
                   active
                     ? "-mb-px border-border border-b-0 bg-[hsl(var(--editor))] font-semibold text-foreground shadow-sm"
                     : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
+                {/* Active indicator: unmistakable on every theme (VS Code-style). */}
+                {active && (
+                  <span aria-hidden className="absolute inset-x-3 top-[3px] h-[2px] rounded-full bg-primary" />
+                )}
                 <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{t.title || "Untitled"}</span>
                 <button
