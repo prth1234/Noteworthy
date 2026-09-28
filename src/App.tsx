@@ -8,6 +8,7 @@ import { tabIconId } from "@/lib/noteIcons";
 import { isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { Editor } from "@/components/Editor";
+import { QuickSearch } from "@/components/QuickSearch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
@@ -22,6 +23,18 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(264);
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isQuick, setIsQuick] = useState(false);
+  useEffect(() => {
+    if (!isTauri()) return;
+    (async () => {
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        setIsQuick(getCurrentWindow().label === "quick");
+      } catch {
+        /* noop */
+      }
+    })();
+  }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
 
   // Apply theme + font globally.
@@ -156,6 +169,32 @@ export default function App() {
     return id;
   }, [store]);
 
+  const createTitledNote = useCallback((title: string) => {
+    const id = store.createNote();
+    const t = title.trim();
+    if (t) store.updateBlocks(id, t, blocksToMarkdown(t, [], false));
+    return id;
+  }, [store]);
+
+  // Actions handed off from the floating quick window (main was hidden).
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen("noto:quick-action", (e) => {
+          const p = e.payload as { action: string; id?: string | null; title?: string | null };
+          if (p.action === "open" && p.id) openNote(p.id);
+          else if (p.action === "create") createTitledNote(p.title ?? "");
+        });
+      } catch {
+        /* noop */
+      }
+    })();
+    return () => unlisten?.();
+  }, [openNote, createTitledNote]);
+
   const deleteNote = useCallback((id: string) => {
     const note = store.notes.find((n) => n.id === id);
     store.removeNote(id);
@@ -174,6 +213,7 @@ export default function App() {
 
   // Global macOS shortcuts.
   useEffect(() => {
+    if (isQuick) return;
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
@@ -201,7 +241,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs]);
+  }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs, isQuick]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -295,6 +335,9 @@ export default function App() {
       },
     });
   }, [emptyNotes, store]);
+
+  // Floating quick-search window: entirely different shell, same data.
+  if (isQuick) return <QuickSearch />;
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
@@ -447,13 +490,7 @@ export default function App() {
         tags={store.tags}
         onClose={() => setPalette(false)}
         onOpen={openNote}
-        onNew={(title) => {
-          const id = store.createNote();
-          if (title.trim()) {
-            const n = store.notes.find((x) => x.id === id);
-            if (n) store.updateBlocks(id, title.trim(), blocksToMarkdown(title.trim(), n.blocks, false));
-          }
-        }}
+        onNew={createTitledNote}
       />
       <SettingsDialog
         open={settingsOpen}
