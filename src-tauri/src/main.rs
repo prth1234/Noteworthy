@@ -359,8 +359,19 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url])
-        .run(tauri::generate_context!())
-        .expect("error while running Noteworthy");
+        .build(tauri::generate_context!())
+        .expect("error while building Noteworthy")
+        .run(|app, event| {
+            // macOS Dock click with zero visible windows (we hide instead of
+            // quitting so the global shortcut stays alive): show the window.
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }
+        });
 }
 
 #[cfg(test)]
