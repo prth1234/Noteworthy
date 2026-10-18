@@ -1284,12 +1284,20 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     return () => document.removeEventListener("scroll", onScroll, true);
   }, []);
 
-  return (
+return (
     <div
       className={cn("mx-auto w-full px-8 pb-32 pt-10", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
       onMouseDown={() => { if (selectAll) setSelectAll(false); }}
-      onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
+      onClick={(e) => {
+        // Click in empty editor space (below all blocks) creates a new block at the end.
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-rich-block]')) return; // clicked inside a block
+        if (target.closest('[data-link-url]')) return; // clicked a link/mention
+        if (target.closest('[role="dialog"]')) return; // clicked inside a modal
+        if (e.detail > 1) return; // ignore double-clicks
+        appendAtEnd();
+      }}
     >
       <input
         value={title}
