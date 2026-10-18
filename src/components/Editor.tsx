@@ -1545,14 +1545,10 @@ return (
           </button>
         </div>
       )}
-{/*
-       * Trailing click zone: click anywhere in the empty space below blocks
-       * to append a new paragraph block at the end. Simple and reliable.
-       */}
+{/* Trailing click zone: click anywhere in the empty space below blocks to append a new paragraph block at the end. Simple and reliable. */}
       <div
-        className="min-h-[38vh] cursor-text relative"
+        className="min-h-[38vh] cursor-text relative group"
         onClick={(e) => {
-          // Only trigger if clicked directly on this zone (not a child element with content)
           if (e.currentTarget === e.target) {
             appendAtEnd();
           }
@@ -1563,7 +1559,7 @@ return (
           <Plus className="h-3.5 w-3.5" />
           <span>Click to add block</span>
         </div>
-      />
+      </div>
     </div>
   );
 }
