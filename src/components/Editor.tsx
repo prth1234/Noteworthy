@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { BookmarkPill } from "./LinkPreview";
 import { RichText, recordEcho, clearAllEcho } from "./RichText";
 import { FormatMenu } from "./FormatMenu";
+import { parseMarkdownToBlocks } from "@/lib/markdown-paste";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
 import { decorateUrlPaste, domainOf } from "@/lib/urls";
@@ -893,6 +894,31 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     const block = blocks.find((b) => b.id === id);
     const isList = !!block && (block.type === "bullet" || block.type === "numbered" || block.type === "todo");
 
+    // First, try to parse as markdown if it contains markdown syntax
+// First, try to parse as markdown if it contains markdown syntax
+      const markdownBlocks = parseMarkdownToBlocks(text);
+if (markdownBlocks.length > 0) {
+        // Insert the parsed blocks after the current block
+        const idx = blocks.findIndex((b) => b.id === id);
+        const newBlocks = markdownBlocks.map((b, idx) => ({
+          ...b,
+          id: uid(),
+        }));
+        const newBlocksArray = [
+          ...blocks.slice(0, idx + 1),
+          ...newBlocks,
+          ...blocks.slice(idx + 1),
+        ];
+        setBlocks(newBlocksArray);
+        // Focus the LAST new block (end of pasted content)
+        const lastNew = newBlocks[newBlocks.length - 1];
+        if (lastNew) {
+          focusBlock(lastNew.id, "end");
+        }
+        return;
+      }
+
+    // Fall through to existing paste handling for non-markdown content
     const fence = detectFencedCode(text);
     if (fence) {
       morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
@@ -1519,26 +1545,24 @@ return (
           </button>
         </div>
       )}
-      {/*
-       * Trailing dead zone: the remaining page height is clickable writing
-       * space. Guards: left button only, no modifiers (selection/shortcut
-       * clicks pass through), drags (text-selection gestures) are ignored via
-       * the movement threshold, and a first click while the whole page is
-       * selected only clears the selection instead of appending.
+{/*
+       * Trailing click zone: click anywhere in the empty space below blocks
+       * to append a new paragraph block at the end. Simple and reliable.
        */}
       <div
-        className="min-h-[38vh] cursor-text"
-        onMouseDown={(e) => {
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-          deadDown.current = { x: e.clientX, y: e.clientY, hadSelection: selectAll };
-        }}
+        className="min-h-[38vh] cursor-text relative"
         onClick={(e) => {
-          const d = deadDown.current;
-          deadDown.current = null;
-          if (!d || d.hadSelection) return;
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
-          appendAtEnd();
+          // Only trigger if clicked directly on this zone (not a child element with content)
+          if (e.currentTarget === e.target) {
+            appendAtEnd();
+          }
         }}
+      >
+        {/* Subtle drop hint - appears on hover */}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Plus className="h-3.5 w-3.5" />
+          <span>Click to add block</span>
+        </div>
       />
     </div>
   );
