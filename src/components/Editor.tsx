@@ -4,7 +4,7 @@ import {
   Globe, Plus, Trash2, ArrowUp, ArrowDown, CopyPlus, Bookmark,
   Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
   List, ListOrdered, ListTodo, TextQuote, Info, Minus, FileCode,
-  ExternalLink, Pencil, EyeOff, WrapText, MoreHorizontal, RotateCcw, ALargeSmall,
+  ExternalLink, Pencil, WrapText, MoreHorizontal, RotateCcw, ALargeSmall,
   Table as TableIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -14,7 +14,7 @@ import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/li
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
 import { BookmarkPill } from "./LinkPreview";
-import { RichText, recordEcho, clearAllEcho } from "./RichText";
+import { RichText } from "./RichText";
 import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
@@ -473,10 +473,10 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
 /* ------------------------------------------------------------------ */
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
-export function Editor({ note, settings, onChange, onToggleAddBlock }: {
+export function Editor({ note, settings, onChange, autoFocusTitle }: {
   note: Note; settings: Settings;
   onChange: (title: string, body: string) => void;
-  onToggleAddBlock: () => void;
+  autoFocusTitle?: boolean;
 }) {
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
@@ -492,6 +492,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   const [sel, setSel] = useState<{ blockId: string; start: number; end: number; x: number; y: number } | null>(null);
   const lastMouse = useRef<{ x: number; y: number } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement | null>(null);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const richRefs = useRef(new Map<string, HTMLDivElement>());
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -511,9 +512,11 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     setBlockMenuFor(null);
     setFocusedId(null);
     setSel(null);
-    clearAllEcho();
     refs.current.clear();
     richRefs.current.clear();
+    if (autoFocusTitle) {
+      requestAnimationFrame(() => titleRef.current?.focus());
+    }
   }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const push = useCallback((t: string, b: Block[]) => {
@@ -578,7 +581,7 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
   }) => {
     const seed = opts?.seed ?? {};
     const fallbackTable = { headers: ["Name", "Value"], rows: [["", ""]] };
-    const resetText = opts?.clearText ? (seed.text ?? "") : undefined;
+    const resetText = opts?.clearText ? (seed.text ?? "") : seed.text;
     setBlocks((prev) => {
       const next = prev.map((b) => {
         if (b.id !== id) return b;
@@ -703,7 +706,6 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
     if ((el.textContent ?? "") === "") el.innerHTML = "";
     autoLinkAtCaret(el);
     const md = htmlToMarkdown(el.innerHTML);
-    recordEcho(id, md);
     if (md.startsWith("/") && !md.includes(" ") && md.length <= 24) {
       setSlash({ blockId: id, query: md });
     } else if (slash?.blockId === id) {
@@ -750,7 +752,6 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       if (e.key.length === 1 && !mod) {
         e.preventDefault();
         const nb = { ...emptyBlock("paragraph"), text: e.key };
-        recordEcho(nb.id, e.key);
         commit(title, [nb]);
         setSelectAll(false);
         focusBlock(nb.id);
@@ -1292,9 +1293,16 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
       <input
+        ref={titleRef}
         value={title}
         spellCheck={settings.spellcheck}
         onChange={(e) => commit(e.target.value, blocks)}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === "ArrowDown") && blocks[0]) {
+            e.preventDefault();
+            focusBlock(blocks[0].id, "start");
+          }
+        }}
         placeholder="Untitled"
         className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
       />
@@ -1497,18 +1505,11 @@ export function Editor({ note, settings, onChange, onToggleAddBlock }: {
         );
       })()}
       {settings.showAddBlock && (
-        <div className="group/add mt-3 flex items-center gap-1">
+        <div className="mt-3 flex items-center">
           <button
             onClick={() => insertAfter(blocks[blocks.length - 1]?.id ?? "", () => emptyBlock())}
             className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           ><Plus className="h-4 w-4" /> Add block <kbd className="rounded bg-muted px-1 font-mono text-[10px]">/</kbd></button>
-          <button
-            onClick={onToggleAddBlock}
-            title="Hide this hint (re-enable in Settings → Editor)"
-            className="rounded p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/add:opacity-100"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </button>
         </div>
       )}
       {/*

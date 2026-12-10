@@ -164,8 +164,11 @@ export default function App() {
     });
   }, [store]);
 
+  const [autoFocusTitleId, setAutoFocusTitleId] = useState<string | null>(null);
+
   const newNote = useCallback(() => {
     const id = store.createNote();
+    setAutoFocusTitleId(id);
     return id;
   }, [store]);
 
@@ -362,7 +365,7 @@ export default function App() {
           (role=tab), inputs and textareas automatically opt out. */}
       <header
         id="titlebar"
-        data-tauri-drag-region="deep"
+        data-tauri-drag-region
         className="flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2"
       >
         {/* Brand zone mirrors the live sidebar width, so tabs always start at the content edge.
@@ -375,7 +378,7 @@ export default function App() {
         >
           <span data-tauri-drag-region className="w-[72px] shrink-0" />
           {sidebarOpen && (
-            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground/90">
+            <span data-tauri-drag-region className="truncate text-[13px] font-semibold tracking-tight text-foreground/90">
               Noteworthy
             </span>
           )}
@@ -467,8 +470,8 @@ export default function App() {
               key={activeNote.id}
               note={activeNote}
               settings={settings}
+              autoFocusTitle={autoFocusTitleId === activeNote.id}
               onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
-              onToggleAddBlock={() => store.setSettings({ showAddBlock: !settings.showAddBlock })}
             />
           ) : (
             <div className="flex min-h-full flex-1 items-center justify-center px-8 py-16 pop-fade">
