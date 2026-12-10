@@ -1,0 +1,690 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Noteworthy (Noto) — all-in-one dev, build, open & maintenance CLI
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_NAME="Noteworthy"
+APP_BUNDLE="${APP_NAME}.app"
+APP_ID="com.noto.notes"
+INSTALL_PATH="/Applications/${APP_BUNDLE}"
+DB_DIR="${HOME}/Library/Application Support/${APP_ID}"
+DB_PATH="${DB_DIR}/noto.db"
+DEFAULT_PORT="1420"
+
+# Colors (disabled if not a TTY)
+if [[ -t 1 ]]; then
+  BOLD=$'\033[1m'
+  DIM=$'\033[2m'
+  RED=$'\033[31m'
+  GREEN=$'\033[32m'
+  YELLOW=$'\033[33m'
+  BLUE=$'\033[34m'
+  CYAN=$'\033[36m'
+  RESET=$'\033[0m'
+else
+  BOLD="" DIM="" RED="" GREEN="" YELLOW="" BLUE="" CYAN="" RESET=""
+fi
+
+info()    { printf "%s▸%s %s\n" "$CYAN" "$RESET" "$*"; }
+success() { printf "%s✓%s %s\n" "$GREEN" "$RESET" "$*"; }
+warn()    { printf "%s!%s %s\n" "$YELLOW" "$RESET" "$*" >&2; }
+err()     { printf "%s✗%s %s\n" "$RED" "$RESET" "$*" >&2; }
+die()     { err "$*"; exit 1; }
+
+need_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
+}
+
+ensure_node_modules() {
+  if [[ ! -d "${ROOT_DIR}/node_modules" ]]; then
+    info "node_modules not found — running npm install..."
+    (cd "$ROOT_DIR" && npm install)
+  fi
+}
+
+find_local_app() {
+  local candidates=(
+    "${ROOT_DIR}/src-tauri/target/universal-apple-darwin/release/bundle/macos/${APP_BUNDLE}"
+    "${ROOT_DIR}/src-tauri/target/release/bundle/macos/${APP_BUNDLE}"
+    "${ROOT_DIR}/src-tauri/target/debug/bundle/macos/${APP_BUNDLE}"
+  )
+  for p in "${candidates[@]}"; do
+    if [[ -d "$p" ]]; then
+      echo "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+find_local_dmg() {
+  local dirs=(
+    "${ROOT_DIR}/src-tauri/target/universal-apple-darwin/release/bundle/dmg"
+    "${ROOT_DIR}/src-tauri/target/release/bundle/dmg"
+    "${ROOT_DIR}/src-tauri/target/debug/bundle/dmg"
+  )
+  for d in "${dirs[@]}"; do
+    if [[ -d "$d" ]]; then
+      local dmg
+      dmg="$(find "$d" -maxdepth 1 -name '*.dmg' 2>/dev/null | head -n 1 || true)"
+      if [[ -n "$dmg" ]]; then
+        echo "$dmg"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+usage() {
+  cat <<EOF
+${BOLD}Noteworthy CLI${RESET} — manage, run, build, and open ${APP_NAME}
+
+${BOLD}USAGE:${RESET}
+  ./noto <command> [flags] [-- extra-args]
+
+${BOLD}COMMANDS:${RESET}
+  ${CYAN}start, dev${RESET}     Start the app in dev mode (Tauri desktop by default)
+                   --web              Run Vite web preview only (no Rust/Tauri)
+                   --open             Open browser when using --web
+                   --port <num>       Override Vite dev port (web mode, default: ${DEFAULT_PORT})
+                   --release          Run Tauri dev with Rust release profile
+                   --no-watch         Disable Rust file watcher in Tauri dev
+
+  ${CYAN}open${RESET}           Open the built ${APP_BUNDLE} (or DMG / web URL)
+                   --build            Build the app first if not found
+                   --installed        Open ${INSTALL_PATH} specifically
+                   --local            Open local target/ bundle specifically
+                   --dmg              Open the built .dmg installer
+                   --web              Open http://localhost:${DEFAULT_PORT} in browser
+                   --new              Launch a fresh instance (open -n)
+
+  ${CYAN}build${RESET}          Build frontend and/or macOS bundles
+                   --web              Frontend only (tsc + vite build)
+                   --universal        Universal macOS build (Apple Silicon + Intel)
+                   --target <triple>  Specific Rust target triple
+                   --app              Bundle .app only
+                   --dmg              Bundle .dmg only
+                   --debug            Build debug bundle
+                   --open             Open the built app when done
+                   --install          Install to /Applications when done
+
+  ${CYAN}install${RESET}        Copy built ${APP_BUNDLE} into /Applications
+                   --rebuild          Force a fresh build before installing
+                   --universal        Build universal binary if building
+                   --open             Open the app after installing
+
+  ${CYAN}uninstall${RESET}      Remove ${INSTALL_PATH}
+
+  ${CYAN}preview${RESET}        Build frontend and serve via Vite preview
+                   --port <num>       Port to serve on (default: 4173)
+                   --open             Open in default browser
+
+  ${CYAN}validate${RESET}       Run validation suite (npm run validate)
+
+  ${CYAN}check${RESET}          Run static type/compiler checks (TS + Rust)
+                   --ts               TypeScript check only (tsc --noEmit)
+                   --rust             Rust check only (cargo check)
+
+  ${CYAN}setup${RESET}          Install npm deps & Rust toolchain targets
+                   --universal        Also add aarch64 + x86_64 macOS Rust targets
+
+  ${CYAN}doctor${RESET}         Check environment, toolchains, bundles, and DB status
+
+  ${CYAN}db${RESET}             Inspect or manage local SQLite database
+                   --path             Print database file path (default)
+                   --shell            Open interactive sqlite3 shell
+                   --backup [file]    Copy database to a timestamped backup
+                   --reset            Delete local database (prompts unless --force)
+                   --force            Skip confirmation for --reset
+
+  ${CYAN}stop${RESET}           Stop running Noteworthy app and/or dev server
+                   --app              Quit running ${APP_NAME} desktop app only
+                   --dev              Kill process listening on port ${DEFAULT_PORT} only
+
+  ${CYAN}clean${RESET}          Remove build artifacts
+                   --dist             Clean dist/ and Vite cache
+                   --rust             Clean src-tauri/target/ (cargo clean)
+                   --deps             Remove node_modules/
+                   --all              Clean dist, rust target, and node_modules
+
+  ${CYAN}help${RESET}           Show this help message
+
+${BOLD}EXAMPLES:${RESET}
+  ./noto start
+  ./noto start --web --open
+  ./noto build --universal --install --open
+  ./noto open --build
+  ./noto check --ts
+  ./noto db --shell
+EOF
+}
+
+cmd_dev() {
+  local web=0 open_browser=0 release=0 no_watch=0 port="$DEFAULT_PORT"
+  local extra=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --web|-w)       web=1; shift ;;
+      --open|-o)      open_browser=1; shift ;;
+      --release|-r)   release=1; shift ;;
+      --no-watch)     no_watch=1; shift ;;
+      --port|-p)      [[ $# -ge 2 ]] || die "--port requires a value"; port="$2"; shift 2 ;;
+      --)             shift; extra+=("$@"); break ;;
+      -h|--help)      usage; exit 0 ;;
+      *)              extra+=("$1"); shift ;;
+    esac
+  done
+
+  need_cmd npm
+  ensure_node_modules
+
+  if [[ "$web" -eq 1 ]]; then
+    info "Starting Vite web dev server on port ${port}..."
+    local args=(--port "$port")
+    [[ "$open_browser" -eq 1 ]] && args+=(--open)
+    if [[ ${#extra[@]} -gt 0 ]]; then args+=("${extra[@]}"); fi
+    (cd "$ROOT_DIR" && npm run dev -- "${args[@]}")
+  else
+    need_cmd cargo
+    info "Starting ${APP_NAME} (Tauri dev)..."
+    local args=()
+    [[ "$release" -eq 1 ]] && args+=(--release)
+    [[ "$no_watch" -eq 1 ]] && args+=(--no-watch)
+    if [[ ${#extra[@]} -gt 0 ]]; then args+=("${extra[@]}"); fi
+    if [[ ${#args[@]} -gt 0 ]]; then
+      (cd "$ROOT_DIR" && npm run tauri:dev -- "${args[@]}")
+    else
+      (cd "$ROOT_DIR" && npm run tauri:dev)
+    fi
+  fi
+}
+
+cmd_build() {
+  local web=0 universal=0 debug=0 do_open=0 do_install=0
+  local target="" bundle_type=""
+  local extra=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --web|-w)       web=1; shift ;;
+      --universal|-u) universal=1; shift ;;
+      --debug|-d)     debug=1; shift ;;
+      --app)          bundle_type="app"; shift ;;
+      --dmg)          bundle_type="dmg"; shift ;;
+      --target|-t)    [[ $# -ge 2 ]] || die "--target requires a value"; target="$2"; shift 2 ;;
+      --open|-o)      do_open=1; shift ;;
+      --install|-i)   do_install=1; shift ;;
+      --)             shift; extra+=("$@"); break ;;
+      -h|--help)      usage; exit 0 ;;
+      *)              extra+=("$1"); shift ;;
+    esac
+  done
+
+  need_cmd npm
+  ensure_node_modules
+
+  if [[ "$web" -eq 1 ]]; then
+    info "Building frontend (tsc + vite build)..."
+    (cd "$ROOT_DIR" && npm run build)
+    success "Frontend built in dist/"
+    return 0
+  fi
+
+  need_cmd cargo
+  local args=()
+  if [[ "$universal" -eq 1 ]]; then
+    target="universal-apple-darwin"
+  fi
+  [[ -n "$target" ]] && args+=(--target "$target")
+  [[ "$debug" -eq 1 ]] && args+=(--debug)
+  [[ -n "$bundle_type" ]] && args+=(--bundles "$bundle_type")
+  if [[ ${#extra[@]} -gt 0 ]]; then args+=("${extra[@]}"); fi
+
+  info "Building ${APP_NAME} desktop bundle${target:+ (target: $target)}..."
+  if [[ ${#args[@]} -gt 0 ]]; then
+    (cd "$ROOT_DIR" && npm run tauri:build -- "${args[@]}")
+  else
+    (cd "$ROOT_DIR" && npm run tauri:build)
+  fi
+  success "Build complete!"
+
+  if local_app="$(find_local_app)"; then
+    info "App bundle: ${local_app}"
+  fi
+  if local_dmg="$(find_local_dmg)"; then
+    info "DMG bundle: ${local_dmg}"
+  fi
+
+  if [[ "$do_install" -eq 1 ]]; then
+    cmd_install
+  fi
+  if [[ "$do_open" -eq 1 ]]; then
+    if [[ "$do_install" -eq 1 ]]; then
+      cmd_open --installed
+    else
+      cmd_open --local
+    fi
+  fi
+}
+
+cmd_open() {
+  local mode="auto" do_build=0 new_instance=0
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --build|-b)     do_build=1; shift ;;
+      --installed|-i) mode="installed"; shift ;;
+      --local|-l)     mode="local"; shift ;;
+      --dmg)          mode="dmg"; shift ;;
+      --web|-w)       mode="web"; shift ;;
+      --new|-n)       new_instance=1; shift ;;
+      -h|--help)      usage; exit 0 ;;
+      *)              die "Unknown flag for open: $1" ;;
+    esac
+  done
+
+  local open_flags=()
+  [[ "$new_instance" -eq 1 ]] && open_flags+=(-n)
+
+  case "$mode" in
+    web)
+      info "Opening http://localhost:${DEFAULT_PORT}..."
+      open "http://localhost:${DEFAULT_PORT}"
+      return 0
+      ;;
+    dmg)
+      local dmg
+      if ! dmg="$(find_local_dmg)"; then
+        if [[ "$do_build" -eq 1 ]]; then
+          cmd_build --dmg
+          dmg="$(find_local_dmg)" || die "DMG not found after build."
+        else
+          die "No built .dmg found. Run './noto build --dmg' or pass '--build'."
+        fi
+      fi
+      info "Opening ${dmg}..."
+      open "$dmg"
+      return 0
+      ;;
+    installed)
+      [[ -d "$INSTALL_PATH" ]] || die "${INSTALL_PATH} not found. Run './noto install' first."
+      info "Opening ${INSTALL_PATH}..."
+      open "${open_flags[@]}" "$INSTALL_PATH"
+      return 0
+      ;;
+    local)
+      local app
+      if ! app="$(find_local_app)"; then
+        if [[ "$do_build" -eq 1 ]]; then
+          cmd_build --app
+          app="$(find_local_app)" || die "App bundle not found after build."
+        else
+          die "No local ${APP_BUNDLE} found. Run './noto build' or pass '--build'."
+        fi
+      fi
+      info "Opening ${app}..."
+      open "${open_flags[@]}" "$app"
+      return 0
+      ;;
+    auto)
+      local target_app=""
+      if [[ -d "$INSTALL_PATH" ]]; then
+        target_app="$INSTALL_PATH"
+      elif target_app="$(find_local_app)"; then
+        :
+      elif [[ "$do_build" -eq 1 ]]; then
+        cmd_build --app
+        target_app="$(find_local_app)" || die "App bundle not found after build."
+      else
+        die "No ${APP_BUNDLE} found in /Applications or src-tauri/target/. Run './noto open --build' or './noto start'."
+      fi
+      info "Opening ${target_app}..."
+      open "${open_flags[@]}" "$target_app"
+      ;;
+  esac
+}
+
+cmd_install() {
+  local rebuild=0 universal=0 do_open=0
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --rebuild|-r)   rebuild=1; shift ;;
+      --universal|-u) universal=1; shift ;;
+      --open|-o)      do_open=1; shift ;;
+      -h|--help)      usage; exit 0 ;;
+      *)              die "Unknown flag for install: $1" ;;
+    esac
+  done
+
+  local app=""
+  if [[ "$rebuild" -eq 1 ]] || ! app="$(find_local_app)"; then
+    if [[ "$universal" -eq 1 ]]; then
+      cmd_build --universal --app
+    else
+      cmd_build --app
+    fi
+    app="$(find_local_app)" || die "Built ${APP_BUNDLE} not found."
+  fi
+
+  info "Installing ${app} -> ${INSTALL_PATH}..."
+  rm -rf "$INSTALL_PATH"
+  cp -R "$app" "$INSTALL_PATH"
+  success "Installed to ${INSTALL_PATH}"
+
+  if [[ "$do_open" -eq 1 ]]; then
+    open "$INSTALL_PATH"
+  fi
+}
+
+cmd_uninstall() {
+  if [[ -d "$INSTALL_PATH" ]]; then
+    rm -rf "$INSTALL_PATH"
+    success "Removed ${INSTALL_PATH}"
+  else
+    warn "${INSTALL_PATH} is not installed."
+  fi
+}
+
+cmd_preview() {
+  local port="4173" do_open=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --port|-p) [[ $# -ge 2 ]] || die "--port requires a value"; port="$2"; shift 2 ;;
+      --open|-o) do_open=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *)         die "Unknown flag for preview: $1" ;;
+    esac
+  done
+
+  need_cmd npm
+  ensure_node_modules
+  info "Building frontend..."
+  (cd "$ROOT_DIR" && npm run build)
+  local args=(--port "$port")
+  [[ "$do_open" -eq 1 ]] && args+=(--open)
+  info "Starting Vite preview on port ${port}..."
+  (cd "$ROOT_DIR" && npm run preview -- "${args[@]}")
+}
+
+cmd_validate() {
+  need_cmd npm
+  ensure_node_modules
+  info "Running validation suite..."
+  (cd "$ROOT_DIR" && npm run validate)
+  success "Validation passed!"
+}
+
+cmd_check() {
+  local do_ts=0 do_rust=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --ts)      do_ts=1; shift ;;
+      --rust)    do_rust=1; shift ;;
+      --all)     do_ts=1; do_rust=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *)         die "Unknown flag for check: $1" ;;
+    esac
+  done
+
+  if [[ "$do_ts" -eq 0 && "$do_rust" -eq 0 ]]; then
+    do_ts=1
+    do_rust=1
+  fi
+
+  if [[ "$do_ts" -eq 1 ]]; then
+    need_cmd npx
+    ensure_node_modules
+    info "Checking TypeScript (tsc --noEmit)..."
+    (cd "$ROOT_DIR" && npx tsc --noEmit)
+    success "TypeScript OK"
+  fi
+
+  if [[ "$do_rust" -eq 1 ]]; then
+    need_cmd cargo
+    info "Checking Rust (cargo check)..."
+    (cd "${ROOT_DIR}/src-tauri" && cargo check)
+    success "Rust OK"
+  fi
+}
+
+cmd_setup() {
+  local universal=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --universal|-u) universal=1; shift ;;
+      -h|--help)      usage; exit 0 ;;
+      *)              die "Unknown flag for setup: $1" ;;
+    esac
+  done
+
+  need_cmd npm
+  info "Installing npm dependencies..."
+  (cd "$ROOT_DIR" && npm install)
+
+  if [[ "$universal" -eq 1 ]]; then
+    need_cmd rustup
+    info "Adding macOS universal Rust targets..."
+    rustup target add aarch64-apple-darwin x86_64-apple-darwin
+  fi
+  success "Setup complete!"
+}
+
+cmd_doctor() {
+  printf "%sNoteworthy Environment Doctor%s\n\n" "$BOLD" "$RESET"
+
+  check_bin() {
+    local name="$1" flag="${2:---version}"
+    if command -v "$name" >/dev/null 2>&1; then
+      local ver
+      ver="$("$name" "$flag" 2>&1 | head -n 1)"
+      printf "  %s✓%s %-10s %s\n" "$GREEN" "$RESET" "$name" "$ver"
+    else
+      printf "  %s✗%s %-10s %snot found%s\n" "$RED" "$RESET" "$name" "$DIM" "$RESET"
+    fi
+  }
+
+  check_bin node -v
+  check_bin npm -v
+  check_bin rustc --version
+  check_bin cargo --version
+  check_bin rustup --version
+  check_bin sqlite3 --version
+
+  echo ""
+  if command -v rustup >/dev/null 2>&1; then
+    local targets
+    targets="$(rustup target list --installed 2>/dev/null | tr '\n' ' ')"
+    printf "  %sRust targets:%s %s\n" "$BOLD" "$RESET" "${targets:-none}"
+  fi
+
+  if [[ -d "${ROOT_DIR}/node_modules" ]]; then
+    printf "  %s✓%s node_modules present\n" "$GREEN" "$RESET"
+  else
+    printf "  %s!%s node_modules missing (run ./noto setup)\n" "$YELLOW" "$RESET"
+  fi
+
+  if [[ -d "$INSTALL_PATH" ]]; then
+    printf "  %s✓%s Installed app: %s\n" "$GREEN" "$RESET" "$INSTALL_PATH"
+  else
+    printf "  %s-%s Installed app: not in /Applications\n" "$DIM" "$RESET"
+  fi
+
+  if app="$(find_local_app)"; then
+    printf "  %s✓%s Local build:   %s\n" "$GREEN" "$RESET" "$app"
+  else
+    printf "  %s-%s Local build:   none (run ./noto build)\n" "$DIM" "$RESET"
+  fi
+
+  if [[ -f "$DB_PATH" ]]; then
+    local size
+    size="$(du -h "$DB_PATH" | awk '{print $1}')"
+    printf "  %s✓%s SQLite DB:     %s (%s)\n" "$GREEN" "$RESET" "$DB_PATH" "$size"
+  else
+    printf "  %s-%s SQLite DB:     not created yet (%s)\n" "$DIM" "$RESET" "$DB_PATH"
+  fi
+}
+
+cmd_db() {
+  local action="path" force=0 backup_dest=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --path)    action="path"; shift ;;
+      --shell)   action="shell"; shift ;;
+      --backup)
+        action="backup"
+        if [[ $# -ge 2 && "$2" != -* ]]; then
+          backup_dest="$2"; shift 2
+        else
+          shift
+        fi
+        ;;
+      --reset)   action="reset"; shift ;;
+      --force|-f) force=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *)         die "Unknown flag for db: $1" ;;
+    esac
+  done
+
+  case "$action" in
+    path)
+      echo "$DB_PATH"
+      ;;
+    shell)
+      need_cmd sqlite3
+      [[ -f "$DB_PATH" ]] || die "Database does not exist yet at: $DB_PATH"
+      info "Opening sqlite3 on ${DB_PATH}..."
+      sqlite3 "$DB_PATH"
+      ;;
+    backup)
+      [[ -f "$DB_PATH" ]] || die "Database does not exist yet at: $DB_PATH"
+      local ts
+      ts="$(date +%Y%m%d-%H%M%S)"
+      backup_dest="${backup_dest:-${ROOT_DIR}/noto-backup-${ts}.db}"
+      cp "$DB_PATH" "$backup_dest"
+      success "Backed up DB to ${backup_dest}"
+      ;;
+    reset)
+      [[ -f "$DB_PATH" ]] || { warn "No database found at ${DB_PATH}"; return 0; }
+      if [[ "$force" -ne 1 ]]; then
+        printf "Delete %s? [y/N] " "$DB_PATH"
+        read -r ans
+        [[ "$ans" =~ ^[Yy]$ ]] || { info "Aborted."; return 0; }
+      fi
+      rm -f "$DB_PATH" "${DB_PATH}-shm" "${DB_PATH}-wal"
+      success "Deleted local database."
+      ;;
+  esac
+}
+
+cmd_stop() {
+  local stop_app=0 stop_dev=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --app)     stop_app=1; shift ;;
+      --dev)     stop_dev=1; shift ;;
+      --all)     stop_app=1; stop_dev=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *)         die "Unknown flag for stop: $1" ;;
+    esac
+  done
+
+  if [[ "$stop_app" -eq 0 && "$stop_dev" -eq 0 ]]; then
+    stop_app=1
+    stop_dev=1
+  fi
+
+  if [[ "$stop_app" -eq 1 ]]; then
+    if pgrep -x "$APP_NAME" >/dev/null 2>&1 || pgrep -x "noteworthy" >/dev/null 2>&1; then
+      info "Stopping ${APP_NAME} app..."
+      osascript -e "tell application \"${APP_NAME}\" to quit" 2>/dev/null || true
+      pkill -x "noteworthy" 2>/dev/null || true
+      success "Stopped ${APP_NAME}."
+    else
+      info "${APP_NAME} is not running."
+    fi
+  fi
+
+  if [[ "$stop_dev" -eq 1 ]]; then
+    local pids
+    pids="$(lsof -ti "tcp:${DEFAULT_PORT}" 2>/dev/null || true)"
+    if [[ -n "$pids" ]]; then
+      info "Killing dev server on port ${DEFAULT_PORT} (PID: ${pids})..."
+      kill $pids 2>/dev/null || true
+      success "Dev server stopped."
+    else
+      info "No dev server listening on port ${DEFAULT_PORT}."
+    fi
+  fi
+}
+
+cmd_clean() {
+  local clean_dist=0 clean_rust=0 clean_deps=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dist)    clean_dist=1; shift ;;
+      --rust)    clean_rust=1; shift ;;
+      --deps)    clean_deps=1; shift ;;
+      --all|-a)  clean_dist=1; clean_rust=1; clean_deps=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *)         die "Unknown flag for clean: $1" ;;
+    esac
+  done
+
+  if [[ "$clean_dist" -eq 0 && "$clean_rust" -eq 0 && "$clean_deps" -eq 0 ]]; then
+    clean_dist=1
+    clean_rust=1
+  fi
+
+  if [[ "$clean_dist" -eq 1 ]]; then
+    info "Removing dist/ and caches..."
+    rm -rf "${ROOT_DIR}/dist" "${ROOT_DIR}/node_modules/.cache" "${ROOT_DIR}/node_modules/.vite"
+    success "Cleaned dist/"
+  fi
+
+  if [[ "$clean_rust" -eq 1 ]]; then
+    info "Cleaning Rust target/..."
+    if command -v cargo >/dev/null 2>&1; then
+      (cd "${ROOT_DIR}/src-tauri" && cargo clean)
+    else
+      rm -rf "${ROOT_DIR}/src-tauri/target"
+    fi
+    success "Cleaned src-tauri/target/"
+  fi
+
+  if [[ "$clean_deps" -eq 1 ]]; then
+    info "Removing node_modules/..."
+    rm -rf "${ROOT_DIR}/node_modules"
+    success "Cleaned node_modules/"
+  fi
+}
+
+# --- Main dispatch ---
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+cmd="$1"
+shift
+
+case "$cmd" in
+  start|dev)     cmd_dev "$@" ;;
+  open)          cmd_open "$@" ;;
+  build)         cmd_build "$@" ;;
+  install)       cmd_install "$@" ;;
+  uninstall)     cmd_uninstall "$@" ;;
+  preview)       cmd_preview "$@" ;;
+  validate)      cmd_validate "$@" ;;
+  check)         cmd_check "$@" ;;
+  setup)         cmd_setup "$@" ;;
+  doctor)        cmd_doctor "$@" ;;
+  db)            cmd_db "$@" ;;
+  stop)          cmd_stop "$@" ;;
+  clean)         cmd_clean "$@" ;;
+  help|-h|--help) usage ;;
+  *)             die "Unknown command: '$cmd'. Run './noto help' to see available commands." ;;
+esac
