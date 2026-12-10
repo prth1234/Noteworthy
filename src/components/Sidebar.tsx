@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronsLeft, Heart, Plus, Search, Settings as SettingsIcon,
   Trash2, MoreHorizontal, RotateCcw, Check, Pin, PinOff, Tag as TagIcon,
@@ -58,8 +58,11 @@ const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
   spacious: "px-2 py-2.5 text-sm",
 };
 
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
 export function Sidebar(p: Props) {
   const [section, setSection] = useState<string>("all");
+  const [modHeld, setModHeld] = useState(false);
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
   const [newTagFor, setNewTagFor] = useState<string | null>(null);
@@ -82,6 +85,41 @@ export function Sidebar(p: Props) {
     }
     return ns;
   }, [p.notes, section, p.pinPosition, p.favPosition]);
+
+  // Hold Cmd (macOS) / Ctrl (Windows/Linux) to show 1–9 indices on the first
+  // 9 visible notes and jump directly with Cmd/Ctrl+1..9.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const primaryHeld = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (primaryHeld && !e.altKey && !e.shiftKey) {
+        setModHeld(true);
+        if (e.key >= "1" && e.key <= "9") {
+          const target = list[Number(e.key) - 1];
+          if (target) {
+            e.preventDefault();
+            p.onOpen(target.id);
+          }
+        }
+      } else {
+        setModHeld(false);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const primaryHeld = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!primaryHeld || e.altKey || e.shiftKey) setModHeld(false);
+    };
+    const clear = () => setModHeld(false);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, [list, p.onOpen]);
 
   const createAndAssignTag = (noteId: string) => {
     const name = newTagName.trim();
@@ -122,33 +160,43 @@ export function Sidebar(p: Props) {
       {/* Filter tabs (shadcn): All · Favorites · custom tags — tags filter like Fav */}
       <div className="flex items-center gap-1 px-2 pb-1.5">
         <Tabs value={section} className="min-w-0 flex-1">
-          <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-0.5 overflow-x-auto bg-transparent p-0.5">
-            <Tooltip><TooltipTrigger asChild>
-              <TabsTrigger value="all" onClick={() => setSection("all")} className={cn("h-7 w-7 shrink-0 p-0", section === "all" && "bg-background text-foreground shadow-sm ring-1 ring-inset ring-border/50")} aria-label="All notes">
-                <RiAppsLine className="h-4 w-4" />
-              </TabsTrigger>
-            </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
-            <Tooltip><TooltipTrigger asChild>
-              <TabsTrigger value="favs" onClick={() => setSection(section === "favs" ? "all" : "favs")} className={cn("h-7 w-7 shrink-0 p-0", section === "favs" && "bg-background text-foreground shadow-sm ring-1 ring-inset ring-border/50")} aria-label="Favorites">
-                <FavIcon id={p.favIconId} className="h-4 w-4" />
-              </TabsTrigger>
-            </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
-            {(p.tags ?? []).map((t) => {
-              const key = `tag:${t.id}`;
-              const active = section === key;
-              return (
-                <Tooltip key={t.id}><TooltipTrigger asChild>
-                  <TabsTrigger
-                    value={key}
-                    onClick={() => setSection(active ? "all" : key)}
-                    className={cn("h-7 w-7 shrink-0 p-0", active && "bg-background text-foreground shadow-sm ring-1 ring-inset ring-border/50")}
-                    aria-label={t.name}
-                  >
-                    <NoteIcon id={t.icon} className="h-4 w-4" />
-                  </TabsTrigger>
-                </TooltipTrigger><TooltipContent side="bottom">{t.name}</TooltipContent></Tooltip>
+          <TabsList className="no-scrollbar flex h-8 w-full items-center justify-start gap-1 overflow-x-auto bg-transparent p-0">
+            {(() => {
+              const tabCls = (active: boolean) => cn(
+                "relative h-7 w-7 shrink-0 rounded-md p-0 text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none",
+                active && "text-foreground after:absolute after:bottom-0 after:left-1/2 after:h-[1px] after:w-4 after:-translate-x-1/2 after:rounded-full after:bg-foreground",
               );
-            })}
+              return (
+                <>
+                  <Tooltip><TooltipTrigger asChild>
+                    <TabsTrigger value="all" onClick={() => setSection("all")} className={tabCls(section === "all")} aria-label="All notes">
+                      <RiAppsLine className="h-4 w-4" />
+                    </TabsTrigger>
+                  </TooltipTrigger><TooltipContent side="bottom">All notes</TooltipContent></Tooltip>
+                  <Tooltip><TooltipTrigger asChild>
+                    <TabsTrigger value="favs" onClick={() => setSection(section === "favs" ? "all" : "favs")} className={tabCls(section === "favs")} aria-label="Favorites">
+                      <FavIcon id={p.favIconId} className="h-4 w-4" />
+                    </TabsTrigger>
+                  </TooltipTrigger><TooltipContent side="bottom">Favorites</TooltipContent></Tooltip>
+                  {(p.tags ?? []).map((t) => {
+                    const key = `tag:${t.id}`;
+                    const active = section === key;
+                    return (
+                      <Tooltip key={t.id}><TooltipTrigger asChild>
+                        <TabsTrigger
+                          value={key}
+                          onClick={() => setSection(active ? "all" : key)}
+                          className={tabCls(active)}
+                          aria-label={t.name}
+                        >
+                          <NoteIcon id={t.icon} className="h-4 w-4" />
+                        </TabsTrigger>
+                      </TooltipTrigger><TooltipContent side="bottom">{t.name}</TooltipContent></Tooltip>
+                    );
+                  })}
+                </>
+              );
+            })()}
           </TabsList>
         </Tabs>
         <DropdownMenu>
@@ -221,7 +269,7 @@ export function Sidebar(p: Props) {
             <Button size="sm" onClick={p.onNew}><Plus className="h-3.5 w-3.5" /> New note</Button>
           </div>
         ) : (
-          list.map((n) => (
+          list.map((n, i) => (
             <ContextMenu key={n.id}>
               <ContextMenuTrigger asChild>
                 <div
@@ -235,7 +283,14 @@ export function Sidebar(p: Props) {
                     p.activeId === n.id ? "bg-accent font-medium text-accent-foreground" : "text-foreground/85 hover:bg-accent/50",
                   )}
                 >
-                  {(() => {
+                  {modHeld && i < 9 ? (
+                    <span className={cn(
+                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center font-mono text-[11px] font-medium leading-none tabular-nums",
+                      p.activeId === n.id ? "text-foreground" : "text-muted-foreground",
+                    )}>
+                      {i + 1}
+                    </span>
+                  ) : (() => {
                     const iconId = sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
                     return iconId ? (
                       <NoteIcon id={iconId} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

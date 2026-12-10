@@ -5,7 +5,7 @@ import { Toaster, toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
 import { tabIconId } from "@/lib/noteIcons";
-import { isTauri, openExternal } from "@/lib/utils";
+import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { Editor } from "@/components/Editor";
 import { QuickSearch } from "@/components/QuickSearch";
@@ -238,7 +238,7 @@ export default function App() {
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
       else if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); newNote(); }
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarOpen((v) => !v); }
-      else if (mod && e.key === ",") { e.preventDefault(); setSettingsOpen(true); }
+      else if (mod && e.key === ",") { e.preventDefault(); setSettingsOpen((v) => !v); }
       else if (mod && e.key === "Backspace" && !e.shiftKey) {
         // Delete note — but never while editing text (word-delete lives there).
         const t = e.target as HTMLElement | null;
@@ -359,58 +359,29 @@ export default function App() {
   if (isQuick) return <QuickSearch />;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-      {/* Unified titlebar: traffic lights + tabs + new-note, Notion-style.
-          "deep" drag region: empty areas drag the window; buttons, tabs
-          (role=tab), inputs and textareas automatically opt out. */}
-      <header
-        id="titlebar"
-        data-tauri-drag-region
-        className="flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2"
+    <div className="flex h-full overflow-hidden bg-background text-foreground">
+      {/* Unified full-height sidebar panel (behind traffic lights to bottom),
+          Notion / Claude style — no horizontal break across the sidebar. */}
+      <div
+        className="app-sidebar flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out"
+        style={{ width: sidebarOpen ? sidebarWidth : 48 }}
       >
-        {/* Brand zone mirrors the live sidebar width, so tabs always start at the content edge.
-            Widths are fixed px (not rem) so small Interface sizes can't slide content under the traffic lights. */}
         <div
           data-tauri-drag-region
-          className="flex shrink-0 select-none items-center"
-          style={{ width: sidebarOpen ? sidebarWidth : 88 }}
+          className={cn(
+            "flex h-9 shrink-0 select-none items-center",
+            sidebarOpen && "border-r border-border",
+          )}
           aria-hidden
         >
-          <span data-tauri-drag-region className="w-[72px] shrink-0" />
+          <span data-tauri-drag-region className="w-[84px] shrink-0" />
           {sidebarOpen && (
             <span data-tauri-drag-region className="truncate text-[13px] font-semibold tracking-tight text-foreground/90">
               Noteworthy
             </span>
           )}
         </div>
-        <Tabs
-          tabs={tabs}
-          activeId={store.activeId}
-          onSelect={openNote}
-          onClose={closeTab}
-          onCloseOthers={(id) => store.patch((p) => ({ ...p, openTabs: p.openTabs.includes(id) ? [id] : p.openTabs, activeId: id }))}
-          onCloseRight={(id) => store.patch((p) => {
-            const i = p.openTabs.indexOf(id);
-            const openTabs = i >= 0 ? p.openTabs.slice(0, i + 1) : p.openTabs;
-            return { ...p, openTabs, activeId: id };
-          })}
-          onCloseAll={() => store.patch((p) => ({ ...p, openTabs: [], activeId: null }))}
-          onNew={newNote}
-        />
-        {/* Unified add: opens search with "New page" first (Notion-style).
-            ⌘N still creates instantly; ⌘K opens the same palette. */}
-        <Tooltip><TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="ml-1 h-6 w-6 shrink-0" onClick={() => setPalette(true)} aria-label="Add note">
-            <Plus className="h-4 w-4" />
-          </Button>
-        </TooltipTrigger><TooltipContent side="bottom">New / open note (⌘ K)</TooltipContent></Tooltip>
-      </header>
-      <div className="flex min-h-0 flex-1">
-      {/* Width-animated shell so collapse/expand glides instead of snapping. */}
-      <div
-        className="h-full shrink-0 overflow-hidden transition-[width] duration-200 ease-out"
-        style={{ width: sidebarOpen ? sidebarWidth : 48 }}
-      >
+        <div className="min-h-0 flex-1">
       {sidebarOpen && (
         <Sidebar
           notes={store.notes}
@@ -461,9 +432,41 @@ export default function App() {
           onToggleNoteTag={store.toggleNoteTag}
         />
       )}
+        </div>
       </div>
 
       <main className="flex min-w-0 flex-1 flex-col">
+        {/* Tab bar spans only the main note area — bottom border stops at the sidebar divider. */}
+        <header
+          id="titlebar"
+          data-tauri-drag-region
+          className={cn(
+            "flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2",
+            sidebarOpen ? "pl-2" : "pl-12",
+          )}
+        >
+          <Tabs
+            tabs={tabs}
+            activeId={store.activeId}
+            onSelect={openNote}
+            onClose={closeTab}
+            onCloseOthers={(id) => store.patch((p) => ({ ...p, openTabs: p.openTabs.includes(id) ? [id] : p.openTabs, activeId: id }))}
+            onCloseRight={(id) => store.patch((p) => {
+              const i = p.openTabs.indexOf(id);
+              const openTabs = i >= 0 ? p.openTabs.slice(0, i + 1) : p.openTabs;
+              return { ...p, openTabs, activeId: id };
+            })}
+            onCloseAll={() => store.patch((p) => ({ ...p, openTabs: [], activeId: null }))}
+            onNew={newNote}
+          />
+          {/* Unified add: opens search with "New page" first (Notion-style).
+              ⌘N still creates instantly; ⌘K opens the same palette. */}
+          <Tooltip><TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" className="ml-1 h-6 w-6 shrink-0" onClick={() => setPalette(true)} aria-label="Add note">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger><TooltipContent side="bottom">New / open note (⌘ K)</TooltipContent></Tooltip>
+        </header>
         <div className="app-editor min-h-0 flex-1 overflow-y-auto">
           {activeNote ? (
             <Editor
@@ -585,7 +588,6 @@ export default function App() {
         </div>
       )}
       <Toaster position="bottom-right" richColors closeButton />
-      </div>
     </div>
   );
 }

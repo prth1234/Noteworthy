@@ -312,7 +312,7 @@ cmd_open() {
     installed)
       [[ -d "$INSTALL_PATH" ]] || die "${INSTALL_PATH} not found. Run './noto install' first."
       info "Opening ${INSTALL_PATH}..."
-      open "${open_flags[@]}" "$INSTALL_PATH"
+      open ${open_flags[@]+"${open_flags[@]}"} "$INSTALL_PATH"
       return 0
       ;;
     local)
@@ -326,7 +326,7 @@ cmd_open() {
         fi
       fi
       info "Opening ${app}..."
-      open "${open_flags[@]}" "$app"
+      open ${open_flags[@]+"${open_flags[@]}"} "$app"
       return 0
       ;;
     auto)
@@ -342,7 +342,7 @@ cmd_open() {
         die "No ${APP_BUNDLE} found in /Applications or src-tauri/target/. Run './noto open --build' or './noto start'."
       fi
       info "Opening ${target_app}..."
-      open "${open_flags[@]}" "$target_app"
+      open ${open_flags[@]+"${open_flags[@]}"} "$target_app"
       ;;
   esac
 }

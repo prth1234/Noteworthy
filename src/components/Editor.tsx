@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
-import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, renderInline, toggleWrap } from "@/lib/blocks";
+import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
@@ -482,8 +482,22 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
-  // Layered ⌘A: first press selects the block, second selects the whole page.
-  const [selectAll, setSelectAll] = useState(false);
+  // Multi-block selection range (inclusive indices). Covers both mouse drag
+  // across blocks and layered ⌘A (whole page = { anchor: 0, focus: len - 1 }).
+  const [blockSel, setBlockSel] = useState<{ anchor: number; focus: number } | null>(null);
+  const blockRange = blockSel
+    ? {
+        start: Math.max(0, Math.min(blockSel.anchor, blockSel.focus)),
+        end: Math.min(blocks.length - 1, Math.max(blockSel.anchor, blockSel.focus)),
+      }
+    : null;
+  const selectAll = !!blockRange && blockRange.start === 0 && blockRange.end === blocks.length - 1;
+  const setSelectAll = useCallback((v: boolean) => {
+    setBlockSel(v && blocks.length > 0 ? { anchor: 0, focus: blocks.length - 1 } : null);
+  }, [blocks.length]);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ anchorIdx: number; crossed: boolean } | null>(null);
+  const justDraggedBlocks = useRef(false);
   // Which block's gutter menu is open — its buttons stay visible while open.
   const [blockMenuFor, setBlockMenuFor] = useState<string | null>(null);
   // Which text block holds the caret — drives contextual placeholders.
@@ -508,7 +522,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     setBlocks(note.blocks.length ? note.blocks : [emptyBlock()]);
     setSlash(null);
     setSuggestUrl(null);
-    setSelectAll(false);
+    setBlockSel(null);
     setBlockMenuFor(null);
     setFocusedId(null);
     setSel(null);
@@ -733,40 +747,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       return;
     }
     const mod = e.metaKey || e.ctrlKey;
-    // Whole page selected: replace / wipe / clear it; arrows release it.
-    if (selectAll) {
-      if (e.key === "Backspace" || e.key === "Delete") {
-        e.preventDefault();
-        commit(title, [emptyBlock()]);
-        setSelectAll(false);
-        return;
-      }
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        const nb = emptyBlock();
-        commit(title, [nb]);
-        setSelectAll(false);
-        focusBlock(nb.id, "start");
-        return;
-      }
-      if (e.key.length === 1 && !mod) {
-        e.preventDefault();
-        const nb = { ...emptyBlock("paragraph"), text: e.key };
-        commit(title, [nb]);
-        setSelectAll(false);
-        focusBlock(nb.id);
-        return;
-      }
-      if (e.key.startsWith("Arrow")) {
-        setSelectAll(false);
-        return;
-      }
-      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-        e.preventDefault();
-        return;
-      }
-      return;
-    }
+    if (blockSel) return;
     // Layered ⌘A: native press selects the block; a second press (full block
     // already selected) selects the whole page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
@@ -774,6 +755,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       const selected = window.getSelection()?.toString() ?? "";
       if (full.length > 0 && selected.length >= full.length) {
         e.preventDefault();
+        window.getSelection()?.removeAllRanges();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        editorRef.current?.focus({ preventScroll: true });
         setSelectAll(true);
       }
       return;
@@ -882,7 +866,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       e.preventDefault();
       patchBlock(id, { checked: !block.checked });
     }
-  }, [applyInline, blocks, commit, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, selectAll, slash, title, turnInto]);
+  }, [applyInline, blocks, blockSel, commit, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, setSelectAll, slash, title, turnInto]);
 
   const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
     const dt = e.clipboardData;
@@ -994,39 +978,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     const mod = e.metaKey || e.ctrlKey;
     // Layered select-all: first ⌘A selects the block (native), second selects the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-      if (selectAll) { e.preventDefault(); return; }
+      if (blockSel) { e.preventDefault(); return; }
       const el = e.currentTarget;
       if (el.selectionStart === 0 && el.selectionEnd === el.value.length) {
         e.preventDefault();
+        el.blur();
+        editorRef.current?.focus({ preventScroll: true });
         setSelectAll(true);
       }
       return;
     }
-    // Whole page selected: typing replaces it, Enter clears it, erase wipes it.
-    if (selectAll) {
-      if (e.key === "Backspace" || e.key === "Delete") {
-        e.preventDefault();
-        commit(title, [emptyBlock()]);
-        setSelectAll(false);
-        return;
-      }
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        const nb = emptyBlock();
-        commit(title, [nb]);
-        setSelectAll(false);
-        focusBlock(nb.id, "start");
-        return;
-      }
-      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        const nb = { ...emptyBlock("paragraph"), text: e.key };
-        commit(title, [nb]);
-        setSelectAll(false);
-        focusBlock(nb.id);
-        return;
-      }
-    }
+    if (blockSel) return;
     if (mod && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); wrapSelection(id, "**"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); wrapSelection(id, "*"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "u") { e.preventDefault(); wrapSelection(id, "<u>", "</u>"); return; }
@@ -1068,7 +1030,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       e.preventDefault();
       patchBlock(id, { checked: !block.checked });
     }
-  }, [blocks, slash, sel, selectAll, commit, focusBlock, insertAfter, deleteBlock, turnInto, moveFocus, patchBlock, wrapSelection, linkWrap]);
+  }, [blocks, blockSel, slash, sel, setSelectAll, commit, focusBlock, insertAfter, deleteBlock, turnInto, moveFocus, patchBlock, wrapSelection, linkWrap]);
 
   const handlePaste = useCallback((id: string, e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const raw = e.clipboardData.getData("text/plain");
@@ -1242,7 +1204,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   // the format menu, so it can never go stale on another block's selection.
   useEffect(() => {
     const onSelChange = () => {
-      if (selectAll) return;
+      if (blockSel) return;
       const s = window.getSelection();
       if (!s || s.rangeCount === 0 || s.isCollapsed) {
         setSel(null);
@@ -1276,7 +1238,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     };
     document.addEventListener("selectionchange", onSelChange);
     return () => document.removeEventListener("selectionchange", onSelChange);
-  }, [selectAll, blocks]);
+  }, [blockSel, blocks]);
 
   // Dismiss the format menu on any scroll (it is viewport-anchored).
   useEffect(() => {
@@ -1285,11 +1247,217 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     return () => document.removeEventListener("scroll", onScroll, true);
   }, []);
 
+  // Hit-test which block index corresponds to a viewport Y coordinate.
+  const blockIndexAtY = useCallback((clientY: number): number => {
+    const root = editorRef.current;
+    if (!root) return 0;
+    const els = Array.from(root.querySelectorAll<HTMLElement>("[data-block-idx]"));
+    if (els.length === 0) return 0;
+    for (let i = 0; i < els.length; i++) {
+      const r = els[i].getBoundingClientRect();
+      if (clientY <= r.bottom) return i;
+    }
+    return els.length - 1;
+  }, []);
+
+  // Cross-block mouse drag: dragging out of the starting block transitions
+  // smoothly from intra-block text selection into multi-block range selection
+  // spanning all block types (text, lists, tables, code, dividers, etc.).
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if ((e.buttons & 1) === 0) {
+        dragRef.current = null;
+        return;
+      }
+      const curIdx = blockIndexAtY(e.clientY);
+      if (!d.crossed) {
+        if (curIdx === d.anchorIdx) return;
+        d.crossed = true;
+        window.getSelection()?.removeAllRanges();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        editorRef.current?.focus({ preventScroll: true });
+        setSel(null);
+        setBlockSel({ anchor: d.anchorIdx, focus: curIdx });
+      } else {
+        window.getSelection()?.removeAllRanges();
+        setBlockSel((prev) => (prev && prev.focus === curIdx ? prev : { anchor: d.anchorIdx, focus: curIdx }));
+      }
+    };
+    const onUp = () => {
+      if (dragRef.current?.crossed) {
+        justDraggedBlocks.current = true;
+        setTimeout(() => { justDraggedBlocks.current = false; }, 0);
+      }
+      dragRef.current = null;
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [blockIndexAtY]);
+
+  // Write plain text to clipboard reliably in both browser and macOS WKWebView.
+  const writeClipboard = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      /* fallback below */
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch { /* noop */ }
+    document.body.removeChild(ta);
+  }, []);
+
+  // Replace or delete the currently selected block range.
+  const replaceSelectedBlocks = useCallback((replacement: Block[], focusPos: "start" | "end" = "end") => {
+    if (!blockRange) return;
+    const { start, end } = blockRange;
+    const before = blocks.slice(0, start);
+    const after = blocks.slice(end + 1);
+    const next = [...before, ...replacement, ...after];
+    const finalBlocks = next.length > 0 ? next : [emptyBlock()];
+    commit(title, finalBlocks);
+    setBlockSel(null);
+    const targetIdx = replacement.length > 0
+      ? Math.min(finalBlocks.length - 1, start + replacement.length - 1)
+      : Math.max(0, Math.min(finalBlocks.length - 1, start - 1));
+    const target = finalBlocks[targetIdx];
+    if (target) focusBlock(target.id, focusPos);
+  }, [blockRange, blocks, commit, focusBlock, title]);
+
+  // Keyboard + clipboard actions for multi-block selection (copy, cut, paste,
+  // delete, replace-by-typing, Shift+Arrow extend, Escape).
+  useEffect(() => {
+    if (!blockRange) return;
+    const { start, end } = blockRange;
+    const selectedMd = () => blocksToMarkdown("", blocks.slice(start, end + 1), false).trimEnd();
+    const count = end - start + 1;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setBlockSel(null);
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && key === "a") {
+        e.preventDefault();
+        setBlockSel({ anchor: 0, focus: Math.max(0, blocks.length - 1) });
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && key === "c") {
+        e.preventDefault();
+        void writeClipboard(selectedMd());
+        toast.success(`Copied ${count} ${count === 1 ? "block" : "blocks"}`);
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && key === "x") {
+        e.preventDefault();
+        void writeClipboard(selectedMd());
+        replaceSelectedBlocks([], "end");
+        return;
+      }
+      if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        replaceSelectedBlocks([], "end");
+        return;
+      }
+      if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        const dir = e.key === "ArrowDown" ? 1 : -1;
+        setBlockSel((prev) => prev
+          ? { anchor: prev.anchor, focus: Math.max(0, Math.min(blocks.length - 1, prev.focus + dir)) }
+          : null);
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const target = blocks[e.key === "ArrowDown" ? end : start];
+        setBlockSel(null);
+        if (target) focusBlock(target.id, e.key === "ArrowDown" ? "end" : "start");
+        return;
+      }
+      if (e.key === "Enter" && !e.shiftKey && !mod) {
+        e.preventDefault();
+        replaceSelectedBlocks([emptyBlock()], "start");
+        return;
+      }
+      if (e.key.length === 1 && !mod && !e.altKey) {
+        e.preventDefault();
+        replaceSelectedBlocks([{ ...emptyBlock("paragraph"), text: e.key }], "end");
+      }
+    };
+
+    const onCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+      const md = selectedMd();
+      if (e.clipboardData) e.clipboardData.setData("text/plain", md);
+      else void writeClipboard(md);
+    };
+    const onCut = (e: ClipboardEvent) => {
+      e.preventDefault();
+      const md = selectedMd();
+      if (e.clipboardData) e.clipboardData.setData("text/plain", md);
+      else void writeClipboard(md);
+      replaceSelectedBlocks([], "end");
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const raw = e.clipboardData?.getData("text/plain") || "";
+      if (!raw) return;
+      e.preventDefault();
+      const pasted = markdownToBlocks(raw.replace(/\r\n?/g, "\n"));
+      replaceSelectedBlocks(pasted, "end");
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [blockRange, blocks, focusBlock, replaceSelectedBlocks, writeClipboard]);
+
   return (
     <div
-      className={cn("mx-auto w-full px-8 pb-32 pt-10", widthCls)}
+      ref={editorRef}
+      tabIndex={-1}
+      className={cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
-      onMouseDown={() => { if (selectAll) setSelectAll(false); }}
+      onMouseDown={(e) => {
+        if (e.button !== 0) return;
+        const t = e.target as HTMLElement | null;
+        if (t?.closest("button, [role='menuitem'], [role='checkbox'], [role='option'], .slash-menu")) return;
+        if (t === titleRef.current) {
+          if (blockSel) setBlockSel(null);
+          return;
+        }
+        const host = t?.closest<HTMLElement>("[data-block-idx]");
+        const idx = host ? Number(host.dataset.blockIdx) : blockIndexAtY(e.clientY);
+        if (e.shiftKey && blockSel) {
+          e.preventDefault();
+          setBlockSel({ anchor: blockSel.anchor, focus: idx });
+          return;
+        }
+        if (blockSel) setBlockSel(null);
+        if (blocks.length > 1) {
+          dragRef.current = { anchorIdx: idx, crossed: false };
+        }
+      }}
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
       <input
@@ -1306,10 +1474,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         placeholder="Untitled"
         className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
       />
-      {blocks.map((b, idx) => (
+      {blocks.map((b, idx) => {
+        const isBlockSelected = !!blockRange && idx >= blockRange.start && idx <= blockRange.end;
+        const isSelFirst = !!blockRange && idx === blockRange.start;
+        const isSelLast = !!blockRange && idx === blockRange.end;
+        return (
         <div
           key={b.id}
-          className={cn("group relative", selectAll && "rounded-md bg-primary/[0.07] ring-1 ring-inset ring-primary/20")}
+          data-block-idx={idx}
+          className={cn(
+            "group relative -mx-2 px-2 transition-colors",
+            isBlockSelected && "bg-primary/[0.12]",
+            isSelFirst && "rounded-t-md",
+            isSelLast && "rounded-b-md",
+          )}
           onMouseEnter={() => setHover(b.id)}
           onMouseLeave={() => setHover((h) => (h === b.id ? null : h))}
         >
@@ -1492,8 +1670,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             </div>
           )}
         </div>
-      ))}
-      {sel && (() => {
+        );
+      })}
+      {sel && !blockSel && (() => {
         const b = blocks.find((x) => x.id === sel.blockId);
         if (!b || b.text.slice(sel.start, sel.end).length === 0) return null;
         return (
@@ -1523,12 +1702,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         className="min-h-[38vh] cursor-text"
         onMouseDown={(e) => {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-          deadDown.current = { x: e.clientX, y: e.clientY, hadSelection: selectAll };
+          deadDown.current = { x: e.clientX, y: e.clientY, hadSelection: !!blockSel };
         }}
         onClick={(e) => {
           const d = deadDown.current;
           deadDown.current = null;
-          if (!d || d.hadSelection) return;
+          if (!d || d.hadSelection || justDraggedBlocks.current) return;
           if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
           appendAtEnd();
         }}
