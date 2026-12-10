@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { renderInline } from "@/lib/blocks";
 import { cn } from "@/lib/utils";
 
@@ -18,44 +18,29 @@ interface Props {
 }
 
 /**
- * Texts this component itself produced (post-serialization). While focused,
- * an incoming text that matches our echo is our own keystroke — skip the
- * re-render so React never rewrites innerHTML under the caret.
- */
-const echoText = new Map<string, string>();
-
-export function recordEcho(blockId: string, md: string) {
-  echoText.set(blockId, md);
-}
-
-export function clearEcho(blockId: string) {
-  echoText.delete(blockId);
-}
-
-export function clearAllEcho() {
-  echoText.clear();
-}
-
-/**
  * Rich text surface: renders formatted HTML (no visible markers) while the
- * block model + storage stay Markdown. Uncontrolled — React only reconciles
- * the DOM for external changes (morphs, reloads); own keystrokes never
- * re-render, so the caret is never disturbed. Selection tracking lives in a
- * document-level selectionchange listener in the Editor (catches every
- * collapse/move, so the format menu can never go stale).
+ * block model + storage stay Markdown. Genuinely uncontrolled — never uses
+ * dangerouslySetInnerHTML so React re-renders (e.g. toggling data-ph hint or
+ * className on the first keystroke / paste) never rewrite innerHTML and reset
+ * the caret. DOM is populated on mount/blockId change and reconciled on
+ * external updates only while blurred.
  */
-function RichTextInner(p: Props) {
+export function RichText(p: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const initializedFor = useRef<string | null>(null);
   const html = renderInline(p.text);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Own edits: skip (focused). External change while blurred: reconcile.
+    if (initializedFor.current !== p.blockId) {
+      initializedFor.current = p.blockId;
+      el.innerHTML = html;
+      return;
+    }
     if (document.activeElement === el) return;
     if (el.innerHTML !== html) el.innerHTML = html;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [html]);
+  }, [p.blockId, html]);
 
   return (
     <div
@@ -69,7 +54,6 @@ function RichTextInner(p: Props) {
       suppressContentEditableWarning
       spellCheck={p.spellcheck}
       data-ph={p.hint || undefined}
-      dangerouslySetInnerHTML={{ __html: html }}
       onInput={p.onInput}
       onKeyDown={p.onKeyDown}
       onPaste={p.onPaste}
@@ -79,32 +63,3 @@ function RichTextInner(p: Props) {
     />
   );
 }
-
-/**
- * Echo-aware memo: while this block holds DOM focus, an incoming text that
- * matches what we last produced from its own input is our own keystroke —
- * skip the re-render so React never rewrites innerHTML under the caret.
- * Structural props (id/class/hint) always re-render; identical __html is a
- * React no-op anyway, so those stay caret-safe.
- */
-export const RichText = memo(
-  RichTextInner,
-  (prev, next) => {
-    if (
-      prev.blockId !== next.blockId ||
-      prev.className !== next.className ||
-      prev.hint !== next.hint ||
-      prev.spellcheck !== next.spellcheck
-    ) {
-      return false;
-    }
-    if (prev.text === next.text) return true;
-    if (typeof document !== "undefined") {
-      const ae = document.activeElement as HTMLElement | null;
-      if (ae?.dataset?.richBlock === next.blockId && echoText.get(next.blockId) === next.text) {
-        return true;
-      }
-    }
-    return false;
-  },
-);
