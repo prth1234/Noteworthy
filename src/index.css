@@ -168,7 +168,7 @@
   padding: 0 5px;
   border-radius: 5px;
   border: 1px solid var(--noto-border);
-  background: var(--noto-hover);
+  background: transparent;
 }
 [data-copy-btn] {
   display: inline-flex;
