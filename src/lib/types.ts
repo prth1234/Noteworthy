@@ -85,6 +85,7 @@ export interface Settings {
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
+  linkIcon: string;
   iconPlacement: "tabs" | "sidebar" | "both";
   favPosition: FavPosition;
   pinPosition: "top" | "bottom";
@@ -117,6 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",
+  linkIcon: "star-four",
   iconPlacement: "tabs",
   favPosition: "keep",
   pinPosition: "top",

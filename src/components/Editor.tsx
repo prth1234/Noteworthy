@@ -662,6 +662,37 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     }
   }, [autoFocusTitle]);
 
+  const snapRef = useRef({ title, blocks });
+  snapRef.current = { title, blocks };
+  const noteIdRef = useRef(note.id);
+  noteIdRef.current = note.id;
+  const undoMapRef = useRef<Record<string, { title: string; blocks: Block[]; ts: number }[]>>({});
+  const redoMapRef = useRef<Record<string, { title: string; blocks: Block[] }[]>>({});
+
+  const recordHistory = useCallback((prevT: string, prevB: Block[], nextT: string, nextB: Block[]) => {
+    if (prevT === nextT && prevB === nextB) return;
+    const nid = noteIdRef.current;
+    const stack = undoMapRef.current[nid] ?? (undoMapRef.current[nid] = []);
+    const now = Date.now();
+    const last = stack[stack.length - 1];
+    const sameShape =
+      last &&
+      now - last.ts < 600 &&
+      prevT === nextT &&
+      prevT === last.title &&
+      prevB.length === last.blocks.length &&
+      nextB.length === prevB.length &&
+      prevB.filter((b, i) => b.id !== nextB[i].id || b.type !== nextB[i].type).length === 0 &&
+      prevB.filter((b, i) => b.text !== nextB[i].text).length <= 1;
+    if (sameShape) {
+      last.ts = now;
+    } else {
+      stack.push({ title: prevT, blocks: prevB, ts: now });
+      if (stack.length > 80) stack.shift();
+    }
+    redoMapRef.current[nid] = [];
+  }, []);
+
   const push = useCallback((t: string, b: Block[]) => {
     if (pushTimer.current) clearTimeout(pushTimer.current);
     // includeTitle=false: the title has its own column; embedding it would
@@ -670,16 +701,76 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   }, [onChange]);
 
   const commit = useCallback((t: string, b: Block[]) => {
+    recordHistory(snapRef.current.title, snapRef.current.blocks, t, b);
+    snapRef.current = { title: t, blocks: b };
     setTitle(t); setBlocks(b); push(t, b);
-  }, [push]);
+  }, [push, recordHistory]);
 
   const patchBlock = useCallback((id: string, p: Partial<Block>) => {
     setBlocks((prev) => {
       const next = prev.map((b) => (b.id === id ? { ...b, ...p } : b));
-      push(title, next);
+      recordHistory(snapRef.current.title, prev, snapRef.current.title, next);
+      snapRef.current = { title: snapRef.current.title, blocks: next };
+      push(snapRef.current.title, next);
       return next;
     });
-  }, [push, title]);
+  }, [push, recordHistory]);
+
+  const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }, activeBlockId: string | null) => {
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl !== titleRef.current) activeEl.blur();
+    snapRef.current = { title: snap.title, blocks: snap.blocks };
+    setTitle(snap.title);
+    setBlocks(snap.blocks);
+    setSlash(null);
+    setBlockSel(null);
+    onChange(snap.title, blocksToMarkdown(snap.title, snap.blocks, false));
+    const target =
+      (activeBlockId && snap.blocks.find((b) => b.id === activeBlockId)) ||
+      snap.blocks[snap.blocks.length - 1];
+    if (target && target.type !== "table" && target.type !== "bookmark" && target.type !== "image" && target.type !== "divider") {
+      requestAnimationFrame(() => focusBlock(target.id, "end"));
+    }
+  }, [onChange]);
+
+  const undoNoteEdit = useCallback(() => {
+    const nid = noteIdRef.current;
+    const stack = undoMapRef.current[nid];
+    const prev = stack?.pop();
+    if (!prev) return;
+    const redo = redoMapRef.current[nid] ?? (redoMapRef.current[nid] = []);
+    redo.push({ title: snapRef.current.title, blocks: snapRef.current.blocks });
+    const changed = prev.blocks.find((b, i) => snapRef.current.blocks[i]?.id !== b.id || snapRef.current.blocks[i]?.text !== b.text);
+    applySnapshot({ title: prev.title, blocks: prev.blocks }, changed?.id ?? focusedId);
+  }, [applySnapshot, focusedId]);
+
+  const redoNoteEdit = useCallback(() => {
+    const nid = noteIdRef.current;
+    const stack = redoMapRef.current[nid];
+    const next = stack?.pop();
+    if (!next) return;
+    const undo = undoMapRef.current[nid] ?? (undoMapRef.current[nid] = []);
+    undo.push({ title: snapRef.current.title, blocks: snapRef.current.blocks, ts: Date.now() });
+    const changed = next.blocks.find((b, i) => snapRef.current.blocks[i]?.id !== b.id || snapRef.current.blocks[i]?.text !== b.text);
+    applySnapshot(next, changed?.id ?? focusedId);
+  }, [applySnapshot, focusedId]);
+
+  // Global capture-phase ⌘Z / ⌘⇧Z: note-wide undo & redo across all blocks.
+  useEffect(() => {
+    const onUndoKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.altKey || e.key.toLowerCase() !== "z") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.closest?.("[role='dialog'], select")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) redoNoteEdit();
+      else undoNoteEdit();
+    };
+    window.addEventListener("keydown", onUndoKey, true);
+    return () => window.removeEventListener("keydown", onUndoKey, true);
+  }, [undoNoteEdit, redoNoteEdit]);
 
   // Global capture-phase ⌘A: selects across all blocks of the page
   // (never hijacks title, search palette, or settings inputs).
@@ -1889,7 +1980,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             )}
             {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} />}
             {b.type === "bookmark" && (
-              <BookmarkPill block={b} onPatch={(p) => patchBlock(b.id, p)} />
+              <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
             )}
             {b.type === "image" && (
               <div className="overflow-hidden rounded-xl border noto-border">

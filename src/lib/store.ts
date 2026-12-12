@@ -128,16 +128,16 @@ export function useStore() {
   useEffect(() => {
     if (!isTauri()) return;
     let alive = true;
-    const syncIn = async () => {
-      const fromDb = await loadFromSqlite(stateRef.current);
+    const syncIn = async (preserveSelection = false) => {
+      const fromDb = await loadFromSqlite(stateRef.current, preserveSelection);
       if (!alive || !fromDb) return;
       skipNextWrite.current = true;
       try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
       stateRef.current = fromDb;
       setPersisted(fromDb);
     };
-    void syncIn();
-    const onFocus = () => { void syncIn(); };
+    void syncIn(false);
+    const onFocus = () => { void syncIn(true); };
     window.addEventListener("focus", onFocus);
     return () => { alive = false; window.removeEventListener("focus", onFocus); };
   }, []);
@@ -389,7 +389,7 @@ async function ensureExtraCols(db: { execute: (sql: string, bind?: unknown[]) =>
   }
 }
 
-async function loadFromSqlite(current: Persisted): Promise<Persisted | null> {
+async function loadFromSqlite(current: Persisted, preserveSelection = false): Promise<Persisted | null> {
   try {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
     const db = await Database.load("sqlite:noto.db");
@@ -433,11 +433,11 @@ async function loadFromSqlite(current: Persisted): Promise<Persisted | null> {
           const t = JSON.parse(sr.value);
           if (Array.isArray(t)) tags = t;
         } catch { /* noop */ }
-      } else if (sr.key === "tabs") {
+      } else if (sr.key === "tabs" && !preserveSelection) {
         try {
           const tb = JSON.parse(sr.value);
-          if (Array.isArray(tb.openTabs)) openTabs = tb.openTabs;
-          if (tb.activeId !== undefined) activeId = tb.activeId;
+          if (Array.isArray(tb.openTabs) && current.openTabs.length === 0) openTabs = tb.openTabs;
+          if (!current.activeId && tb.activeId !== undefined) activeId = tb.activeId;
         } catch { /* noop */ }
       }
     }
