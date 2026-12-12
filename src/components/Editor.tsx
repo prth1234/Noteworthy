@@ -1956,7 +1956,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           onMouseLeave={() => setHover((h) => (h === b.id ? null : h))}
         >
           {/* Gutter controls — stay visible while this block's menu is open */}
-          <div className={cn("absolute -left-11 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
+          <div className={cn("absolute -left-11 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               className="rounded-full p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
