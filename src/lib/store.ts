@@ -108,8 +108,13 @@ export function useStore() {
   tagsRef.current = persisted.tags ?? [];
   // Undo history per note (previous title+body snapshots, capped).
   const historyRef = useRef<Record<string, { title: string; body: string }[]>>({});
+  const skipNextWrite = useRef(false);
 
   useEffect(() => {
+    if (skipNextWrite.current) {
+      skipNextWrite.current = false;
+      return;
+    }
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       try { localStorage.setItem(LS_KEY, JSON.stringify(persisted)); } catch { /* quota */ }
@@ -117,6 +122,25 @@ export function useStore() {
       void mirrorToSqlite(persisted);
     }, 200);
   }, [persisted]);
+
+  // Hydrate from shared SQLite (noto.db) on startup and window focus so
+  // Noteworthy and Noteworthy Aer share the exact same live note library.
+  useEffect(() => {
+    if (!isTauri()) return;
+    let alive = true;
+    const syncIn = async () => {
+      const fromDb = await loadFromSqlite(stateRef.current);
+      if (!alive || !fromDb) return;
+      skipNextWrite.current = true;
+      try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+      stateRef.current = fromDb;
+      setPersisted(fromDb);
+    };
+    void syncIn();
+    const onFocus = () => { void syncIn(); };
+    window.addEventListener("focus", onFocus);
+    return () => { alive = false; window.removeEventListener("focus", onFocus); };
+  }, []);
 
   const notes: Note[] = useMemo(
     () =>
@@ -356,12 +380,82 @@ CREATE TABLE IF NOT EXISTS folders(id TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY, value TEXT);
 `;
 
+async function ensureExtraCols(db: { execute: (sql: string, bind?: unknown[]) => Promise<unknown> }) {
+  for (const sql of [
+    "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE notes ADD COLUMN deleted_at INTEGER",
+  ]) {
+    try { await db.execute(sql); } catch { /* column already exists */ }
+  }
+}
+
+async function loadFromSqlite(current: Persisted): Promise<Persisted | null> {
+  try {
+    const { default: Database } = await import("@tauri-apps/plugin-sql");
+    const db = await Database.load("sqlite:noto.db");
+    await db.execute(BOOTSTRAP_SQL);
+    await ensureExtraCols(db);
+    const rows = await db.select<{
+      id: string; title: string; body_md: string; tags: string;
+      favorite: number; pinned?: number; folder_id: string | null;
+      created_at: number; updated_at: number; deleted_at?: number | null;
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, folder_id, created_at, updated_at, deleted_at FROM notes");
+    if (rows.length === 0) return null;
+    const cutoff = Date.now() - TRASH_TTL_MS;
+    const prevById = new Map(current.notes.map((n) => [n.id, n]));
+    const notes: Persisted["notes"] = rows
+      .filter((r) => !r.deleted_at || r.deleted_at > cutoff)
+      .map((r) => {
+        const prev = prevById.get(r.id);
+        let parsedTags: string[] = [];
+        try { parsedTags = JSON.parse(r.tags || "[]"); } catch { parsedTags = []; }
+        return {
+          id: r.id,
+          title: r.title ?? "",
+          body: r.body_md ?? "",
+          tags: Array.isArray(parsedTags) ? parsedTags : [],
+          favorite: !!r.favorite,
+          pinned: !!r.pinned,
+          icon: prev?.icon ?? null,
+          folderId: r.folder_id ?? null,
+          createdAt: r.created_at,
+          updatedAt: r.updated_at,
+          deletedAt: r.deleted_at ?? null,
+        };
+      });
+    const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs')");
+    let tags = current.tags;
+    let activeId = current.activeId;
+    let openTabs = current.openTabs;
+    for (const sr of stateRows) {
+      if (sr.key === "tags") {
+        try {
+          const t = JSON.parse(sr.value);
+          if (Array.isArray(t)) tags = t;
+        } catch { /* noop */ }
+      } else if (sr.key === "tabs") {
+        try {
+          const tb = JSON.parse(sr.value);
+          if (Array.isArray(tb.openTabs)) openTabs = tb.openTabs;
+          if (tb.activeId !== undefined) activeId = tb.activeId;
+        } catch { /* noop */ }
+      }
+    }
+    const activeSet = new Set(notes.filter((n) => !n.deletedAt).map((n) => n.id));
+    if (activeId && !activeSet.has(activeId)) activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
+    return { ...current, notes, tags, openTabs: openTabs.filter((id) => activeSet.has(id)), activeId };
+  } catch {
+    return null;
+  }
+}
+
 async function mirrorToSqlite(p: Persisted) {
   if (!isTauri()) return;
   try {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
     const db = await Database.load("sqlite:noto.db");
     await db.execute(BOOTSTRAP_SQL);
+    await ensureExtraCols(db);
     const keepIds = new Set(p.notes.map((n) => n.id));
     const existing = await db.select<{ id: string }[]>("SELECT id FROM notes");
     for (const row of existing) {
@@ -369,8 +463,8 @@ async function mirrorToSqlite(p: Persisted) {
     }
     for (const n of p.notes) {
       await db.execute(
-        "INSERT INTO notes(id,title,body_md,tags,favorite,folder_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, updated_at=excluded.updated_at",
-        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.folderId, n.createdAt, n.updatedAt],
+        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at",
+        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.folderId, n.createdAt, n.updatedAt, n.deletedAt ?? null],
       );
     }
     await db.execute("INSERT INTO app_state(key,value) VALUES('tabs',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify({ openTabs: p.openTabs, activeId: p.activeId })]);

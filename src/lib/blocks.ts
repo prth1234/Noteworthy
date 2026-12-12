@@ -118,6 +118,91 @@ export function resolveNewNote<T extends EmptyCheckNote>(
   const created = makeEmpty();
   return { notes: [created, ...notes], targetId: created.id, reused: false, wasActive: false };
 }
+
+/** Smart list continuation & Shift+Tab outdent inside code block textareas. */
+export function codeListKey(
+  text: string,
+  selStart: number,
+  selEnd: number,
+  key: string,
+  shiftKey: boolean,
+): { text: string; caret: number } | null {
+  const lineStart = text.lastIndexOf("\n", selStart - 1) + 1;
+  const lineEndRaw = text.indexOf("\n", selEnd);
+  const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+  const line = text.slice(lineStart, selStart);
+
+  if (key === "Tab" && shiftKey) {
+    const fullLine = text.slice(lineStart, lineEnd);
+    const m = fullLine.match(/^(  |\t)/);
+    if (!m) return { text, caret: selStart };
+    const rm = m[1].length;
+    return {
+      text: text.slice(0, lineStart) + fullLine.slice(rm) + text.slice(lineEnd),
+      caret: Math.max(lineStart, selStart - rm),
+    };
+  }
+  if (key === "Enter" && !shiftKey && selStart === selEnd) {
+    const m = line.match(/^([ \t]*)(?:([-*•])|(\d+)\.) (.*)$/);
+    if (!m) return null;
+    const [, indent, bullet, num, body] = m;
+    if (body.trim() === "") {
+      return {
+        text: text.slice(0, lineStart) + text.slice(selEnd),
+        caret: lineStart,
+      };
+    }
+    const marker = bullet ? bullet : `${Number(num) + 1}.`;
+    const ins = `\n${indent}${marker} `;
+    return {
+      text: text.slice(0, selStart) + ins + text.slice(selEnd),
+      caret: selStart + ins.length,
+    };
+  }
+  return null;
+}
+
+/** Extract real <img> elements from clipboard HTML (e.g. Notion/web copies). */
+export function extractHtmlImages(html: string): { src: string; alt: string }[] {
+  if (!html || typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const out: { src: string; alt: string }[] = [];
+  doc.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src") ?? "";
+    if (!src || (!/^https?:\/\//i.test(src) && !/^data:image\//i.test(src))) return;
+    out.push({ src, alt: img.getAttribute("alt") ?? "" });
+  });
+  return out;
+}
+
+const IMG_NAME_RE = /^[\w .()-]+\.(?:png|jpe?g|gif|webp|svg)$/i;
+const BARE_URL_RE = /^https?:\/\/[^\s<>"'`]+$/i;
+
+/**
+ * Post-process pasted blocks:
+ * - Replace plain image filename placeholders (e.g. Notion's "image.png") with actual <img> URLs from HTML.
+ * - Convert standalone URL lines/bullets into bookmark blocks while keeping inline prose links intact.
+ */
+export function enhancePastedBlocks(
+  parsed: Block[],
+  html: string,
+  autoBookmark: boolean,
+  getDomain: (url: string) => string,
+): Block[] {
+  const imgs = extractHtmlImages(html);
+  let imgIdx = 0;
+  return parsed.map((b) => {
+    const t = b.text.trim();
+    if (b.type === "paragraph" && IMG_NAME_RE.test(t) && imgIdx < imgs.length) {
+      const im = imgs[imgIdx++];
+      return { ...b, type: "image", text: im.alt || t, url: im.src };
+    }
+    if (autoBookmark && (b.type === "paragraph" || b.type === "bullet") && BARE_URL_RE.test(t)) {
+      return { ...b, type: "bookmark", text: getDomain(t), url: t };
+    }
+    return b;
+  });
+}
 /**
  * Detect a full fenced-code paste (```lang … ```) → { language, code }.
  * Only fires when the WHOLE paste is a single fence (no inner fence lines),

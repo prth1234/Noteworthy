@@ -106,7 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 15,
   lineHeight: 1.65,
   editorWidth: "comfortable",
-  smartUrl: "ask",
+  smartUrl: "bookmark",
   spellcheck: true,
   showLineNumbers: false,
   codeFontSize: 12,
