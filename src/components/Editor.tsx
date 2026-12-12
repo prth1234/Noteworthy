@@ -9,7 +9,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
-import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
+import { blocksToMarkdown, codeListKey, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
@@ -451,10 +451,17 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
           onBlur={onBlur}
           blockRef={registerRef}
           onKeyDown={(e) => {
-            if (e.key === "Tab") {
+            const el = e.currentTarget;
+            const s = el.selectionStart, en = el.selectionEnd;
+            const listRes = (!e.metaKey && !e.ctrlKey) ? codeListKey(block.text, s, en, e.key, e.shiftKey) : null;
+            if (listRes) {
               e.preventDefault();
-              const el = e.currentTarget;
-              const s = el.selectionStart, en = el.selectionEnd;
+              onPatch({ text: listRes.text });
+              requestAnimationFrame(() => { try { el.setSelectionRange(listRes.caret, listRes.caret); } catch { /* noop */ } });
+              return;
+            }
+            if (e.key === "Tab" && !e.shiftKey) {
+              e.preventDefault();
               onPatch({ text: block.text.slice(0, s) + "  " + block.text.slice(en) });
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
@@ -480,6 +487,43 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
 /* ------------------------------------------------------------------ */
 /* Table block — clean borderless ChatGPT horizontal-rule table        */
 /* ------------------------------------------------------------------ */
+function TableCell({
+  value, placeholder, bold, onChange,
+}: {
+  value: string;
+  placeholder: string;
+  bold?: boolean;
+  onChange: (v: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditing(false); }}
+        className={cn("w-full bg-transparent text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
+        placeholder={placeholder}
+      />
+    );
+  }
+  return (
+    <div
+      tabIndex={0}
+      onClick={() => setEditing(true)}
+      onFocus={() => setEditing(true)}
+      className={cn(
+        "min-h-[20px] cursor-text whitespace-pre-wrap break-words leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
+        bold && "font-semibold",
+        !value && "text-[var(--noto-text-tertiary)]",
+      )}
+      dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
+    />
+  );
+}
+
 function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Block>) => void }) {
   const t = block.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
@@ -489,21 +533,16 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
   };
   const setHeader = (c: number, v: string) => set(t.headers.map((h, i) => (i === c ? v : h)), t.rows);
   return (
-    <div className="group/tbl my-3 overflow-x-auto">
-      <table className="w-full border-collapse text-[13.5px]">
+    <div className="group/tbl my-3 overflow-x-auto rounded-lg border noto-border">
+      <table className="w-full border-collapse text-[13px]">
         <thead>
-          <tr className="border-b noto-border">
+          <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
-              <th key={c} className="p-0 pb-2 pr-4 text-left font-semibold text-[var(--noto-text)]">
-                <input
-                  value={h}
-                  onChange={(e) => setHeader(c, e.target.value)}
-                  className="w-full bg-transparent font-semibold text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
-                  placeholder={`Column ${c + 1}`}
-                />
+              <th key={c} className="border-r noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)] last:border-r-0">
+                <TableCell value={h} placeholder={`Column ${c + 1}`} bold onChange={(v) => setHeader(c, v)} />
               </th>
             ))}
-            <th className="w-7 pb-2 text-right">
+            <th className="w-7 px-1.5 py-2 text-right align-top">
               <button
                 type="button"
                 className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--noto-text)] group-hover/tbl:opacity-100"
@@ -519,13 +558,8 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
           {t.rows.map((row, r) => (
             <tr key={r} className="group/row">
               {row.map((cell, c) => (
-                <td key={c} className="p-0 py-2.5 pr-4">
-                  <input
-                    value={cell}
-                    onChange={(e) => setCell(r, c, e.target.value)}
-                    className="w-full bg-transparent text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
-                    placeholder="—"
-                  />
+                <td key={c} className="border-r noto-border px-3 py-2 align-top last:border-r-0">
+                  <TableCell value={cell} placeholder="—" onChange={(v) => setCell(r, c, v)} />
                 </td>
               ))}
               <td className="w-7 text-right">
@@ -654,8 +688,19 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== "a") return;
       const active = document.activeElement as HTMLElement | null;
-      if (active === titleRef.current) return;
-      if (active?.closest?.("[role='dialog'], input, select")) return;
+      if (active === titleRef.current && titleRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        titleRef.current.select();
+        return;
+      }
+      if (active instanceof HTMLInputElement) {
+        e.preventDefault();
+        e.stopPropagation();
+        active.select();
+        return;
+      }
+      if (active?.closest?.("[role='dialog'], select")) return;
       if (blocks.length === 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1000,7 +1045,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
 
   const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
     const dt = e.clipboardData;
+    // Direct screenshot / image paste
+    const imgItem = Array.from(dt?.items ?? []).find((it) => it.type.startsWith("image/"));
+    if (imgItem && !dt?.getData("text/plain")) {
+      const f = imgItem.getAsFile();
+      if (f) {
+        e.preventDefault();
+        const r = new FileReader();
+        r.onload = () => morphBlock(id, "image", { seed: { text: f.name || "Image", url: String(r.result ?? "") }, focus: "start" });
+        r.readAsDataURL(f);
+        return;
+      }
+    }
     const raw = dt?.getData("text/plain") || dt?.getData("text") || "";
+    const htmlClip = dt?.getData("text/html") || "";
     if (!raw) return; // non-textual clipboard: leave native behavior alone
     e.preventDefault();
     if (selectAll) setSelectAll(false);
@@ -1022,7 +1080,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     // split into real blocks (code fences, headings, lists, tables, quotes, paragraphs)
     // instead of dumping everything into a single block.
     if (text.includes("\n")) {
-      const parsed = markdownToBlocks(text);
+      const autoBm = settings.smartUrl !== "off" && settings.smartUrl !== "plain";
+      const parsed = enhancePastedBlocks(markdownToBlocks(text), htmlClip, autoBm, domainOf);
       const hasMulti = parsed.length > 1;
       const hasStructuredSingle = parsed.length === 1 && parsed[0].type !== "paragraph";
       if (hasMulti || (hasStructuredSingle && (!block || block.text.trim() === ""))) {
