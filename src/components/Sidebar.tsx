@@ -353,11 +353,11 @@ export function Sidebar(p: Props) {
                     </span>
                   ) : (
                     <>
+                      {n.favorite && (
+                        <HeartFilled className={cn("h-3 w-3 shrink-0 text-amber-400/80 group-hover:hidden", menuOpen && "hidden")} />
+                      )}
                       {n.pinned && (
                         <PinFilled className={cn("h-3 w-3 shrink-0 text-[var(--noto-text-tertiary)] group-hover:hidden", menuOpen && "hidden")} />
-                      )}
-                      {n.favorite && !n.pinned && (
-                        <HeartFilled className={cn("h-3 w-3 shrink-0 text-amber-400/80 group-hover:hidden", menuOpen && "hidden")} />
                       )}
                     </>
                   )}

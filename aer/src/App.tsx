@@ -372,8 +372,8 @@ export function App() {
                     <span class="num-badge">{i + 1}</span>
                   ) : (
                     <>
-                      {n.pinned && <IconPin size={12} filled class="pin-dot" />}
                       {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
+                      {n.pinned && <IconPin size={12} filled class="pin-dot" />}
                       <button type="button" class="dots" onClick={(e) => openMenuAt(n.id, e)} aria-label="Note actions">
                         <IconDots size={13} />
                       </button>
