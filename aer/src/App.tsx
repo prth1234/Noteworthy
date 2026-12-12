@@ -1,0 +1,579 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { TRASH_TTL_MS, useStore } from "./lib/store";
+import { Editor } from "./Editor";
+import {
+  IconCheck, IconCommand, IconCompose, IconCopy, IconDots,
+  IconHeart, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
+} from "./icons";
+
+export function App() {
+  const store = useStore();
+  const [sbOpen, setSbOpen] = useState(true);
+  const [zoom, setZoom] = useState(() => {
+    const v = Number(localStorage.getItem("noto.lite.zoom"));
+    return v >= 0.75 && v <= 1.5 ? v : 1;
+  });
+  const [zoomHud, setZoomHud] = useState<number | null>(null);
+  const zoomTimer = useRef<number | null>(null);
+  const showZoomHud = (z: number) => {
+    if (zoomTimer.current) window.clearTimeout(zoomTimer.current);
+    setZoomHud(Math.round(z * 100));
+    zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
+  };
+  useEffect(() => {
+    document.documentElement.style.zoom = String(zoom);
+    try { localStorage.setItem("noto.lite.zoom", String(zoom)); } catch { /* quota */ }
+  }, [zoom]);
+  const [wide, setWide] = useState(() => localStorage.getItem("noto.lite.wide") === "1");
+  const toggleWide = () => setWide((w) => {
+    const next = !w;
+    try { localStorage.setItem("noto.lite.wide", next ? "1" : "0"); } catch { /* quota */ }
+    return next;
+  });
+  const [filter, setFilter] = useState<"all" | "favs" | string>("all");
+  const [newTagOpen, setNewTagOpen] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+  const [palette, setPalette] = useState(false);
+  const [palQ, setPalQ] = useState("");
+  const [palIdx, setPalIdx] = useState(0);
+  const [modHeld, setModHeld] = useState(false);
+  const [focusTitle, setFocusTitle] = useState<{ id: string; seq: number } | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ msg: string; actionLabel?: string; onAction?: () => void } | null>(null);
+  const [menu, setMenu] = useState<{ noteId: string; x: number; y: number } | null>(null);
+  const tagInputRef = useRef<HTMLInputElement | null>(null);
+  const palInputRef = useRef<HTMLInputElement | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = (msg: string, actionLabel?: string, onAction?: () => void) => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    setToastMsg({ msg, actionLabel, onAction });
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), actionLabel ? 3600 : 1600);
+  };
+
+  const visibleNotes = useMemo(() => {
+    const filtered = store.notes.filter((n) => {
+      if (filter === "favs") return n.favorite;
+      if (filter.startsWith("tag:")) return n.tags.includes(filter.slice(4));
+      return true;
+    });
+    return [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+  }, [store.notes, filter]);
+
+  const palResults = useMemo(() => {
+    const raw = palQ.trim();
+    if (!raw) {
+      return store.notes.slice(0, 12).map((n) => ({
+        note: n,
+        snippet: "",
+        matchTerm: "",
+        score: 0,
+      }));
+    }
+    const q = raw.toLowerCase();
+    const terms = q.split(/\s+/).filter(Boolean);
+    const out: { note: (typeof store.notes)[number]; snippet: string; matchTerm: string; score: number }[] = [];
+    for (const n of store.notes) {
+      const titleLow = n.title.toLowerCase();
+      const bodyClean = n.body.replace(/\s+/g, " ").trim();
+      const bodyLow = bodyClean.toLowerCase();
+      const tagNames = n.tags
+        .map((tid) => store.tags.find((t) => t.id === tid)?.name ?? "")
+        .filter(Boolean);
+      const tagLow = tagNames.join(" ").toLowerCase();
+      const combined = `${titleLow} ${bodyLow} ${tagLow}`;
+      if (!terms.every((t) => combined.includes(t))) continue;
+
+      const titleHit = titleLow.includes(q) || terms.every((t) => titleLow.includes(t));
+      const hitTerm = terms.find((t) => bodyLow.includes(t)) ?? "";
+      const li = hitTerm ? bodyLow.indexOf(hitTerm) : -1;
+      let snippet = "";
+      if (li >= 0) {
+        const start = Math.max(0, li - 28);
+        const end = Math.min(bodyClean.length, li + 82);
+        snippet = `${start > 0 ? "…" : ""}${bodyClean.slice(start, end)}${end < bodyClean.length ? "…" : ""}`;
+      }
+      const score = titleLow.startsWith(q) ? 0 : titleHit ? 1 : 2;
+      out.push({ note: n, snippet, matchTerm: hitTerm, score });
+      if (out.length >= 25) break;
+    }
+    return out.sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt);
+  }, [store.notes, store.tags, palQ]);
+
+  const handleNew = () => {
+    const id = store.createNote();
+    setFilter("all");
+    setFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  useEffect(() => {
+    if (!store.activeId) return;
+    const el = document.querySelector(`[data-sidebar-note="${CSS.escape(store.activeId)}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [store.activeId]);
+
+  // Global keyboard shortcuts (⌘N, ⌘K, ⌘B, ⌘1–9)
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === "Meta" || e.key === "Control") {
+        if (!e.altKey && !e.shiftKey) setModHeld(true);
+      }
+      if (!mod) return;
+      if (!e.altKey && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        setZoom((z) => {
+          const next = Math.min(1.5, Math.round((z + 0.05) * 100) / 100);
+          showZoomHud(next);
+          return next;
+        });
+        return;
+      }
+      if (!e.altKey && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        setZoom((z) => {
+          const next = Math.max(0.75, Math.round((z - 0.05) * 100) / 100);
+          showZoomHud(next);
+          return next;
+        });
+        return;
+      }
+      if (!e.altKey && !e.shiftKey && e.key === "0") {
+        e.preventDefault();
+        setZoom(1);
+        showZoomHud(1);
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalIdx(0); return; }
+      if (k === "n") { e.preventDefault(); handleNew(); return; }
+      if (k === "b") {
+        const s = window.getSelection();
+        if (s && !s.isCollapsed && s.toString().length > 0) return;
+        e.preventDefault();
+        setSbOpen((v) => !v);
+        return;
+      }
+      if ((e.key === "Backspace" || e.key === "Delete") && store.activeId) {
+        const t = e.target as HTMLElement | null;
+        const editing = !!t?.closest?.("input, textarea, select, [contenteditable]");
+        if (e.shiftKey || !editing) {
+          e.preventDefault();
+          const id = store.activeId;
+          const title = store.notes.find((n) => n.id === id)?.title || "Untitled";
+          store.deleteNote(id);
+          showToast(`Moved “${title}” to Trash`, "Restore", () => {
+            store.restoreNote(id);
+            showToast("Restored note");
+          });
+          return;
+        }
+      }
+      if (!e.altKey && !e.shiftKey && e.key >= "1" && e.key <= "9") {
+        const target = visibleNotes[Number(e.key) - 1];
+        if (target) { e.preventDefault(); store.setActive(target.id); }
+      }
+    };
+    const onUp = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey) setModHeld(false); };
+    const clear = () => setModHeld(false);
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", clear);
+    };
+  }, [visibleNotes, store.activeId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen("noto:quick-open", () => {
+        setPalette(true);
+        setPalQ("");
+        setPalIdx(0);
+      }).then((fn) => { unlisten = fn; })
+    );
+    return () => { unlisten?.(); };
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  useEffect(() => { if (newTagOpen) requestAnimationFrame(() => tagInputRef.current?.focus()); }, [newTagOpen]);
+  useEffect(() => { if (palette) requestAnimationFrame(() => palInputRef.current?.focus()); }, [palette]);
+
+  const openMenuAt = (noteId: string, e: MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenu({ noteId, x: Math.min(window.innerWidth - 180, r.left), y: Math.min(window.innerHeight - 240, r.bottom + 4) });
+  };
+
+  const menuNote = menu ? store.notes.find((n) => n.id === menu.noteId) ?? null : null;
+
+  const effectiveWide = store.activeNote?.wide !== undefined && store.activeNote?.wide !== null ? store.activeNote.wide : wide;
+  return (
+    <div class={`shell ${sbOpen ? "" : "collapsed"} ${effectiveWide ? "wide" : ""}`}>
+      {/* Sidebar */}
+      <aside class="sidebar">
+        <div class="sb-top" data-tauri-drag-region>
+          <span class="traffic-pad" data-tauri-drag-region />
+          <button type="button" class="icon-btn" title="Hide sidebar (⌘B)" onClick={() => setSbOpen(false)}>
+            <IconSidebar />
+          </button>
+          <span class="drag-fill" data-tauri-drag-region />
+        </div>
+
+        <div class="brand">Noteworthy</div>
+
+        <div class="sb-actions">
+          <button type="button" class="nav-btn" onClick={handleNew}>
+            <IconCompose class="ico" /><span class="lbl">New note</span>
+          </button>
+          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}>
+            <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
+          </button>
+          <button type="button" class={`nav-btn ${filter === "favs" ? "active" : ""}`} onClick={() => setFilter(filter === "favs" ? "all" : "favs")}>
+            <IconHeart class="ico" filled={filter === "favs"} /><span class="lbl">Favorites</span>
+          </button>
+          {store.trashedNotes.length > 0 && (
+            <button type="button" class={`nav-btn ${filter === "trash" ? "active" : ""}`} onClick={() => setFilter(filter === "trash" ? "all" : "trash")}>
+              <IconTrash size={14} class="ico" /><span class="lbl">Trash</span>
+              <span class="kbd-hint">{store.trashedNotes.length}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Tags section — minimal inline create & delete */}
+        <div class="sb-sec-head">
+          <span>Tags</span>
+          <button type="button" class="sb-sec-btn" title="New tag" onClick={() => setNewTagOpen((v) => !v)}>
+            <IconPlus size={12} />
+          </button>
+        </div>
+        {newTagOpen && (
+          <div class="tag-input-wrap">
+            <input
+              ref={tagInputRef}
+              class="tag-input"
+              value={newTagName}
+              placeholder="Tag name + Enter…"
+              onInput={(e) => setNewTagName((e.currentTarget as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && newTagName.trim()) {
+                  store.addTag(newTagName);
+                  setNewTagName("");
+                  setNewTagOpen(false);
+                } else if (e.key === "Escape") {
+                  setNewTagOpen(false);
+                }
+              }}
+              onBlur={() => { if (!newTagName.trim()) setNewTagOpen(false); }}
+            />
+          </div>
+        )}
+        {store.tags.length > 0 && (
+          <div class="sb-actions" style={{ paddingTop: 0 }}>
+            {store.tags.map((t) => {
+              const key = `tag:${t.id}`;
+              const active = filter === key;
+              return (
+                <div key={t.id} class={`note-row ${active ? "active" : ""}`} onClick={() => setFilter(active ? "all" : key)}>
+                  <IconTag size={12} class="ico" />
+                  <span class="title">{t.name}</span>
+                  <button
+                    type="button"
+                    class="dots"
+                    title="Delete tag"
+                    onClick={(e) => { e.stopPropagation(); store.deleteTag(t.id); if (active) setFilter("all"); }}
+                  >
+                    <IconTrash size={11} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Recents / Trash */}
+        <div class="sb-sec-head">
+          <span>
+            {filter === "trash"
+              ? "Trash · 24h"
+              : filter === "favs"
+                ? "Favorites"
+                : filter.startsWith("tag:")
+                  ? (store.tags.find((t) => `tag:${t.id}` === filter)?.name ?? "Tag")
+                  : "Recents"}
+          </span>
+          {filter === "trash" ? (
+            <div style={{ display: "flex", gap: 8 }}>
+              {store.trashedNotes.length > 0 && (
+                <button type="button" style={{ fontSize: 11, color: "var(--danger)" }} onClick={() => { store.emptyTrash(); setFilter("all"); }}>Empty</button>
+              )}
+              <button type="button" style={{ fontSize: 11, color: "var(--text-2)" }} onClick={() => setFilter("all")}>Done</button>
+            </div>
+          ) : filter !== "all" && (
+            <button type="button" style={{ fontSize: 11, color: "var(--text-2)" }} onClick={() => setFilter("all")}>All</button>
+          )}
+        </div>
+
+        <div class="sb-list">
+          {filter === "trash" ? (
+            store.trashedNotes.map((n) => {
+              const hrs = Math.max(1, Math.ceil(((n.deletedAt ?? 0) + TRASH_TTL_MS - Date.now()) / 3_600_000));
+              return (
+                <div key={n.id} class="note-row">
+                  <span class="title">{n.title || "Untitled"}</span>
+                  <span class="trash-ttl">{hrs}h</span>
+                  <span class="trash-acts">
+                    <button type="button" class="dots" style={{ opacity: 1 }} title="Restore" onClick={() => { store.restoreNote(n.id); showToast("Restored note"); }}>
+                      <IconRestore size={11} />
+                    </button>
+                    <button type="button" class="dots" style={{ opacity: 1, color: "var(--danger)" }} title="Delete forever" onClick={() => store.purgeNote(n.id)}>
+                      <IconTrash size={11} />
+                    </button>
+                  </span>
+                </div>
+              );
+            })
+          ) : (
+            visibleNotes.map((n, i) => {
+              const active = store.activeId === n.id;
+              const isMenu = menu?.noteId === n.id;
+              return (
+                <div
+                  key={n.id}
+                  data-sidebar-note={n.id}
+                  tabIndex={0}
+                  class={`note-row ${active || isMenu ? "active" : ""} ${isMenu ? "menu-open" : ""}`}
+                  onClick={() => store.setActive(n.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { store.setActive(n.id); return; }
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      const nextIdx = Math.max(0, Math.min(visibleNotes.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+                      const next = visibleNotes[nextIdx];
+                      if (!next) return;
+                      store.setActive(next.id);
+                      requestAnimationFrame(() => {
+                        (document.querySelector(`[data-sidebar-note="${CSS.escape(next.id)}"]`) as HTMLElement | null)?.focus();
+                      });
+                    }
+                  }}
+                >
+                  <span class="title">{n.title || "Untitled"}</span>
+                  {modHeld && i < 9 ? (
+                    <span class="num-badge">{i + 1}</span>
+                  ) : (
+                    <>
+                      {n.pinned && <IconPin size={12} filled class="pin-dot" />}
+                      {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
+                      <button type="button" class="dots" onClick={(e) => openMenuAt(n.id, e)} aria-label="Note actions">
+                        <IconDots size={13} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div class="sb-foot">
+          <span>Aer</span>
+          <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
+        </div>
+      </aside>
+
+      {/* Main canvas */}
+      <main class="main">
+        <header class="topbar" data-tauri-drag-region>
+          {!sbOpen && (
+            <>
+              <button type="button" class="icon-btn" title="Show sidebar (⌘B)" onClick={() => setSbOpen(true)}><IconSidebar /></button>
+              <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconCompose /></button>
+              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}><IconSearch /></button>
+            </>
+          )}
+          <span class="drag-fill" data-tauri-drag-region />
+          {store.activeNote && (
+            <button type="button" class="icon-btn" title="More actions" onClick={(e) => openMenuAt(store.activeNote!.id, e)}>
+              <IconDots />
+            </button>
+          )}
+          <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconPlus /></button>
+        </header>
+
+        <div class="scroller">
+          {store.activeNote ? (
+            <Editor
+              key={`${store.activeNote.id}-${store.refreshSeq}`}
+              note={store.activeNote}
+              autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
+              onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}
+            />
+          ) : (
+            <div class="empty">
+              <IconCommand class="empty-mark" />
+              <div class="empty-rows">
+                <button type="button" class="empty-row" onClick={handleNew}>
+                  <IconCompose size={14} /><span class="elbl">New note</span><span class="kbd">⌘</span><span class="kbd">N</span>
+                </button>
+                <button type="button" class="empty-row" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}>
+                  <IconSearch size={14} /><span class="elbl">Search notes</span><span class="kbd">⌘</span><span class="kbd">K</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Frosted note context menu */}
+      {menu && menuNote && (
+        <div class="menu" style={{ left: menu.x, top: menu.y }} onMouseDown={(e) => e.stopPropagation()}>
+          <button type="button" class="menu-item" onClick={() => { store.toggleFavorite(menuNote.id); setMenu(null); }}>
+            <IconHeart size={12} filled={menuNote.favorite} /><span class="m-lbl">{menuNote.favorite ? "Unfavorite" : "Favorite"}</span><span class="m-key">F</span>
+          </button>
+          <button type="button" class="menu-item" onClick={() => { store.togglePin(menuNote.id); setMenu(null); }}>
+            <IconPin size={12} /><span class="m-lbl">{menuNote.pinned ? "Unpin" : "Pin"}</span><span class="m-key">P</span>
+          </button>
+          <button type="button" class="menu-item" onClick={() => {
+            const cur = !!menuNote.wide;
+            store.setNoteWide(menuNote.id, !cur);
+            setMenu(null);
+          }}>
+            <span class="m-lbl">Wide page</span>
+            {!!menuNote.wide && <IconCheck size={11} />}
+          </button>
+          <button type="button" class="menu-item" onClick={() => { store.duplicateNote(menuNote.id); setMenu(null); showToast("Duplicated note"); }}>
+            <IconCopy size={12} /><span class="m-lbl">Duplicate</span><span class="m-key">D</span>
+          </button>
+          <button type="button" class="menu-item" onClick={async () => {
+            try { await navigator.clipboard.writeText(`# ${menuNote.title || "Untitled"}\n\n${menuNote.body}`); } catch { /* noop */ }
+            setMenu(null);
+            showToast("Copied Markdown");
+          }}>
+            <IconCopy size={12} /><span class="m-lbl">Copy Markdown</span><span class="m-key">C</span>
+          </button>
+          {store.tags.length > 0 && (
+            <>
+              <div class="menu-sep" />
+              {store.tags.map((t) => {
+                const has = menuNote.tags.includes(t.id);
+                return (
+                  <button key={t.id} type="button" class="menu-item" onClick={() => store.toggleNoteTag(menuNote.id, t.id)}>
+                    <IconTag size={11} /><span class="m-lbl">{t.name}</span>{has && <IconCheck size={11} />}
+                  </button>
+                );
+              })}
+            </>
+          )}
+          <div class="menu-sep" />
+          <button type="button" class="menu-item" onClick={() => { setMenu(null); void store.refreshNotes().then(() => showToast("Refreshed")); }}>
+            <IconRestore size={12} /><span class="m-lbl">Refresh</span><span class="m-key">R</span>
+          </button>
+          <div class="menu-sep" />
+          <button type="button" class="menu-item danger" onClick={() => {
+            const id = menuNote.id;
+            const title = menuNote.title || "Untitled";
+            store.deleteNote(id);
+            setMenu(null);
+            showToast(`Moved “${title}” to Trash`, "Restore", () => {
+              store.restoreNote(id);
+              showToast("Restored note");
+            });
+          }}>
+            <IconTrash size={12} /><span class="m-lbl">Delete</span><span class="m-key">⌘⌫</span>
+          </button>
+        </div>
+      )}
+
+      {/* Search palette (⌘K) */}
+      {palette && (
+        <div class="backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPalette(false); }}>
+          <div class="palette">
+            <div class="palette-in">
+              <IconSearch size={14} />
+              <input
+                ref={palInputRef}
+                value={palQ}
+                placeholder="Search notes…"
+                onInput={(e) => { setPalQ((e.currentTarget as HTMLInputElement).value); setPalIdx(0); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setPalette(false);
+                  else if (e.key === "ArrowDown") { e.preventDefault(); setPalIdx((i) => Math.min(palResults.length - 1, i + 1)); }
+                  else if (e.key === "ArrowUp") { e.preventDefault(); setPalIdx((i) => Math.max(0, i - 1)); }
+                  else if (e.key === "Enter" && palResults[palIdx]) { store.setActive(palResults[palIdx].note.id); setPalette(false); }
+                }}
+              />
+            </div>
+            <div class="palette-list">
+              {palResults.map(({ note: n, snippet, matchTerm }, i) => {
+                const hi = matchTerm && snippet ? snippet.toLowerCase().indexOf(matchTerm) : -1;
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    class={`palette-row ${i === palIdx ? "active" : ""}`}
+                    onMouseEnter={() => setPalIdx(i)}
+                    onClick={() => { store.setActive(n.id); setPalette(false); }}
+                  >
+                    <div class="palette-row-top">
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.title || "Untitled"}</span>
+                      {n.tags.length > 0 && (
+                        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                          {n.tags.slice(0, 2).map((tid) => {
+                            const tag = store.tags.find((t) => t.id === tid);
+                            return tag ? <span key={tid} class="palette-tag">{tag.name}</span> : null;
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {snippet && (
+                      <div class="palette-snip">
+                        {hi >= 0 ? (
+                          <>
+                            {snippet.slice(0, hi)}
+                            <mark>{snippet.slice(hi, hi + matchTerm.length)}</mark>
+                            {snippet.slice(hi + matchTerm.length)}
+                          </>
+                        ) : snippet}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+              {palResults.length === 0 && (
+                <div style={{ padding: "18px 10px", textAlign: "center", fontSize: 12, color: "var(--text-3)" }}>No matching notes</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {zoomHud !== null && <div class="zoom-hud">{zoomHud}%</div>}
+      {toastMsg && (
+        <div class="toast">
+          <span>{toastMsg.msg}</span>
+          {toastMsg.actionLabel && toastMsg.onAction && (
+            <button
+              type="button"
+              class="toast-btn"
+              onClick={() => {
+                toastMsg.onAction?.();
+              }}
+            >
+              {toastMsg.actionLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

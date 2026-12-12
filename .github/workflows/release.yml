@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build-macos:
+  build-noteworthy:
     runs-on: macos-latest
 
     steps:
@@ -50,11 +50,64 @@ jobs:
           name: Noteworthy-macOS-DMG
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
 
+  build-aer:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "aer/package-lock.json"
+
+      - name: Install Rust toolchain (universal macOS targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "aer/src-tauri"
+
+      - name: Install frontend dependencies
+        working-directory: aer
+        run: npm ci
+
+      - name: Run typecheck
+        working-directory: aer
+        run: npx tsc --noEmit
+
+      - name: Build universal macOS DMG
+        working-directory: aer
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noteworthy-Aer-macOS-DMG
+          path: aer/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  release:
+    needs: [build-noteworthy, build-aer]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download DMGs
+        uses: actions/download-artifact@v4
+        with:
+          path: dmgs
+          merge-multiple: true
+
       - name: Publish to GitHub Release (tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          files: dmgs/*.dmg
           generate_release_notes: true
 
       - name: Update 'latest' GitHub Release (main)
@@ -63,5 +116,5 @@ jobs:
         with:
           tag_name: latest
           name: Noteworthy (Latest)
-          files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          files: dmgs/*.dmg
           make_latest: "true"
