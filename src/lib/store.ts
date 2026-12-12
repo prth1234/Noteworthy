@@ -19,7 +19,7 @@ import { isTauri, uid } from "./utils";
  * every note exports cleanly to .md). This keeps the "Markdown
  * underneath, blocks on top" guarantee.
  */
-import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks } from "./blocks";
+import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
 
 const LS_KEY = "noto.v1";
@@ -144,19 +144,25 @@ export function useStore() {
 
   const activeNote = notes.find((n) => n.id === persisted.activeId) ?? null;
 
-  const createNote = useCallback((folderId: string | null = null) => {
-    const id = uid();
+  // Synchronous mirror for atomic check-and-create across rapid Cmd+N presses.
+  const stateRef = useRef<Persisted>(persisted);
+  stateRef.current = persisted;
+
+  const createNote = useCallback((folderId: string | null = null): string => {
     const now = Date.now();
-    const body = "";
-    // Title stays empty: "Untitled" is display-only (placeholder/fallbacks).
-    patch((p) => ({
-      ...p,
-      notes: [{ id, title: "", body, tags: [], favorite: false, pinned: false, icon: null, folderId, createdAt: now, updatedAt: now }, ...p.notes],
-      openTabs: p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id],
-      activeId: id,
+    const res = resolveNewNote(stateRef.current.notes, stateRef.current.activeId, () => ({
+      id: uid(), title: "", body: "", tags: [], favorite: false, pinned: false, icon: null, folderId, createdAt: now, updatedAt: now,
     }));
-    return id;
-  }, [patch]);
+    const nextState: Persisted = {
+      ...stateRef.current,
+      notes: res.notes,
+      openTabs: stateRef.current.openTabs.includes(res.targetId) ? stateRef.current.openTabs : [...stateRef.current.openTabs, res.targetId],
+      activeId: res.targetId,
+    };
+    stateRef.current = nextState;
+    setPersisted(nextState);
+    return res.targetId;
+  }, []);
 
   const updateBlocks = useCallback((id: string, title: string, body: string) => {
     patch((p) => {

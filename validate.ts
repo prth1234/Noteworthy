@@ -1,5 +1,5 @@
 /* Headless validation: block model, markdown round-trip, slash filter, URLs. */
-import { markdownShortcut, blocksToMarkdown, markdownToBlocks, renderInline, toggleWrap, isEffectivelyEmpty, detectFencedCode, detectTable } from "./src/lib/blocks";
+import { markdownShortcut, blocksToMarkdown, markdownToBlocks, renderInline, toggleWrap, isEffectivelyEmpty, detectFencedCode, detectTable, isNoteEmpty, resolveNewNote, type EmptyCheckNote } from "./src/lib/blocks";
 import { filterSlash } from "./src/lib/slash";
 import { decorateUrlPaste, domainOf, findUrls } from "./src/lib/urls";
 import { THEMES } from "./src/lib/themes";
@@ -215,6 +215,56 @@ eq("default-theme", THEMES[0].id, "light-graphite");
 eq("default-font", FONTS[0].name, "System (SF Pro)");
 eq("shortcuts-h1", SHORTCUTS.some((s) => s.id === "h1"), true);
 eq("shortcuts-all", SHORTCUTS.length >= 15, true);
+
+// 7. Prevent duplicate empty notes (no empties, one empty, many empties, rapid presses)
+{
+  const mk = (id: string, title = "", body = "", createdAt = 100, extra: Partial<EmptyCheckNote> = {}): EmptyCheckNote =>
+    ({ id, title, body, tags: [], deletedAt: null, createdAt, ...extra });
+
+  // Empty definition checks
+  eq("empty-blank", isNoteEmpty(mk("a", "   ", "\n  ")), true);
+  eq("empty-titled-no", isNoteEmpty(mk("a", "Hello", "")), false);
+  eq("empty-body-no", isNoteEmpty(mk("a", "", "text")), false);
+  eq("empty-image-no", isNoteEmpty(mk("a", "", "![](https://x.com/a.png)")), false);
+  eq("empty-tagged-no", isNoteEmpty(mk("a", "", "", 100, { tags: ["t1"] })), false);
+  eq("empty-trashed-no", isNoteEmpty(mk("a", "", "", 100, { deletedAt: 999 })), false);
+
+  // 1) No empties -> creates 1 new note
+  let seq = 0;
+  const factory = () => mk(`new-${++seq}`, "", "", 500 + seq);
+  const r1 = resolveNewNote([mk("n1", "Doc", "hi", 10)], "n1", factory);
+  eq("new-none-count", r1.notes.length, 2);
+  eq("new-none-reused", r1.reused, false);
+  eq("new-none-target", r1.targetId, "new-1");
+
+  // 2) One empty -> reuses it, leaves other notes untouched
+  const oneEmpty = [mk("n1", "Doc", "hi", 10), mk("e1", "  ", "\n", 20)];
+  const r2 = resolveNewNote(oneEmpty, "n1", factory);
+  eq("new-one-count", r2.notes.length, 2);
+  eq("new-one-reused", r2.reused, true);
+  eq("new-one-target", r2.targetId, "e1");
+  eq("new-one-wasActive", r2.wasActive, false);
+
+  // 3) Many empties -> reuses the most recently created one, leaves rest alone
+  const manyEmpties = [mk("e-old", "", "", 10), mk("n1", "Doc", "hi", 50), mk("e-newest", "", "", 90), mk("e-mid", "", "", 40)];
+  const r3 = resolveNewNote(manyEmpties, "e-newest", factory);
+  eq("new-many-count", r3.notes.length, 4);
+  eq("new-many-target", r3.targetId, "e-newest");
+  eq("new-many-wasActive", r3.wasActive, true);
+
+  // 4) Fast repeated presses -> atomic check-and-create creates at most 1 note
+  let stateNotes: EmptyCheckNote[] = [mk("n1", "Doc", "hi", 10)];
+  let active: string | null = "n1";
+  const ids: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    const res = resolveNewNote(stateNotes, active, () => mk(`rapid-${++seq}`, "", "", 1000 + seq));
+    stateNotes = res.notes;
+    active = res.targetId;
+    ids.push(res.targetId);
+  }
+  eq("new-rapid-count", stateNotes.length, 2);
+  eq("new-rapid-same-id", new Set(ids).size, 1);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

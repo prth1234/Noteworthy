@@ -568,7 +568,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
 export function Editor({ note, settings, onChange, autoFocusTitle }: {
   note: Note; settings: Settings;
   onChange: (title: string, body: string) => void;
-  autoFocusTitle?: boolean;
+  autoFocusTitle?: number;
 }) {
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
@@ -620,10 +620,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     setSel(null);
     refs.current.clear();
     richRefs.current.clear();
+  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (autoFocusTitle) {
       requestAnimationFrame(() => titleRef.current?.focus());
     }
-  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoFocusTitle]);
 
   const push = useCallback((t: string, b: Block[]) => {
     if (pushTimer.current) clearTimeout(pushTimer.current);
@@ -643,6 +646,27 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       return next;
     });
   }, [push, title]);
+
+  // Global capture-phase ⌘A: selects across all blocks of the page
+  // (never hijacks title, search palette, or settings inputs).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== "a") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active === titleRef.current) return;
+      if (active?.closest?.("[role='dialog'], input, select")) return;
+      if (blocks.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.getSelection()?.removeAllRanges();
+      active?.blur?.();
+      editorRef.current?.focus({ preventScroll: true });
+      setBlockSel({ anchor: 0, focus: blocks.length - 1 });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [blocks.length]);
 
   const focusBlock = useCallback((id: string, caret: "start" | "end" = "end") => {
     requestAnimationFrame(() => {
@@ -840,18 +864,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     }
     const mod = e.metaKey || e.ctrlKey;
     if (blockSel) return;
-    // Layered ⌘A: native press selects the block; a second press (full block
-    // already selected) selects the whole page.
+    // ⌘A selects across all blocks of the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-      const full = el.textContent ?? "";
-      const selected = window.getSelection()?.toString() ?? "";
-      if (full.length > 0 && selected.length >= full.length) {
-        e.preventDefault();
-        window.getSelection()?.removeAllRanges();
-        (document.activeElement as HTMLElement | null)?.blur?.();
-        editorRef.current?.focus({ preventScroll: true });
-        setSelectAll(true);
-      }
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      editorRef.current?.focus({ preventScroll: true });
+      setSelectAll(true);
       return;
     }
     if (mod && !e.altKey && e.key.toLowerCase() === "b") {
@@ -1108,16 +1127,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     // Rich-text formatting (same markers the Markdown renderer understands).
     // NOTE: macOS Option combos produce special chars in e.key, so match e.code.
     const mod = e.metaKey || e.ctrlKey;
-    // Layered select-all: first ⌘A selects the block (native), second selects the page.
+    // ⌘A selects across all blocks of the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-      if (blockSel) { e.preventDefault(); return; }
-      const el = e.currentTarget;
-      if (el.selectionStart === 0 && el.selectionEnd === el.value.length) {
-        e.preventDefault();
-        el.blur();
-        editorRef.current?.focus({ preventScroll: true });
-        setSelectAll(true);
-      }
+      e.preventDefault();
+      e.currentTarget.blur();
+      editorRef.current?.focus({ preventScroll: true });
+      setSelectAll(true);
       return;
     }
     if (blockSel) return;
@@ -1570,6 +1585,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       tabIndex={-1}
       className={cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
+      onKeyDown={(e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+          if (e.target === titleRef.current) return;
+          e.preventDefault();
+          window.getSelection()?.removeAllRanges();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          editorRef.current?.focus({ preventScroll: true });
+          setSelectAll(true);
+        }
+      }}
       onMouseDown={(e) => {
         if (e.button !== 0) return;
         const t = e.target as HTMLElement | null;
