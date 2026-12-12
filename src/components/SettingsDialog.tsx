@@ -15,6 +15,7 @@ import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
+import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
@@ -573,6 +574,27 @@ export function SettingsDialog(p: Props) {
                         e.target.value = "";
                       }}
                     />
+                  </div>
+                </Row>
+
+                <Row label="Fallback link icon" description="Shown when a website favicon can't be loaded." stack>
+                  <div className="flex flex-wrap gap-1">
+                    {LINK_ICONS.map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        title={o.label}
+                        onClick={() => set({ linkIcon: o.id })}
+                        className={cn(
+                          "flex h-7 w-7 items-center justify-center rounded-md border transition-colors",
+                          (s.linkIcon || "star-four") === o.id
+                            ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                            : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]",
+                        )}
+                      >
+                        <LinkFallbackIcon id={o.id} className="h-3.5 w-3.5" />
+                      </button>
+                    ))}
                   </div>
                 </Row>
               </div>

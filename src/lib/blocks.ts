@@ -222,7 +222,29 @@ export function detectFencedCode(text: string): { language: string; code: string
 
 function splitPipeRow(row: string): string[] {
   const s = row.trim().replace(/^\|/, "").replace(/\|$/, "");
-  return s.split("|").map((c) => c.trim().replace(/<br\s*\/?>/gi, "\n"));
+  const out: string[] = [];
+  let cur = "";
+  let bracket = 0;
+  let paren = 0;
+  let code = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "`" && s[i - 1] !== "\\") { code = !code; cur += ch; continue; }
+    if (!code) {
+      if (ch === "[" && s[i - 1] !== "\\") bracket++;
+      else if (ch === "]" && s[i - 1] !== "\\" && bracket > 0) bracket--;
+      else if (ch === "(" && s[i - 1] === "]") paren++;
+      else if (ch === ")" && paren > 0) paren--;
+      else if (ch === "|" && bracket === 0 && paren === 0 && s[i - 1] !== "\\") {
+        out.push(cur.trim().replace(/<br\s*\/?>/gi, "\n"));
+        cur = "";
+        continue;
+      }
+    }
+    cur += ch;
+  }
+  out.push(cur.trim().replace(/<br\s*\/?>/gi, "\n"));
+  return out;
 }
 
 function collectMarkdownTableRows(lines: string[], startIdx: number, colCount: number): { rows: string[][]; nextIdx: number } {
@@ -237,8 +259,8 @@ function collectMarkdownTableRows(lines: string[], startIdx: number, colCount: n
       const next = lines[i];
       const nextTrim = next.trim();
       if (!nextTrim) break;
-      const pipes = (buf.match(/\|/g) ?? []).length;
-      if (pipes >= colCount + 1) break;
+      const cellsSoFar = splitPipeRow(buf);
+      if (cellsSoFar.length >= colCount && buf.trimEnd().endsWith("|")) break;
       buf += "\n" + next;
       i++;
     }
@@ -257,10 +279,19 @@ function cellElementText(el: Element): string {
       return;
     }
     if (node.nodeType !== 1) return;
-    const tag = (node as Element).tagName.toLowerCase();
+    const elem = node as Element;
+    const tag = elem.tagName.toLowerCase();
     if (tag === "br") {
       parts.push("\n");
       return;
+    }
+    if (tag === "a") {
+      const href = elem.getAttribute("href") ?? "";
+      const label = (elem.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (/^https?:\/\//i.test(href) && label && label !== href) {
+        parts.push(`[${label}](${href})`);
+        return;
+      }
     }
     const isBlock = tag === "p" || tag === "div" || tag === "li";
     if (isBlock && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) {
@@ -281,9 +312,12 @@ export function extractHtmlTable(html: string): { headers: string[]; rows: strin
   const doc = new DOMParser().parseFromString(html, "text/html");
   const table = doc.querySelector("table");
   if (!table) return null;
+  const tableText = (table.textContent ?? "").trim();
+  if (!tableText) return null;
   const clone = doc.body.cloneNode(true) as HTMLElement;
   clone.querySelectorAll("table").forEach((t) => t.remove());
-  if ((clone.textContent ?? "").trim().length > 0) return null;
+  const outsideText = (clone.textContent ?? "").trim();
+  if (outsideText.length > tableText.length * 0.5) return null;
 
   const trs = Array.from(table.querySelectorAll("tr"));
   if (trs.length < 2) return null;

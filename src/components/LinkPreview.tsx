@@ -1,17 +1,47 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowTopRightSm, EditPencil, Link } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
+import {
+  PiArrowUpRight,
+  PiBookmarkSimple,
+  PiCompass,
+  PiDiamond,
+  PiGlobeSimple,
+  PiHash,
+  PiLightning,
+  PiLinkSimple,
+  PiPaperclip,
+  PiStarFourLight,
+} from "react-icons/pi";
 import type { Block } from "@/lib/types";
 import { openExternal, cn } from "@/lib/utils";
-import { domainOf, flipSiteTitle, siteHue, unfurlUrl, type Unfurled } from "@/lib/urls";
+import { domainOf, flipSiteTitle, unfurlUrl, type Unfurled } from "@/lib/urls";
+
+export const LINK_ICONS: { id: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: "star-four", label: "Sparkle", Icon: PiStarFourLight },
+  { id: "link", label: "Link", Icon: PiLinkSimple },
+  { id: "globe", label: "Globe", Icon: PiGlobeSimple },
+  { id: "bookmark", label: "Bookmark", Icon: PiBookmarkSimple },
+  { id: "compass", label: "Compass", Icon: PiCompass },
+  { id: "arrow-ne", label: "Arrow", Icon: PiArrowUpRight },
+  { id: "paperclip", label: "Clip", Icon: PiPaperclip },
+  { id: "hash", label: "Hash", Icon: PiHash },
+  { id: "diamond", label: "Diamond", Icon: PiDiamond },
+  { id: "lightning", label: "Bolt", Icon: PiLightning },
+];
+
+export function LinkFallbackIcon({ id, className }: { id?: string; className?: string }) {
+  const entry = LINK_ICONS.find((o) => o.id === id) ?? LINK_ICONS[0];
+  const Icon = entry.Icon;
+  return <Icon aria-hidden className={cn("h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]", className)} />;
+}
 
 export function siteLetter(url: string): string {
   const m = domainOf(url).match(/[a-z0-9]/i);
   return (m ? m[0] : "•").toUpperCase();
 }
 
-export function LetterTile({ url, icon, className }: { url: string; icon?: string; className?: string }) {
-  const d = domainOf(url);
+export function LetterTile({ url, icon, fallbackIcon, className }: { url: string; icon?: string; fallbackIcon?: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   if (icon && !failed) {
     return (
@@ -26,18 +56,7 @@ export function LetterTile({ url, icon, className }: { url: string; icon?: strin
       />
     );
   }
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex h-4 w-4 shrink-0 select-none items-center justify-center rounded text-[9.5px] font-semibold text-white",
-        className,
-      )}
-      style={{ background: `hsl(${siteHue(d)} 45% 42%)` }}
-    >
-      {siteLetter(url)}
-    </span>
-  );
+  return <LinkFallbackIcon id={fallbackIcon} className={className} />;
 }
 
 export function useUnfurl(url: string | undefined): Unfurled | null {
@@ -52,7 +71,7 @@ export function useUnfurl(url: string | undefined): Unfurled | null {
 }
 
 /** Clean ChatGPT-style resource link row with live page title. */
-export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Partial<Block>) => void }) {
+export function BookmarkPill({ block, fallbackIcon, onPatch }: { block: Block; fallbackIcon?: string; onPatch: (p: Partial<Block>) => void }) {
   const [editing, setEditing] = useState(false);
   const url = block.url ?? "";
   const meta = useUnfurl(url);
@@ -78,6 +97,13 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
   const sepIdx = title.lastIndexOf(" · ");
   const mainTitle = sepIdx > 0 ? title.slice(0, sepIdx) : title;
   const noteSuffix = sepIdx > 0 ? title.slice(sepIdx + 3) : "";
+  const dom = domainOf(url);
+  const siteLabel = meta?.site?.trim() || (dom ? dom.charAt(0).toUpperCase() + dom.slice(1) : "");
+  const showSite =
+    !!siteLabel &&
+    mainTitle.toLowerCase() !== dom.toLowerCase() &&
+    mainTitle.toLowerCase() !== `www.${dom.toLowerCase()}` &&
+    !mainTitle.toLowerCase().startsWith(`${siteLabel.toLowerCase()} `);
 
   if (editing) {
     return (
@@ -109,8 +135,13 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
         data-link-text={title}
         className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 py-[1px] text-left"
       >
-        <LetterTile url={url} icon={block.icon} />
-        <span className="min-w-0 truncate text-[13.5px] font-medium text-[var(--noto-text)] underline decoration-[var(--noto-border-strong)] underline-offset-4 transition-colors group-hover/bm:decoration-[var(--noto-text)]">
+        <LetterTile url={url} icon={block.icon} fallbackIcon={fallbackIcon} />
+        {showSite && (
+          <span className="shrink-0 text-[13px] font-normal text-[var(--noto-text-secondary)]">
+            {siteLabel}
+          </span>
+        )}
+        <span className="min-w-0 truncate text-[13.5px] font-medium text-[var(--noto-text)] underline decoration-[var(--noto-border-strong)] underline-offset-[3px] transition-colors group-hover/bm:decoration-[var(--noto-text)]">
           {mainTitle}
         </span>
         {noteSuffix && (
