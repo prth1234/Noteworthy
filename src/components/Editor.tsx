@@ -533,8 +533,9 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
   };
   const setHeader = (c: number, v: string) => set(t.headers.map((h, i) => (i === c ? v : h)), t.rows);
   return (
-    <div className="group/tbl my-3 overflow-x-auto rounded-lg border noto-border">
-      <table className="w-full border-collapse text-[13px]">
+    <div className="group/tbl relative my-3">
+      <div className="overflow-x-auto rounded-lg border noto-border">
+        <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
@@ -575,10 +576,11 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
             </tr>
           ))}
         </tbody>
-      </table>
-      <div className="mt-1 flex gap-1 opacity-0 transition-opacity group-hover/tbl:opacity-100">
+        </table>
+      </div>
+      <div className="pointer-events-none absolute -bottom-6 left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
         <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
-          + Row
+          +
         </Button>
         {t.headers.length > 1 && (
           <Button
@@ -588,7 +590,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
             pill={false}
             onClick={() => set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}
           >
-            − Column
+            − Col
           </Button>
         )}
       </div>
@@ -880,9 +882,34 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     slashGuard.current = true;
     // Auto-clears: only the in-flight confirmation keystroke is consumed.
     setTimeout(() => { slashGuard.current = false; }, 0);
+    const cur = snapRef.current.blocks.find((b) => b.id === blockId);
+    const prefix = (cur?.text ?? "").replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
     const made = item.make();
-    morphBlock(blockId, made.type, { clearText: true, seed: made, focus: "start" });
-  }, [morphBlock]);
+    const nonText = made.type === "table" || made.type === "divider" || made.type === "code" || made.type === "html" || made.type === "image" || made.type === "bookmark";
+    if (!prefix) {
+      morphBlock(blockId, made.type, { clearText: true, seed: made, focus: "start" });
+      return;
+    }
+    if (nonText) {
+      const nb: Block = { ...emptyBlock(made.type), ...made };
+      const idx = snapRef.current.blocks.findIndex((b) => b.id === blockId);
+      const next = [
+        ...snapRef.current.blocks.slice(0, idx),
+        { ...cur!, text: prefix },
+        nb,
+        ...snapRef.current.blocks.slice(idx + 1),
+      ];
+      commit(snapRef.current.title, next);
+      setSlash(null);
+      requestAnimationFrame(() => {
+        const el = richRefs.current.get(blockId);
+        if (el) el.innerHTML = renderInline(prefix);
+      });
+      focusBlock(nb.id, "start");
+      return;
+    }
+    morphBlock(blockId, made.type, { seed: { ...made, text: prefix }, focus: "end" });
+  }, [commit, focusBlock, morphBlock]);
 
   const turnInto = useCallback((id: string, type: BlockType) => {
     morphBlock(id, type);
@@ -972,8 +999,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     if ((el.textContent ?? "") === "") el.innerHTML = "";
     autoLinkAtCaret(el);
     const md = htmlToMarkdown(el.innerHTML);
-    if (md.startsWith("/") && !md.includes(" ") && md.length <= 24) {
-      setSlash({ blockId: id, query: md });
+    const sm = md.match(/(?:^|\s)(\/[^\s/]{0,20})$/);
+    if (sm) {
+      setSlash({ blockId: id, query: sm[1] });
     } else if (slash?.blockId === id) {
       setSlash(null);
     }
@@ -1159,12 +1187,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
 
     const fence = detectFencedCode(text);
     if (fence) {
-      morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+      } else {
+        morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+      }
       return;
     }
     const table = extractHtmlTable(htmlClip) ?? detectTable(text);
     if (table) {
-      morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("table"), text: "", table }));
+      } else {
+        morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
+      }
       return;
     }
     // Multi-block Markdown paste (e.g. copied from Notion, GitHub, or another note):
@@ -1340,14 +1376,22 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     const fence = detectFencedCode(text);
     if (fence) {
       e.preventDefault();
-      morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+      } else {
+        morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+      }
       return;
     }
     // Structured paste: Markdown table rows become a real table block.
     const table = extractHtmlTable(e.clipboardData.getData("text/html") || "") ?? detectTable(text);
     if (table) {
       e.preventDefault();
-      morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("table"), text: "", table }));
+      } else {
+        morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
+      }
       return;
     }
     // Bare URL: convert to bookmark — but NEVER destroy a list item.
@@ -1366,7 +1410,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     }
   }, [blocks, morphBlock, patchBlock, settings.smartUrl]);
 
-  const widthCls = settings.editorWidth === "narrow" ? "max-w-[620px]" : settings.editorWidth === "wide" ? "max-w-[900px]" : "max-w-[760px]";
+  const widthCls =
+    note.fullWidth !== undefined
+      ? note.fullWidth
+        ? "max-w-[1120px]"
+        : "max-w-[760px]"
+      : settings.editorWidth === "narrow"
+        ? "max-w-[620px]"
+        : settings.editorWidth === "wide"
+          ? "max-w-[1120px]"
+          : "max-w-[760px]";
 
   // Content-first placeholders: the hint renders only on a completely fresh
   // page, or on the empty block being hovered/focused. Toggling the native
@@ -1871,7 +1924,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           </div>
 
           {/* Block body */}
-          <div className="py-[3px]" style={b.level ? { paddingLeft: b.level * 24 } : undefined}>
+          <div className={b.type === "quote" ? "py-0" : "py-[3px]"} style={b.level ? { paddingLeft: b.level * 24 } : undefined}>
             {(b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" ||
               b.type === "h4" || b.type === "h5" || b.type === "h6") && (
               <RichText
@@ -1935,7 +1988,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               </div>
             )}
             {b.type === "quote" && (
-              <div className="border-l-2 border-[var(--noto-border-strong)] pl-3.5">
+              <div className="border-l-2 border-[var(--noto-border-strong)] py-[3px] pl-3.5">
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}

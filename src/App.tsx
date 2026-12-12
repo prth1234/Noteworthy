@@ -575,10 +575,24 @@ export default function App() {
                     : <span className="text-[10px] text-[var(--noto-text-tertiary)]">T</span>}
                 </span>
               </Menu.Item>
+              {activeNote && (
+                <Menu.Item onSelect={() => {
+                  const curWide = activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide";
+                  store.setNoteWide(activeNote.id, !curWide);
+                }}>
+                  <span className="flex w-full items-center gap-2 text-[11.5px]">
+                    <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                    <span className="flex-1">Wide page (this note)</span>
+                    {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide") && (
+                      <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                    )}
+                  </span>
+                </Menu.Item>
+              )}
               <Menu.Item onSelect={() => store.setSettings({ editorWidth: settings.editorWidth === "wide" ? "comfortable" : "wide" })}>
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
                   <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                  <span className="flex-1">Wide page</span>
+                  <span className="flex-1">Wide default (all notes)</span>
                   {settings.editorWidth === "wide"
                     ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
                     : <span className="text-[10px] text-[var(--noto-text-tertiary)]">W</span>}

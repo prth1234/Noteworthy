@@ -150,6 +150,7 @@ export function useStore() {
           id: n.id, title: n.title, tags: n.tags ?? [], favorite: !!n.favorite,
           pinned: !!n.pinned,
           icon: n.icon ?? null,
+          fullWidth: n.fullWidth,
           folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
           blocks: markdownToBlocks(n.body ?? "", n.title),
         })),
@@ -288,6 +289,13 @@ export function useStore() {
     patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === id ? { ...n, icon } : n)) }));
   }, [patch]);
 
+  const setNoteWide = useCallback((id: string, wide: boolean | null) => {
+    patch((p) => ({
+      ...p,
+      notes: p.notes.map((n) => (n.id === id ? { ...n, fullWidth: wide === null ? undefined : wide } : n)),
+    }));
+  }, [patch]);
+
   // ---- Custom tags (registry + many-to-many via note.tags ids) ----
 
   const addTag = useCallback((name: string, icon = "dot"): string | null => {
@@ -366,7 +374,7 @@ export function useStore() {
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
     query, setQuery, patch, setPersisted,
     createNote, updateBlocks, undoNote, duplicateNote, removeNote, restoreNote, purgeNote, emptyTrash,
-    toggleFavorite, togglePin, setNoteIcon, setSettings,
+    toggleFavorite, togglePin, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
   };
 }
@@ -384,6 +392,7 @@ async function ensureExtraCols(db: { execute: (sql: string, bind?: unknown[]) =>
   for (const sql of [
     "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE notes ADD COLUMN deleted_at INTEGER",
+    "ALTER TABLE notes ADD COLUMN wide INTEGER",
   ]) {
     try { await db.execute(sql); } catch { /* column already exists */ }
   }
@@ -397,9 +406,9 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
     await ensureExtraCols(db);
     const rows = await db.select<{
       id: string; title: string; body_md: string; tags: string;
-      favorite: number; pinned?: number; folder_id: string | null;
+      favorite: number; pinned?: number; wide?: number | null; folder_id: string | null;
       created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, folder_id, created_at, updated_at, deleted_at FROM notes");
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, folder_id, created_at, updated_at, deleted_at FROM notes");
     if (rows.length === 0) return null;
     const cutoff = Date.now() - TRASH_TTL_MS;
     const prevById = new Map(current.notes.map((n) => [n.id, n]));
@@ -417,6 +426,7 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
           favorite: !!r.favorite,
           pinned: !!r.pinned,
           icon: prev?.icon ?? null,
+          fullWidth: r.wide === null || r.wide === undefined ? undefined : !!r.wide,
           folderId: r.folder_id ?? null,
           createdAt: r.created_at,
           updatedAt: r.updated_at,
@@ -463,8 +473,8 @@ async function mirrorToSqlite(p: Persisted) {
     }
     for (const n of p.notes) {
       await db.execute(
-        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at",
-        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.folderId, n.createdAt, n.updatedAt, n.deletedAt ?? null],
+        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,created_at,updated_at,deleted_at,wide) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide",
+        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.folderId, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.fullWidth === undefined ? null : n.fullWidth ? 1 : 0],
       );
     }
     await db.execute("INSERT INTO app_state(key,value) VALUES('tabs',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify({ openTabs: p.openTabs, activeId: p.activeId })]);
