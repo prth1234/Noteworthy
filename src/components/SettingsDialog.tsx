@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
-  ArrowUp, ArrowDown, Check, Database, Download, Info, Keyboard,
-  Palette, PenLine, Plus, Search, Tags, Trash2, Upload, X,
-  type LucideIcon,
-} from "lucide-react";
+  ArrowUp, ArrowDown, Check, CloseBold, DownloadSimple, InfoCircle, Keyboard,
+  ColorTheme, EditPencil, Plus, Search, Storage, Tag as TagIcon, Trash,
+  UploadDocuments,
+} from "@openai/apps-sdk-ui/components/Icon";
+import { Button } from "@openai/apps-sdk-ui/components/Button";
+import { Input } from "@openai/apps-sdk-ui/components/Input";
+import { Select } from "@openai/apps-sdk-ui/components/Select";
+import { Switch } from "@openai/apps-sdk-ui/components/Switch";
+import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
+import { Slider } from "@openai/apps-sdk-ui/components/Slider";
 import { toast } from "sonner";
 import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
-import { NOTE_ICONS, FAV_ICONS, NoteIcon, FavIcon } from "@/lib/noteIcons";
+import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 interface Props {
   open: boolean;
@@ -36,20 +38,25 @@ interface Props {
 }
 
 type SectionId = "Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About";
+type IconCmp = (props: ComponentProps<"svg">) => React.ReactNode;
 
-const NAV_GROUPS: { id: SectionId; label: string; icon: LucideIcon; keywords: string }[][] = [
-  [
-    { id: "Appearance", label: "Appearance", icon: Palette, keywords: "theme dark light font size width density scale icon" },
-    { id: "Editor", label: "Editor", icon: PenLine, keywords: "url link bookmark spellcheck code line numbers add block" },
-    { id: "Organize", label: "Organize", icon: Tags, keywords: "favorite pin sidebar order tags custom" },
-  ],
-  [
-    { id: "Keyboard", label: "Keyboard", icon: Keyboard, keywords: "shortcut hotkey quick open global markdown" },
-    { id: "Data", label: "Data", icon: Database, keywords: "export import json markdown backup cleanup delete reset sqlite" },
-  ],
-  [
-    { id: "About", label: "About", icon: Info, keywords: "version noteworthy local offline" },
-  ],
+const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: IconCmp; keywords: string }[] }[] = [
+  {
+    label: "App",
+    items: [
+      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size width density scale" },
+      { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block" },
+      { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order tags custom" },
+      { id: "Keyboard", label: "Keyboard", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
+    ],
+  },
+  {
+    label: "Data & Privacy",
+    items: [
+      { id: "Data", label: "Data", icon: Storage as IconCmp, keywords: "export import json markdown backup cleanup delete reset sqlite" },
+      { id: "About", label: "About", icon: InfoCircle as IconCmp, keywords: "version noteworthy local offline" },
+    ],
+  },
 ];
 
 const formatAccel = (acc: string) =>
@@ -66,10 +73,6 @@ async function pushShortcutToShell(accelerator: string): Promise<boolean> {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Compact, hairline-divided row primitives (Claude / macOS style)    */
-/* ------------------------------------------------------------------ */
-
 function Row({ label, description, children, stack, danger }: {
   label: string;
   description?: string;
@@ -78,16 +81,15 @@ function Row({ label, description, children, stack, danger }: {
   danger?: boolean;
 }) {
   return (
-    <div className={cn(
-      "py-3",
-      stack ? "space-y-2.5" : "flex items-center justify-between gap-6",
-    )}>
+    <div className={cn("py-3.5", stack ? "space-y-2.5" : "flex items-center justify-between gap-6")}>
       <div className="min-w-0 flex-1">
-        <div className={cn("text-[13px] font-medium leading-snug", danger ? "text-destructive" : "text-foreground")}>
+        <div className={cn("text-[13px] font-medium", danger ? "text-red-500" : "text-[var(--noto-text)]")}>
           {label}
         </div>
         {description && (
-          <p className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--noto-text-secondary)]">
+            {description}
+          </p>
         )}
       </div>
       <div className={cn(!stack && "shrink-0")}>{children}</div>
@@ -95,110 +97,32 @@ function Row({ label, description, children, stack, danger }: {
   );
 }
 
-function Toggle({ checked, onChange, label }: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-[18px] w-8 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        checked ? "bg-primary" : "bg-muted-foreground/30",
-      )}
-    >
-      <span
-        className={cn(
-          "pointer-events-none block h-3.5 w-3.5 rounded-full bg-background shadow-sm transition-transform",
-          checked ? "translate-x-[15px]" : "translate-x-[2px]",
-        )}
-      />
-    </button>
-  );
-}
-
-function Segmented<T extends string>({ value, options, onChange }: {
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="inline-flex items-center rounded-md border border-border/80 bg-muted/40 p-0.5">
-      {options.map((o) => {
-        const active = value === o.value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "rounded-[4px] px-2 py-0.5 text-[11.5px] font-medium transition-colors",
-              active
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function SliderControl({ value, min, max, step = 1, format, onChange }: {
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  format: (v: number) => string;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="flex w-36 items-center gap-2.5">
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1 flex-1 cursor-pointer accent-primary"
-      />
-      <span className="w-9 text-right font-mono text-[11.5px] tabular-nums text-muted-foreground">
-        {format(value)}
-      </span>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Compact Settings Modal (Claude Desktop style)                      */
-/* ------------------------------------------------------------------ */
-
 export function SettingsDialog(p: Props) {
   const [section, setSection] = useState<SectionId>("Appearance");
   const [query, setQuery] = useState("");
   const [themeFilter, setThemeFilter] = useState<"All" | "Dark" | "Light">("All");
   const [recording, setRecording] = useState(false);
   const [newTagName, setNewTagName] = useState("");
-  const [expandedTag, setExpandedTag] = useState<string | null>(null);
-  const [tagEmoji, setTagEmoji] = useState("");
+  const [customIconInput, setCustomIconInput] = useState("");
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+  const iconFileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const s = p.settings;
+
+  useEffect(() => {
+    if (!p.open || recording) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); p.onClose(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [p.open, recording, p.onClose]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [section]);
 
-  // Global-shortcut recorder: next non-modifier keypress becomes the accelerator.
   useEffect(() => {
     if (!recording) return;
     const onKey = (e: KeyboardEvent) => {
@@ -226,25 +150,21 @@ export function SettingsDialog(p: Props) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [recording, p]);
 
-  const createTag = () => {
-    const id = p.onAddTag(newTagName);
-    if (!id) {
-      toast.error(newTagName.trim() ? "A tag with that name already exists" : "Tag name can't be empty");
-      return;
-    }
-    setNewTagName("");
-  };
+  const q = query.trim().toLowerCase();
+  const visibleGroups = NAV_GROUPS.map((grp) => ({
+    ...grp,
+    items: grp.items.filter((item) => !q || item.label.toLowerCase().includes(q) || item.keywords.includes(q)),
+  })).filter((grp) => grp.items.length > 0);
 
-  const commitTagName = (id: string, current: string) => {
-    const draft = nameDrafts[id];
-    if (draft === undefined || draft === current) return;
-    if (!p.onRenameTag(id, draft)) toast.error("That name is taken or empty");
-    setNameDrafts((d) => {
-      const next = { ...d };
-      delete next[id];
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (!q) return;
+    const flat = visibleGroups.flatMap((g) => g.items);
+    if (flat.length > 0 && !flat.some((x) => x.id === section)) {
+      setSection(flat[0].id);
+    }
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!p.open) return null;
 
   const set = (patch: Partial<Settings>) => {
     if (patch.font) ensureFontLoaded(patch.font);
@@ -261,120 +181,125 @@ export function SettingsDialog(p: Props) {
     ? THEMES
     : THEMES.filter((t) => t.kind === themeFilter);
 
-  const groupedFonts = (["System", "Sans", "Serif", "Mono", "Writing"] as const).map((c) => ({
-    cat: c, fonts: FONTS.filter((f) => f.category === c),
-  }));
-
-  const q = query.trim().toLowerCase();
-  const visibleGroups = NAV_GROUPS.map((grp) =>
-    grp.filter((item) => !q || item.label.toLowerCase().includes(q) || item.keywords.includes(q)),
-  ).filter((grp) => grp.length > 0);
-
-  // Auto-select first matching section while searching.
-  useEffect(() => {
-    if (!q) return;
-    const flat = visibleGroups.flat();
-    if (flat.length > 0 && !flat.some((x) => x.id === section)) {
-      setSection(flat[0].id);
+  const createTag = () => {
+    const id = p.onAddTag(newTagName);
+    if (!id) {
+      toast.error(newTagName.trim() ? "Tag already exists" : "Tag name can't be empty");
+      return;
     }
-  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+    setNewTagName("");
+  };
+
+  const commitTagName = (id: string, current: string) => {
+    const draft = nameDrafts[id];
+    if (draft === undefined || draft === current) return;
+    if (!p.onRenameTag(id, draft)) toast.error("That name is taken or empty");
+    setNameDrafts((d) => { const n = { ...d }; delete n[id]; return n; });
+  };
+
+  const fontOptions = FONTS.map((f) => ({ value: f.name, label: f.name }));
 
   return (
-    <Dialog open={p.open} onOpenChange={(v) => { if (!v && !recording) p.onClose(); }}>
-      <DialogContent
-        className="flex h-[540px] max-h-[82vh] w-[760px] max-w-[92vw] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-2xl [&>button]:hidden"
+    <div
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-4 fade-enter"
+      onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
+    >
+      <div
+        className="flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl border noto-border noto-elevated shadow-2xl"
+        role="dialog"
+        aria-modal="true"
         aria-label="Settings"
       >
-        {/* Slim modal header */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
-          <DialogTitle className="text-[13.5px] font-medium tracking-tight text-foreground">
+        {/* Unified left sidebar — H1 Settings heading + Search + nav in one clean panel */}
+        <aside className="noto-sidebar flex w-[204px] shrink-0 flex-col border-r noto-border px-3 pb-3 pt-4 select-none">
+          <h1 className="px-2 pb-3 text-[22px] font-semibold tracking-tight text-[var(--noto-text)]">
             Settings
-          </DialogTitle>
-          <button
-            type="button"
-            onClick={p.onClose}
-            aria-label="Close settings"
-            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+          </h1>
 
-        {/* Two-column body */}
-        <div className="flex min-h-0 flex-1">
-          {/* Compact left nav rail */}
-          <aside className="flex w-[184px] shrink-0 flex-col border-r border-border bg-muted/20 p-2.5 select-none">
-            <div className="relative mb-2.5">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search"
-                aria-label="Search settings"
-                className="h-7 w-full rounded-md bg-muted/60 pl-7 pr-2 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus:ring-1 focus:ring-ring"
-              />
-            </div>
+          <div className="mb-3">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              size="sm"
+              pill
+              variant="outline"
+              startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+            />
+          </div>
 
-            <nav className="flex-1 overflow-y-auto" aria-label="Settings sections">
-              {visibleGroups.map((grp, gi) => (
-                <div key={gi}>
-                  {gi > 0 && <div className="my-2 border-t border-border/60" />}
-                  <div className="space-y-0.5">
-                    {grp.map((item) => {
-                      const Icon = item.icon;
-                      const active = section === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setSection(item.id)}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors",
-                            active
-                              ? "bg-accent font-medium text-foreground"
-                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                          )}
-                        >
-                          <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" strokeWidth={1.75} />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+          <nav className="flex-1 space-y-3 overflow-y-auto">
+            {visibleGroups.map((grp) => (
+              <div key={grp.label}>
+                <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
+                  {grp.label}
                 </div>
-              ))}
-              {visibleGroups.length === 0 && (
-                <p className="px-2 py-4 text-center text-[11.5px] text-muted-foreground">No matches</p>
-              )}
-            </nav>
+                <div className="space-y-px">
+                  {grp.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = section === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSection(item.id)}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-colors",
+                          active
+                            ? "bg-[var(--noto-active)] font-medium text-[var(--noto-text)]"
+                            : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
 
-            <div className="mt-2 border-t border-border/60 px-2 pt-2 text-[11px] text-muted-foreground/80">
-              Noteworthy 0.1.0
-            </div>
-          </aside>
+          <div className="mt-2 border-t noto-border px-2.5 pt-2 text-[11px] text-[var(--noto-text-tertiary)]">
+            Noteworthy 0.1.0
+          </div>
+        </aside>
 
-          {/* Clean, hairline-divided right content pane */}
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-            <h2 className="mb-2 text-[14px] font-medium text-foreground">{section}</h2>
+        {/* Content pane with quiet top-right close button */}
+        <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-7 py-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
+            <Button color="secondary" variant="ghost" size="xs" pill={false} uniform onClick={p.onClose} aria-label="Close settings">
+              <CloseBold className="h-4 w-4" />
+            </Button>
+          </div>
 
-            {/* ================= APPEARANCE ================= */}
             {section === "Appearance" && (
-              <div className="divide-y divide-border/50">
-                <div className="py-3">
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="divide-y divide-[var(--noto-border)]">
+                <Row
+                  label="Show tabs"
+                  description="Display open notes as tabs in the top bar. Turn off to open one note at a time."
+                >
+                  <Switch checked={s.showTabs} onCheckedChange={(v) => set({ showTabs: v })} />
+                </Row>
+                <div className="py-3.5">
+                  <div className="mb-2.5 flex items-center justify-between gap-4">
                     <div>
-                      <div className="text-[13px] font-medium text-foreground">Theme</div>
-                      <p className="text-[11.5px] text-muted-foreground">{THEMES.find((t) => t.id === s.theme)?.label}</p>
+                      <div className="text-[13px] font-medium text-[var(--noto-text)]">Theme</div>
+                      <p className="mt-0.5 text-[11.5px] text-[var(--noto-text-secondary)]">
+                        {THEMES.find((t) => t.id === s.theme)?.label ?? s.theme} · {THEMES.length} themes
+                      </p>
                     </div>
-                    <Segmented
+                    <SegmentedControl
+                      aria-label="Filter themes"
+                      size="xs"
                       value={themeFilter}
-                      onChange={setThemeFilter}
-                      options={[
-                        { value: "All", label: "All" },
-                        { value: "Dark", label: "Dark" },
-                        { value: "Light", label: "Light" },
-                      ]}
-                    />
+                      onChange={(v) => setThemeFilter(v as "All" | "Dark" | "Light")}
+                    >
+                      <SegmentedControl.Option value="All">All</SegmentedControl.Option>
+                      <SegmentedControl.Option value="Dark">Dark</SegmentedControl.Option>
+                      <SegmentedControl.Option value="Light">Light</SegmentedControl.Option>
+                    </SegmentedControl>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {filteredThemes.map((t) => {
@@ -385,96 +310,168 @@ export function SettingsDialog(p: Props) {
                           type="button"
                           onClick={() => pickTheme(t.id)}
                           className={cn(
-                            "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
+                            "flex min-w-0 items-center gap-2 overflow-hidden rounded-lg border px-2 py-1.5 text-left transition-colors",
                             active
-                              ? "border-primary bg-accent/70"
-                              : "border-border/60 hover:bg-accent/40",
+                              ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)]"
+                              : "border-[var(--noto-border)] hover:bg-[var(--noto-hover)]",
                           )}
                         >
                           <span
-                            className="flex h-5 w-7 shrink-0 overflow-hidden rounded border border-black/10 dark:border-white/10"
-                            data-theme={t.id}
+                            className="flex h-5 w-7 shrink-0 overflow-hidden rounded border border-black/15 dark:border-white/15"
+                            data-theme={t.kind === "Dark" ? "dark" : "light"}
+                            data-noto-theme={t.id}
                           >
-                            <span className="h-full w-1/3" style={{ background: "hsl(var(--sidebar))" }} />
-                            <span className="h-full w-2/3" style={{ background: "hsl(var(--editor))" }} />
+                            <span className="h-full w-1/3" style={{ background: "var(--noto-sidebar)" }} />
+                            <span className="h-full w-2/3" style={{ background: "var(--noto-canvas)" }} />
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">
+                          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--noto-text)]">
                             {t.label}
                           </span>
-                          {active && <Check className="h-3 w-3 shrink-0 text-primary" />}
+                          {active && <Check className="h-3 w-3 shrink-0 text-[var(--noto-text)]" />}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                <Row label="Font family" description="System font (SF Pro) by default; web fonts load on demand.">
-                  <Select value={s.font} onValueChange={(v) => set({ font: v })}>
-                    <SelectTrigger className="h-7 w-40 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {groupedFonts.map((g) => (
-                        <div key={g.cat}>
-                          <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{g.cat}</div>
-                          {g.fonts.map((f) => <SelectItem key={f.name} value={f.name} className="text-xs">{f.name}</SelectItem>)}
-                        </div>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <Row label="Font" description="System SF Pro by default; web fonts load on demand.">
+                  <div className="w-52">
+                    <Select
+                      size="sm"
+                      value={s.font}
+                      options={fontOptions}
+                      onChange={(opt) => set({ font: opt.value })}
+                    />
+                  </div>
                 </Row>
 
                 <Row label="Font size" description="Base body text size in the editor.">
-                  <SliderControl value={s.fontSize} min={12} max={20} format={(v) => `${v}px`} onChange={(v) => set({ fontSize: v })} />
+                  <div className="w-44">
+                    <Slider value={s.fontSize} min={12} max={20} step={1} unit="px" onChange={(v) => set({ fontSize: v })} />
+                  </div>
                 </Row>
 
                 <Row label="Line height" description="Vertical spacing between lines.">
-                  <SliderControl value={s.lineHeight} min={1.4} max={2} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => set({ lineHeight: v })} />
+                  <div className="w-44">
+                    <Slider value={s.lineHeight} min={1.4} max={2} step={0.05} onChange={(v) => set({ lineHeight: v })} />
+                  </div>
                 </Row>
 
                 <Row label="Code font size" description="Default font size inside code blocks.">
-                  <SliderControl value={s.codeFontSize} min={10} max={16} format={(v) => `${v}px`} onChange={(v) => set({ codeFontSize: v })} />
+                  <div className="w-44">
+                    <Slider value={s.codeFontSize} min={10} max={16} step={1} unit="px" onChange={(v) => set({ codeFontSize: v })} />
+                  </div>
                 </Row>
 
                 <Row label="Editor width" description="Maximum reading column width.">
-                  <Segmented
+                  <SegmentedControl
+                    aria-label="Editor width"
+                    size="xs"
                     value={s.editorWidth}
-                    onChange={(v) => set({ editorWidth: v })}
-                    options={[
-                      { value: "narrow", label: "Narrow" },
-                      { value: "comfortable", label: "Default" },
-                      { value: "wide", label: "Wide" },
-                    ]}
-                  />
+                    onChange={(v) => set({ editorWidth: v as Settings["editorWidth"] })}
+                  >
+                    <SegmentedControl.Option value="narrow">Narrow</SegmentedControl.Option>
+                    <SegmentedControl.Option value="comfortable">Default</SegmentedControl.Option>
+                    <SegmentedControl.Option value="wide">Wide</SegmentedControl.Option>
+                  </SegmentedControl>
                 </Row>
 
-                <Row label="Sidebar density" description="Row height for notes in the sidebar.">
-                  <Select value={s.sidebarDensity} onValueChange={(v) => set({ sidebarDensity: v as Settings["sidebarDensity"] })}>
-                    <SelectTrigger className="h-7 w-36 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ultra" className="text-xs">Ultra compact</SelectItem>
-                      <SelectItem value="compact" className="text-xs">Compact</SelectItem>
-                      <SelectItem value="comfortable" className="text-xs">Comfortable</SelectItem>
-                      <SelectItem value="spacious" className="text-xs">Spacious</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <Row label="Sidebar density" description="Row spacing in the notes list.">
+                  <div className="w-40">
+                    <Select
+                      size="sm"
+                      value={s.sidebarDensity}
+                      options={[
+                        { value: "ultra", label: "Ultra compact" },
+                        { value: "compact", label: "Compact" },
+                        { value: "comfortable", label: "Comfortable" },
+                        { value: "spacious", label: "Spacious" },
+                      ]}
+                      onChange={(opt) => set({ sidebarDensity: opt.value as Settings["sidebarDensity"] })}
+                    />
+                  </div>
                 </Row>
 
-                <Row label="Interface scale" description="Overall UI text and chrome size.">
-                  <SliderControl value={s.uiScale} min={13} max={18} format={(v) => `${v}px`} onChange={(v) => set({ uiScale: v })} />
+                <Row label="Interface scale" description="Overall UI text size.">
+                  <div className="w-44">
+                    <Slider value={s.uiScale} min={13} max={18} step={1} unit="px" onChange={(v) => set({ uiScale: v })} />
+                  </div>
                 </Row>
 
-                <Row label="Icon placement" description="Where note icons appear.">
-                  <Segmented
-                    value={s.iconPlacement}
-                    onChange={(v) => set({ iconPlacement: v })}
-                    options={[
-                      { value: "tabs", label: "Tabs" },
-                      { value: "sidebar", label: "Sidebar" },
-                      { value: "both", label: "Both" },
-                    ]}
-                  />
+                <Row label="Highlight color" description="Color used for text selection and multi-block highlights." stack>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { id: "default", label: "Default", swatch: "var(--noto-text)" },
+                      { id: "#3b82f6", label: "Blue", swatch: "#3b82f6" },
+                      { id: "#8b5cf6", label: "Purple", swatch: "#8b5cf6" },
+                      { id: "#ec4899", label: "Pink", swatch: "#ec4899" },
+                      { id: "#f97316", label: "Orange", swatch: "#f97316" },
+                      { id: "#eab308", label: "Amber", swatch: "#eab308" },
+                      { id: "#22c55e", label: "Green", swatch: "#22c55e" },
+                      { id: "#14b8a6", label: "Teal", swatch: "#14b8a6" },
+                      { id: "#ef4444", label: "Red", swatch: "#ef4444" },
+                    ].map((c) => {
+                      const active = (s.selectionColor ?? "default") === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          title={c.label}
+                          onClick={() => set({ selectionColor: c.id })}
+                          className={cn(
+                            "flex h-6 w-6 items-center justify-center rounded-full border transition-transform hover:scale-110",
+                            active ? "scale-110 border-[var(--noto-text)] ring-2 ring-[var(--noto-active)]" : "border-[var(--noto-border-strong)]",
+                          )}
+                          style={{ background: c.id === "default" ? "var(--noto-active)" : c.swatch }}
+                        >
+                          {active && <Check className="h-3 w-3 text-white drop-shadow" />}
+                        </button>
+                      );
+                    })}
+                    <label
+                      title="Custom hex color"
+                      className="flex h-6 cursor-pointer items-center gap-1.5 rounded-full border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]"
+                    >
+                      <input
+                        type="color"
+                        value={/^#[0-9a-f]{6}$/i.test(s.selectionColor ?? "") ? s.selectionColor : "#3b82f6"}
+                        onChange={(e) => set({ selectionColor: e.target.value })}
+                        className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span>Custom</span>
+                    </label>
+                    <span
+                      className="ml-auto px-2.5 py-0.5 text-[12px] text-[var(--noto-text)]"
+                      style={{
+                        background: "var(--noto-selection)",
+                        borderRadius: "var(--noto-selection-radius, 8px)",
+                      }}
+                    >
+                      Preview
+                    </span>
+                  </div>
                 </Row>
 
-                <Row label="Default note icon" description="Used across tabs and sidebar unless overridden per note." stack>
+                <Row label="Highlight opacity" description="Intensity of the selection highlight.">
+                  <div className="w-44">
+                    <Slider value={s.selectionOpacity ?? 14} min={8} max={45} step={1} unit="%" onChange={(v) => set({ selectionOpacity: v })} />
+                  </div>
+                </Row>
+
+                <Row label="Highlight corners" description="Corner rounding for multi-block selections.">
+                  <SegmentedControl
+                    aria-label="Highlight corner radius"
+                    size="xs"
+                    value={s.selectionRadius ?? "md"}
+                    onChange={(v) => set({ selectionRadius: v as Settings["selectionRadius"] })}
+                  >
+                    <SegmentedControl.Option value="none">Sharp</SegmentedControl.Option>
+                    <SegmentedControl.Option value="md">Soft</SegmentedControl.Option>
+                    <SegmentedControl.Option value="lg">Round</SegmentedControl.Option>
+                  </SegmentedControl>
+                </Row>
+
+                <Row label="Default note icon" description="Pick a preset or enter any emoji, symbol, or image URL." stack>
                   <div className="flex flex-wrap gap-1">
                     {NOTE_ICONS.map((o) => (
                       <button
@@ -484,205 +481,194 @@ export function SettingsDialog(p: Props) {
                         onClick={() => set({ noteIcon: o.id })}
                         className={cn(
                           "flex h-7 w-7 items-center justify-center rounded-md border transition-colors",
-                          s.noteIcon === o.id ? "border-primary bg-accent text-foreground" : "border-transparent hover:bg-accent/60 text-muted-foreground hover:text-foreground",
+                          s.noteIcon === o.id
+                            ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                            : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]",
                         )}
                       >
                         <NoteIcon id={o.id} className="h-3.5 w-3.5" />
                       </button>
                     ))}
                   </div>
-                </Row>
-
-                <Row label="Favorite icon" description="Badge shown on favorited notes." stack>
-                  <div className="flex flex-wrap gap-1">
-                    {FAV_ICONS.map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        title={o.label}
-                        onClick={() => set({ favIcon: o.id })}
-                        className={cn(
-                          "flex h-7 w-7 items-center justify-center rounded-md border transition-colors",
-                          s.favIcon === o.id ? "border-primary bg-accent" : "border-transparent hover:bg-accent/60",
-                        )}
-                      >
-                        <FavIcon id={o.id} className={cn("h-3.5 w-3.5", s.favIcon === o.id && "fill-amber-400 text-amber-400")} />
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border noto-border bg-[var(--noto-hover)] text-[var(--noto-text)]">
+                      <NoteIcon id={s.noteIcon} className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="flex-1">
+                      <Input
+                        value={customIconInput}
+                        onChange={(e) => setCustomIconInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && customIconInput.trim()) {
+                            const raw = customIconInput.trim();
+                            const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
+                              ? raw
+                              : `custom:${raw.slice(0, 3)}`;
+                            set({ noteIcon: val });
+                            setCustomIconInput("");
+                          }
+                        }}
+                        placeholder="Custom emoji, symbol (✦, ⌘), or image URL…"
+                        size="sm"
+                      />
+                    </div>
+                    <Button
+                      color="secondary"
+                      variant="soft"
+                      size="sm"
+                      pill={false}
+                      disabled={!customIconInput.trim()}
+                      onClick={() => {
+                        const raw = customIconInput.trim();
+                        if (!raw) return;
+                        const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
+                          ? raw
+                          : `custom:${raw.slice(0, 3)}`;
+                        set({ noteIcon: val });
+                        setCustomIconInput("");
+                      }}
+                    >
+                      Apply
+                    </Button>
+                    <Button
+                      color="secondary"
+                      variant="ghost"
+                      size="sm"
+                      pill={false}
+                      onClick={() => iconFileRef.current?.click()}
+                    >
+                      <UploadDocuments className="h-3.5 w-3.5" /> Image
+                    </Button>
+                    <input
+                      ref={iconFileRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const r = new FileReader();
+                        r.onload = () => {
+                          if (typeof r.result === "string") set({ noteIcon: r.result });
+                        };
+                        r.readAsDataURL(f);
+                        e.target.value = "";
+                      }}
+                    />
                   </div>
                 </Row>
               </div>
             )}
 
-            {/* ================= EDITOR ================= */}
             {section === "Editor" && (
-              <div className="divide-y divide-border/50">
+              <div className="divide-y divide-[var(--noto-border)]">
                 <Row label="Smart URL handling" description="What happens when you paste a bare URL on its own line.">
-                  <Select value={s.smartUrl} onValueChange={(v) => set({ smartUrl: v as SmartUrlMode })}>
-                    <SelectTrigger className="h-7 w-44 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ask" className="text-xs">Ask every time</SelectItem>
-                      <SelectItem value="bookmark" className="text-xs">Convert to bookmark</SelectItem>
-                      <SelectItem value="link" className="text-xs">Keep as link</SelectItem>
-                      <SelectItem value="plain" className="text-xs">Keep as plain URL</SelectItem>
-                      <SelectItem value="off" className="text-xs">Off</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="w-48">
+                    <Select
+                      size="sm"
+                      value={s.smartUrl}
+                      options={[
+                        { value: "ask", label: "Ask every time" },
+                        { value: "bookmark", label: "Convert to bookmark" },
+                        { value: "link", label: "Keep as link" },
+                        { value: "plain", label: "Keep as plain URL" },
+                        { value: "off", label: "Off" },
+                      ]}
+                      onChange={(opt) => set({ smartUrl: opt.value as SmartUrlMode })}
+                    />
+                  </div>
                 </Row>
 
-                <Row label="Show “Add block” button" description="Display the + Add block shortcut at the bottom of each note.">
-                  <Toggle checked={s.showAddBlock} onChange={(v) => set({ showAddBlock: v })} label="Show Add block button" />
+                <Row label="Show “Add block” button" description="Display + Add block at the bottom of each note.">
+                  <Switch checked={s.showAddBlock} onCheckedChange={(v) => set({ showAddBlock: v })} />
                 </Row>
 
                 <Row label="Spell checking" description="Highlight misspelled words using macOS spell check.">
-                  <Toggle checked={s.spellcheck} onChange={(v) => set({ spellcheck: v })} label="Spell checking" />
+                  <Switch checked={s.spellcheck} onCheckedChange={(v) => set({ spellcheck: v })} />
                 </Row>
 
                 <Row label="Code line numbers" description="Show line numbers in the gutter of code blocks.">
-                  <Toggle checked={s.showLineNumbers} onChange={(v) => set({ showLineNumbers: v })} label="Code line numbers" />
+                  <Switch checked={s.showLineNumbers} onCheckedChange={(v) => set({ showLineNumbers: v })} />
                 </Row>
               </div>
             )}
 
-            {/* ================= ORGANIZE ================= */}
             {section === "Organize" && (
-              <div className="divide-y divide-border/50">
+              <div className="divide-y divide-[var(--noto-border)]">
                 <Row label="Favorite notes" description="Where favorited notes appear in the sidebar.">
-                  <Segmented
+                  <SegmentedControl
+                    aria-label="Favorite notes position"
+                    size="xs"
                     value={s.favPosition}
-                    onChange={(v) => set({ favPosition: v })}
-                    options={[
-                      { value: "keep", label: "In place" },
-                      { value: "top", label: "Top" },
-                      { value: "bottom", label: "Bottom" },
-                    ]}
-                  />
+                    onChange={(v) => set({ favPosition: v as Settings["favPosition"] })}
+                  >
+                    <SegmentedControl.Option value="keep">In place</SegmentedControl.Option>
+                    <SegmentedControl.Option value="top">Top</SegmentedControl.Option>
+                    <SegmentedControl.Option value="bottom">Bottom</SegmentedControl.Option>
+                  </SegmentedControl>
                 </Row>
 
                 <Row label="Pinned notes" description="Where pinned notes cluster in the sidebar.">
-                  <Segmented
+                  <SegmentedControl
+                    aria-label="Pinned notes position"
+                    size="xs"
                     value={s.pinPosition}
-                    onChange={(v) => set({ pinPosition: v })}
-                    options={[
-                      { value: "top", label: "Top" },
-                      { value: "bottom", label: "Bottom" },
-                    ]}
-                  />
+                    onChange={(v) => set({ pinPosition: v as Settings["pinPosition"] })}
+                  >
+                    <SegmentedControl.Option value="top">Top</SegmentedControl.Option>
+                    <SegmentedControl.Option value="bottom">Bottom</SegmentedControl.Option>
+                  </SegmentedControl>
                 </Row>
 
                 <Row label="Custom tags" description="Each tag becomes a sidebar filter. Deleting a tag keeps its notes." stack>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      value={newTagName}
-                      onChange={(e) => setNewTagName(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") createTag(); }}
-                      placeholder="New tag name…"
-                      maxLength={40}
-                      className="h-7 text-xs"
-                    />
-                    <Button size="sm" variant="secondary" className="h-7 shrink-0 text-xs" onClick={createTag}>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <Input
+                        value={newTagName}
+                        onChange={(e) => setNewTagName(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") createTag(); }}
+                        placeholder="New tag name…"
+                        maxLength={40}
+                        size="sm"
+                      />
+                    </div>
+                    <Button color="secondary" variant="soft" size="sm" pill={false} onClick={createTag}>
                       <Plus className="h-3.5 w-3.5" /> Add
                     </Button>
                   </div>
-                  {p.tags.length === 0 ? (
-                    <p className="py-3 text-center text-[11.5px] text-muted-foreground">
-                      No custom tags yet — create one above.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-border/50">
+                  {p.tags.length > 0 && (
+                    <div className="divide-y divide-[var(--noto-border)]">
                       {p.tags.map((t, i) => (
-                        <div key={t.id} className="py-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              title="Change icon"
-                              onClick={() => { setExpandedTag(expandedTag === t.id ? null : t.id); setTagEmoji(""); }}
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-accent"
-                            >
-                              <NoteIcon id={t.icon} className="h-3.5 w-3.5" />
-                            </button>
-                            <input
-                              value={nameDrafts[t.id] ?? t.name}
-                              onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
-                              onBlur={() => commitTagName(t.id, t.name)}
-                              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                              maxLength={40}
-                              aria-label="Tag name"
-                              className="h-6 min-w-0 flex-1 rounded bg-transparent px-1 text-[12.5px] outline-none focus:bg-accent/50"
-                            />
-                            <button
-                              type="button"
-                              title="Move up"
-                              disabled={i === 0}
-                              onClick={() => p.onMoveTag(t.id, -1)}
-                              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
-                            >
-                              <ArrowUp className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Move down"
-                              disabled={i === p.tags.length - 1}
-                              onClick={() => p.onMoveTag(t.id, 1)}
-                              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
-                            >
-                              <ArrowDown className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Delete tag (keeps notes)"
-                              onClick={() => {
-                                const undo = p.onDeleteTag(t.id);
-                                toast("Deleted tag", { action: { label: "Undo", onClick: undo } });
-                              }}
-                              className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                          {expandedTag === t.id && (
-                            <div className="mt-2 rounded-md border border-border/60 bg-muted/30 p-2">
-                              <div className="flex flex-wrap gap-1">
-                                {NOTE_ICONS.map((o) => (
-                                  <button
-                                    key={o.id}
-                                    type="button"
-                                    title={o.label}
-                                    onClick={() => p.onSetTagIcon(t.id, o.id)}
-                                    className={cn(
-                                      "flex h-7 w-7 items-center justify-center rounded border transition-colors",
-                                      t.icon === o.id ? "border-primary bg-accent" : "border-transparent hover:bg-accent",
-                                    )}
-                                  >
-                                    <NoteIcon id={o.id} className="h-3.5 w-3.5 text-foreground" />
-                                  </button>
-                                ))}
-                              </div>
-                              <div className="mt-1.5 flex items-center gap-1.5">
-                                <Input
-                                  value={tagEmoji}
-                                  onChange={(e) => setTagEmoji(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" && tagEmoji.trim()) {
-                                      p.onSetTagIcon(t.id, tagEmoji.trim());
-                                      setTagEmoji("");
-                                    }
-                                  }}
-                                  placeholder="Or paste any emoji…"
-                                  className="h-6 text-xs"
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  className="h-6 shrink-0 text-xs"
-                                  disabled={!tagEmoji.trim()}
-                                  onClick={() => { p.onSetTagIcon(t.id, tagEmoji.trim()); setTagEmoji(""); }}
-                                >
-                                  Use
-                                </Button>
-                              </div>
-                            </div>
-                          )}
+                        <div key={t.id} className="flex items-center gap-2 py-1.5">
+                          <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                          <input
+                            value={nameDrafts[t.id] ?? t.name}
+                            onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
+                            onBlur={() => commitTagName(t.id, t.name)}
+                            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                            maxLength={40}
+                            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--noto-text)] outline-none"
+                          />
+                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === 0} onClick={() => p.onMoveTag(t.id, -1)} aria-label="Move up">
+                            <ArrowUp className="h-3 w-3" />
+                          </Button>
+                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === p.tags.length - 1} onClick={() => p.onMoveTag(t.id, 1)} aria-label="Move down">
+                            <ArrowDown className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            color="danger"
+                            variant="ghost"
+                            size="2xs"
+                            pill={false}
+                            uniform
+                            onClick={() => {
+                              const undo = p.onDeleteTag(t.id);
+                              toast("Deleted tag", { action: { label: "Undo", onClick: undo } });
+                            }}
+                            aria-label="Delete tag"
+                          >
+                            <Trash className="h-3 w-3" />
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -691,20 +677,15 @@ export function SettingsDialog(p: Props) {
               </div>
             )}
 
-            {/* ================= KEYBOARD ================= */}
             {section === "Keyboard" && (
-              <div className="divide-y divide-border/50">
-                <Row
-                  label="Quick access shortcut"
-                  description="Open search from anywhere on your desktop, even when Noteworthy is hidden."
-                >
-                  <Toggle
+              <div className="divide-y divide-[var(--noto-border)]">
+                <Row label="Quick access shortcut" description="Open search from anywhere, even when Noteworthy is hidden.">
+                  <Switch
                     checked={s.globalShortcutEnabled}
-                    onChange={(v) => {
+                    onCheckedChange={(v) => {
                       p.onChange({ globalShortcutEnabled: v });
                       void pushShortcutToShell(v ? s.globalShortcut : "");
                     }}
-                    label="Enable global quick open"
                   />
                 </Row>
 
@@ -712,14 +693,11 @@ export function SettingsDialog(p: Props) {
                   label="Global hotkey"
                   description={recording ? "Press the new shortcut… (Esc to cancel)" : "System-wide key combination."}
                 >
-                  <div className="flex items-center gap-1.5">
-                    <kbd className={cn(
-                      "rounded border px-2 py-0.5 font-mono text-[11px]",
-                      recording ? "animate-pulse border-primary bg-primary/10 text-primary" : "border-border bg-muted/60 text-foreground",
-                    )}>
+                  <div className="flex items-center gap-2">
+                    <kbd className="rounded-md border noto-border px-2 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
                       {recording ? "Listening…" : s.globalShortcutEnabled ? formatAccel(s.globalShortcut) : "Off"}
                     </kbd>
-                    <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => setRecording((r) => !r)}>
+                    <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => setRecording((r) => !r)}>
                       {recording ? "Cancel" : "Change"}
                     </Button>
                   </div>
@@ -728,10 +706,10 @@ export function SettingsDialog(p: Props) {
                 {SHORTCUTS.map((k) => (
                   <div key={k.id} className="flex items-center justify-between gap-4 py-2">
                     <div className="min-w-0">
-                      <span className="text-[12.5px] font-medium text-foreground">{k.label}</span>
-                      <span className="ml-2 text-[11.5px] text-muted-foreground">{k.action}</span>
+                      <span className="text-[12.5px] font-medium text-[var(--noto-text)]">{k.label}</span>
+                      <span className="ml-2 text-[11.5px] text-[var(--noto-text-secondary)]">{k.action}</span>
                     </div>
-                    <kbd className="shrink-0 rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                    <kbd className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
                       {k.id === "quick-open" && !s.globalShortcutEnabled
                         ? "Off"
                         : k.id === "quick-open"
@@ -740,37 +718,26 @@ export function SettingsDialog(p: Props) {
                     </kbd>
                   </div>
                 ))}
-
-                <div className="pt-3 text-[11.5px] text-muted-foreground">
-                  Inline Markdown:{" "}
-                  {["#", "-", "1.", ">", "[]", "```", "---"].map((tok) => (
-                    <kbd key={tok} className="mx-0.5 rounded bg-muted/70 px-1 py-0.5 font-mono text-[10.5px] text-foreground">
-                      {tok}
-                    </kbd>
-                  ))}{" "}
-                  + Space.
-                </div>
               </div>
             )}
 
-            {/* ================= DATA ================= */}
             {section === "Data" && (
-              <div className="divide-y divide-border/50">
-                <Row label="Export current note" description="Save the active note as a portable Markdown (.md) file.">
-                  <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={p.onExportMd}>
-                    <Download className="h-3.5 w-3.5" /> Export .md
+              <div className="divide-y divide-[var(--noto-border)]">
+                <Row label="Export current note" description="Save the active note as Markdown (.md).">
+                  <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onExportMd}>
+                    <DownloadSimple className="h-3.5 w-3.5" /> Export .md
                   </Button>
                 </Row>
 
-                <Row label="Backup library" description="Export all notes, tags, and settings to a JSON file.">
-                  <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={p.onExportJson}>
-                    <Download className="h-3.5 w-3.5" /> Backup JSON
+                <Row label="Backup library" description="Export all notes, tags, and settings to JSON.">
+                  <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onExportJson}>
+                    <DownloadSimple className="h-3.5 w-3.5" /> Backup JSON
                   </Button>
                 </Row>
 
                 <Row label="Import backup" description="Restore notes from a Noteworthy JSON backup.">
-                  <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => fileRef.current?.click()}>
-                    <Upload className="h-3.5 w-3.5" /> Import
+                  <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => fileRef.current?.click()}>
+                    <UploadDocuments className="h-3.5 w-3.5" /> Import
                   </Button>
                   <input
                     ref={fileRef}
@@ -790,42 +757,36 @@ export function SettingsDialog(p: Props) {
 
                 <Row
                   label="Delete empty notes"
-                  description={
-                    p.emptyCount > 0
-                      ? `${p.emptyCount} untitled empty ${p.emptyCount === 1 ? "note" : "notes"} found. Undoable right after.`
-                      : "No empty notes to clean up."
-                  }
+                  description={p.emptyCount > 0 ? `${p.emptyCount} empty untitled notes found.` : "No empty notes to clean up."}
                 >
-                  <Button size="sm" variant="secondary" className="h-7 text-xs" disabled={p.emptyCount === 0} onClick={p.onDeleteEmptyNotes}>
-                    <Trash2 className="h-3.5 w-3.5" /> Clean{p.emptyCount > 0 ? ` (${p.emptyCount})` : ""}
+                  <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.emptyCount === 0} onClick={p.onDeleteEmptyNotes}>
+                    <Trash className="h-3.5 w-3.5" /> Clean{p.emptyCount > 0 ? ` (${p.emptyCount})` : ""}
                   </Button>
                 </Row>
 
                 <Row label="Reset all local data" description="Permanently delete local SQLite notes and restore defaults." danger>
-                  <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={p.onReset}>
+                  <Button color="danger" variant="soft" size="xs" pill={false} onClick={p.onReset}>
                     Reset
                   </Button>
                 </Row>
               </div>
             )}
 
-            {/* ================= ABOUT ================= */}
             {section === "About" && (
-              <div className="divide-y divide-border/50">
+              <div className="divide-y divide-[var(--noto-border)]">
                 <Row label="Desktop app version" description="Local-first Markdown notes for macOS.">
-                  <span className="font-mono text-xs text-muted-foreground">0.1.0</span>
+                  <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
                 </Row>
                 <Row label="Storage" description="Notes persist locally in SQLite (FTS5). Nothing leaves this Mac.">
-                  <span className="text-xs text-muted-foreground">Local SQLite</span>
+                  <span className="text-xs text-[var(--noto-text-secondary)]">Local SQLite</span>
                 </Row>
-                <Row label="Stack" description="Built for speed and offline reliability.">
-                  <span className="text-xs text-muted-foreground">Tauri 2 · React</span>
+                <Row label="Design system" description="Built with OpenAI Apps SDK UI.">
+                  <span className="text-xs text-[var(--noto-text-secondary)]">@openai/apps-sdk-ui</span>
                 </Row>
               </div>
             )}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }
