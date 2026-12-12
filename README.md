@@ -1,6 +1,8 @@
 <div align="center">
+  <img src="docs/assets/logo.png" alt="Noteworthy" width="88" />
   <h1>Noteworthy</h1>
   <p>A fast, minimal, local-first Markdown notes app for macOS.</p>
+  <br/>
   <img src="docs/assets/screenshot-editor.png" alt="Noteworthy — local-first Markdown workspace on macOS" width="100%" />
 </div>
 
