@@ -7,19 +7,31 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
+import { RotateCcw } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
+import { TRASH_TTL_MS } from "@/lib/store";
 import type { FavPosition, Note, Settings, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+interface TrashedItem {
+  id: string;
+  title: string;
+  deletedAt: number;
+}
+
 interface Props {
   notes: Note[];
+  trashedNotes: TrashedItem[];
   activeId: string | null;
   collapsed: boolean;
   onToggle: () => void;
   onOpen: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  onRestore: (id: string) => void;
+  onPurge: (id: string) => void;
+  onEmptyTrash: () => void;
   onFavorite: (id: string) => void;
   onSearch: () => void;
   onSettings: () => void;
@@ -147,6 +159,17 @@ export function Sidebar(p: Props) {
           )}
           <span className="flex-1 text-left">Favorites</span>
         </button>
+        {p.trashedNotes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setSection(section === "trash" ? "all" : "trash")}
+            className={navBtn(section === "trash")}
+          >
+            <Trash className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+            <span className="flex-1 text-left">Trash</span>
+            <span className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">{p.trashedNotes.length}</span>
+          </button>
+        )}
       </div>
 
       {/* Custom tags (only shown when user created tags) */}
@@ -178,13 +201,34 @@ export function Sidebar(p: Props) {
       {/* Notes list — ChatGPT "Recents" style */}
       <div className="flex items-center justify-between px-5 pb-1 pt-2">
         <span className="text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
-          {section === "favs"
-            ? "Favorites"
-            : section.startsWith("tag:")
-              ? p.tags.find((t) => `tag:${t.id}` === section)?.name ?? "Tag"
-              : "Recents"}
+          {section === "trash"
+            ? "Trash · 24h"
+            : section === "favs"
+              ? "Favorites"
+              : section.startsWith("tag:")
+                ? p.tags.find((t) => `tag:${t.id}` === section)?.name ?? "Tag"
+                : "Recents"}
         </span>
-        {section !== "all" && (
+        {section === "trash" ? (
+          <div className="flex items-center gap-2">
+            {p.trashedNotes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => { p.onEmptyTrash(); setSection("all"); }}
+                className="text-[11px] text-red-400 hover:text-red-300"
+              >
+                Empty
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSection("all")}
+              className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
+            >
+              Done
+            </button>
+          </div>
+        ) : section !== "all" && (
           <button
             type="button"
             onClick={() => setSection("all")}
@@ -196,7 +240,49 @@ export function Sidebar(p: Props) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
-        {list.length === 0 ? (
+        {section === "trash" ? (
+          p.trashedNotes.length === 0 ? (
+            <div className="px-3 py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
+              Trash is empty
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              {p.trashedNotes.map((t) => {
+                const hrs = Math.max(1, Math.ceil((t.deletedAt + TRASH_TTL_MS - Date.now()) / 3_600_000));
+                return (
+                  <div
+                    key={t.id}
+                    className={cn(
+                      "group flex w-full items-center gap-1.5 rounded-lg text-left text-[var(--noto-text)]/80 hover:bg-[var(--noto-hover)]",
+                      DENSITY_ROW[p.density],
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{t.title || "Untitled"}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--noto-text-tertiary)] group-hover:hidden">{hrs}h</span>
+                    <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                      <button
+                        type="button"
+                        onClick={() => p.onRestore(t.id)}
+                        title="Restore"
+                        className="rounded p-1 text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => p.onPurge(t.id)}
+                        title="Delete forever"
+                        className="rounded p-1 text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-red-400"
+                      >
+                        <Trash className="h-3 w-3" />
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : list.length === 0 ? (
           <div className="flex flex-col items-center px-3 py-10 text-center">
             <p className="mb-3 text-xs text-[var(--noto-text-tertiary)]">No notes yet</p>
             <Button color="secondary" variant="soft" size="sm" onClick={p.onNew}>

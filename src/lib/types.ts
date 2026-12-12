@@ -48,6 +48,8 @@ export interface Note {
   folderId: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Timestamp when moved to Trash; purged permanently after 24h. */
+  deletedAt?: number | null;
 }
 
 export interface Folder { id: string; name: string }

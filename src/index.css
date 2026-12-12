@@ -138,6 +138,12 @@
 .noto-code { background: var(--noto-code); }
 .noto-border { border-color: var(--noto-border); }
 
+[data-rich-block] {
+  min-width: 0;
+  min-height: 1.4em;
+  caret-color: var(--noto-text);
+}
+
 [contenteditable][data-ph]:empty::before {
   content: attr(data-ph);
   color: var(--noto-text-tertiary);
@@ -161,7 +167,7 @@ html.quick #root {
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-.code-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.code-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; tab-size: 2; }
 .code-scroll:hover { scrollbar-color: var(--noto-border-strong) transparent; }
 
 @keyframes fade-in {

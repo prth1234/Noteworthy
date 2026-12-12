@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 export const LANGUAGES = [
   "text", "typescript", "javascript", "tsx", "python", "bash", "json",
-  "yaml", "sql", "html", "css", "go", "rust", "java", "swift", "markdown",
+  "yaml", "sql", "html", "css", "go", "rust", "java", "swift", "docker", "markdown",
 ];
 
 const PLACEHOLDER: Partial<Record<BlockType, string>> = {
@@ -233,10 +233,10 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
 
   let flat = -1;
   return (
-    <div className="max-h-[320px] w-[300px] overflow-y-auto rounded-xl border noto-border noto-elevated p-1.5 shadow-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
+    <div className="max-h-[210px] w-[196px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/85 p-[3px] shadow-2xl backdrop-blur-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
       {groups.map((g) => (
         <div key={g.group}>
-          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
+          <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
           {g.items.map((item) => {
             flat++;
             const active = flat === index;
@@ -247,19 +247,19 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
                 onMouseEnter={() => setIndex(flat)}
                 onClick={() => onPick(item)}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  "flex min-h-[22px] w-full items-center gap-2 rounded-[6px] px-2 py-[3px] text-left text-[11.5px] transition-colors",
                   active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)]",
                 )}
               >
                 <BlockGlyph type={item.make().type} />
-                <span className="flex-1">{item.title}</span>
-                {item.hint && <kbd className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">{item.hint}</kbd>}
+                <span className="flex-1 truncate">{item.title}</span>
+                {item.hint && <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{item.hint}</kbd>}
               </button>
             );
           })}
         </div>
       ))}
-      {items.length === 0 && <div className="px-3 py-6 text-center text-xs text-[var(--noto-text-tertiary)]">No blocks match “{query}”</div>}
+      {items.length === 0 && <div className="px-3 py-4 text-center text-[11px] text-[var(--noto-text-tertiary)]">No blocks match “{query}”</div>}
     </div>
   );
 }
@@ -286,8 +286,8 @@ function BlockGlyph({ type }: { type: BlockType }) {
   const txt = GLYPH_TEXT[type];
   const Icon = GLYPH_MAP[type] ?? Text;
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--noto-hover)] text-[11px] font-semibold text-[var(--noto-text-secondary)]">
-      {txt ?? <Icon className="h-3.5 w-3.5" />}
+    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--noto-hover)] text-[9.5px] font-semibold text-[var(--noto-text-secondary)]">
+      {txt ?? <Icon className="h-3 w-3" />}
     </span>
   );
 }
@@ -895,11 +895,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       e.preventDefault();
       const text = commitMd();
       if (text === "" && block.type !== "paragraph" && block.type !== "code") {
+        if ((block.level ?? 0) > 0) {
+          patchBlock(id, { level: (block.level ?? 1) - 1 });
+          focusBlock(id);
+          return;
+        }
         turnInto(id, "paragraph");
         focusBlock(id);
         return;
       }
-      insertAfter(id, () => emptyBlock(block.type === "numbered" || block.type === "bullet" || block.type === "todo" ? block.type : "paragraph"));
+      const isList = block.type === "numbered" || block.type === "bullet" || block.type === "todo";
+      insertAfter(id, () => ({
+        ...emptyBlock(isList ? block.type : "paragraph"),
+        ...(isList && block.level ? { level: block.level } : {}),
+      }));
     } else if (e.key === "Backspace") {
       const off = caretTextOffset(el);
       const len = el.textContent?.length ?? 0;
@@ -910,6 +919,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           deleteBlock(id);
         } else if (text !== "" && block.type !== "paragraph") {
           e.preventDefault();
+          if ((block.level ?? 0) > 0) {
+            patchBlock(id, { level: (block.level ?? 1) - 1 });
+            focusBlock(id);
+            return;
+          }
           turnInto(id, "paragraph");
           focusBlock(id);
         } else if (text === "") {
@@ -985,6 +999,27 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
       return;
     }
+    // Multi-block Markdown paste (e.g. copied from Notion, GitHub, or another note):
+    // split into real blocks (code fences, headings, lists, tables, quotes, paragraphs)
+    // instead of dumping everything into a single block.
+    if (text.includes("\n")) {
+      const parsed = markdownToBlocks(text);
+      const hasMulti = parsed.length > 1;
+      const hasStructuredSingle = parsed.length === 1 && parsed[0].type !== "paragraph";
+      if (hasMulti || (hasStructuredSingle && (!block || block.text.trim() === ""))) {
+        const idx = blocks.findIndex((b) => b.id === id);
+        if (idx >= 0) {
+          const curEmpty = !blocks[idx].text.trim();
+          const next = curEmpty
+            ? [...blocks.slice(0, idx), ...parsed, ...blocks.slice(idx + 1)]
+            : [...blocks.slice(0, idx + 1), ...parsed, ...blocks.slice(idx + 1)];
+          commit(title, next);
+          const last = parsed[parsed.length - 1];
+          if (last) requestAnimationFrame(() => focusBlock(last.id, "end"));
+          return;
+        }
+      }
+    }
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
     if (bookmark && !isList) {
@@ -1047,7 +1082,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       }
     }
     patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
-  }, [blocks, morphBlock, patchBlock, selectAll, settings.smartUrl]);
+  }, [blocks, commit, focusBlock, morphBlock, patchBlock, selectAll, settings.smartUrl, title]);
 
   const handleKey = useCallback((id: string, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const block = blocks.find((b) => b.id === id);
@@ -1675,21 +1710,41 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                 className={HEADING_CLS[b.type]}
               />
             )}
-            {(b.type === "bullet" || b.type === "numbered") && (
-              <div className="flex gap-2">
-                <span className="mt-[1px] w-5 shrink-0 select-none text-right text-muted-foreground">
-                  {b.type === "bullet" ? "•" : `${idx + 1}.`}
-                </span>
-                <RichText
-                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
-                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                  onInput={() => handleRichInput(b.id)}
-                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
-                  {...focusHandlers(b.id)}
-                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
-                />
-              </div>
-            )}
+            {(b.type === "bullet" || b.type === "numbered") && (() => {
+              const lvl = b.level ?? 0;
+              let num = 1;
+              if (b.type === "numbered") {
+                for (let j = idx - 1; j >= 0; j--) {
+                  const prev = blocks[j];
+                  if ((prev.level ?? 0) < lvl) break;
+                  if ((prev.level ?? 0) === lvl) {
+                    if (prev.type === "numbered") num++;
+                    else break;
+                  }
+                }
+              }
+              const bulletChar = ["•", "◦", "▪"][lvl % 3];
+              return (
+                <div className="flex gap-2">
+                  <span
+                    className={cn(
+                      "w-5 shrink-0 select-none text-right text-muted-foreground",
+                      b.type === "bullet" ? "text-[1.35em] leading-[1.05]" : "mt-[1px]",
+                    )}
+                  >
+                    {b.type === "bullet" ? bulletChar : `${num}.`}
+                  </span>
+                  <RichText
+                    blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                    registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                    onInput={() => handleRichInput(b.id)}
+                    onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
+                    {...focusHandlers(b.id)}
+                    onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                  />
+                </div>
+              );
+            })()}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
                 <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />

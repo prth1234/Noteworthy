@@ -240,16 +240,8 @@ export default function App() {
   const deleteNote = useCallback((id: string) => {
     const note = store.notes.find((n) => n.id === id);
     store.removeNote(id);
-    toast(`Deleted “${note?.title || "Untitled"}”`, {
-      action: { label: "Undo", onClick: () => {
-        // Best-effort undo: re-insert from the toast closure snapshot.
-        if (note) store.patch((p) => ({
-          ...p,
-          notes: [{ ...note, blocks: undefined as never, body: blocksToMarkdown(note.title, note.blocks, false) }, ...p.notes],
-          openTabs: [...p.openTabs, note.id],
-          activeId: note.id,
-        }));
-      } },
+    toast(`Moved “${note?.title || "Untitled"}” to Trash`, {
+      action: { label: "Restore", onClick: () => store.restoreNote(id) },
     });
   }, [store]);
 
@@ -283,11 +275,11 @@ export default function App() {
         setSidebarOpen((v) => !v);
       }
       else if (mod && e.key === ",") { e.preventDefault(); setSettingsOpen((v) => !v); }
-      else if (mod && e.key === "Backspace" && !e.shiftKey) {
-        // Delete note — but never while editing text (word-delete lives there).
+      else if (mod && (e.key === "Backspace" || e.key === "Delete")) {
+        // ⌘+Delete deletes the active note (⌘+Shift+Delete works even while typing).
         const t = e.target as HTMLElement | null;
-        const editing = !!t?.closest?.("input, textarea, select, [contenteditable='true']");
-        if (!editing && store.activeId) {
+        const editing = !!t?.closest?.("input, textarea, select, [contenteditable]");
+        if ((e.shiftKey || !editing) && store.activeId) {
           e.preventDefault();
           deleteNote(store.activeId);
         }
@@ -436,12 +428,16 @@ export default function App() {
         <div className="min-h-0 flex-1">
           <Sidebar
             notes={store.notes}
+            trashedNotes={store.trashedNotes}
             activeId={store.activeId}
             collapsed={!sidebarOpen}
             onToggle={() => setSidebarOpen((v) => !v)}
             onOpen={openNote}
             onNew={newNote}
             onDelete={deleteNote}
+            onRestore={(id) => { store.restoreNote(id); toast.success("Restored note"); }}
+            onPurge={store.purgeNote}
+            onEmptyTrash={store.emptyTrash}
             onFavorite={store.toggleFavorite}
             onSearch={() => setPalette(true)}
             onSettings={() => setSettingsOpen(true)}
