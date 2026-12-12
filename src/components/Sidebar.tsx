@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, ComposeEditSquare, DotsHorizontal, Heart, HeartFilled,
+  Check, ComposeEditSquare, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -48,6 +48,11 @@ interface Props {
   favPosition: FavPosition;
   noteSort?: NoteSort;
   onTogglePin: (id: string) => void;
+  editorWidth: Settings["editorWidth"];
+  onToggleWide: (id: string, wide: boolean) => void;
+  onDuplicate: (id: string) => void;
+  onCopyMarkdown: (n: Note) => void;
+  onRefresh: () => void;
   onAddTag: (name: string) => string | null;
   onToggleNoteTag: (noteId: string, tagId: string) => void;
 }
@@ -188,7 +193,7 @@ export function Sidebar(p: Props) {
       {/* Custom tags (only shown when user created tags) */}
       {p.tags.length > 0 && (
         <div className="px-2.5 pb-2">
-          <div className="px-2.5 pb-1 pt-1 text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
+          <div className="px-2.5 pb-2 pt-3 text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
             Tags
           </div>
           <div className="space-y-0.5">
@@ -212,7 +217,7 @@ export function Sidebar(p: Props) {
       )}
 
       {/* Notes list — ChatGPT "Recents" style */}
-      <div className="flex items-center justify-between px-5 pb-1 pt-2">
+      <div className="flex items-center justify-between px-5 pb-2.5 pt-3.5">
         <span className="text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
           {section === "trash"
             ? "Trash · 24h"
@@ -315,7 +320,19 @@ export function Sidebar(p: Props) {
                   role="button"
                   tabIndex={0}
                   onClick={() => p.onOpen(n.id)}
-                  onKeyDown={(e) => { if (e.key === "Enter") p.onOpen(n.id); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { p.onOpen(n.id); return; }
+                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      const nextIdx = Math.max(0, Math.min(list.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+                      const next = list[nextIdx];
+                      if (!next) return;
+                      p.onOpen(next.id);
+                      requestAnimationFrame(() => {
+                        (document.querySelector(`[data-sidebar-note="${CSS.escape(next.id)}"]`) as HTMLElement | null)?.focus();
+                      });
+                    }
+                  }}
                   className={cn(
                     "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left transition-colors",
                     DENSITY_ROW[p.density],
@@ -365,7 +382,7 @@ export function Sidebar(p: Props) {
                           <DotsHorizontal className="h-3.5 w-3.5" />
                         </button>
                       </Menu.Trigger>
-                      <Menu.Content side="bottom" align="start" sideOffset={4} minWidth={142}>
+                      <Menu.Content side="bottom" align="start" sideOffset={4} minWidth={162}>
                         <Menu.Item onSelect={() => p.onFavorite(n.id)}>
                           <span className="flex w-full items-center gap-2 text-[11.5px]">
                             {n.favorite ? <HeartFilled className="h-3 w-3 shrink-0 text-amber-400" /> : <Heart className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
@@ -378,6 +395,32 @@ export function Sidebar(p: Props) {
                             {n.pinned ? <PinFilled className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" /> : <Pin className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
                             <span className="flex-1">{n.pinned ? "Unpin" : "Pin"}</span>
                             <span className="text-[10px] text-[var(--noto-text-tertiary)]">P</span>
+                          </span>
+                        </Menu.Item>
+                        <Menu.Item onSelect={() => {
+                          const curWide = n.fullWidth !== undefined ? n.fullWidth : p.editorWidth === "wide";
+                          p.onToggleWide(n.id, !curWide);
+                        }}>
+                          <span className="flex w-full items-center gap-2 text-[11.5px]">
+                            <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                            <span className="flex-1">Wide page</span>
+                            {(n.fullWidth !== undefined ? n.fullWidth : p.editorWidth === "wide") && (
+                              <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                            )}
+                          </span>
+                        </Menu.Item>
+                        <Menu.Item onSelect={() => p.onDuplicate(n.id)}>
+                          <span className="flex w-full items-center gap-2 text-[11.5px]">
+                            <ComposeEditSquare className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                            <span className="flex-1">Duplicate</span>
+                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">D</span>
+                          </span>
+                        </Menu.Item>
+                        <Menu.Item onSelect={() => p.onCopyMarkdown(n)}>
+                          <span className="flex w-full items-center gap-2 text-[11.5px]">
+                            <Copy className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                            <span className="flex-1">Copy Markdown</span>
+                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">C</span>
                           </span>
                         </Menu.Item>
                         {p.tags.length > 0 && (
@@ -404,6 +447,14 @@ export function Sidebar(p: Props) {
                           </Menu.Sub>
                         )}
                         <Menu.Separator />
+                        <Menu.Item onSelect={p.onRefresh}>
+                          <span className="flex w-full items-center gap-2 text-[11.5px]">
+                            <RotateCcw className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                            <span className="flex-1">Refresh</span>
+                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">R</span>
+                          </span>
+                        </Menu.Item>
+                        <Menu.Separator />
                         <Menu.Item
                           onSelect={() => p.onDelete(n.id)}
                           className="text-[#ef6461]"
@@ -411,7 +462,7 @@ export function Sidebar(p: Props) {
                           <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
                             <Trash className="h-3 w-3 shrink-0" />
                             <span className="flex-1">Delete</span>
-                            <span className="text-[10px] opacity-70">⌫</span>
+                            <span className="text-[10px] opacity-70">⌘⌫</span>
                           </span>
                         </Menu.Item>
                       </Menu.Content>

@@ -71,6 +71,7 @@ export interface Settings {
   theme: string;
   font: string;
   fontSize: number;
+  titleFontSize: number;
   lineHeight: number;
   editorWidth: "narrow" | "comfortable" | "wide";
   smartUrl: SmartUrlMode;
@@ -107,6 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "light-graphite",
   font: "System (SF Pro)",
   fontSize: 15,
+  titleFontSize: 32,
   lineHeight: 1.65,
   editorWidth: "comfortable",
   smartUrl: "bookmark",

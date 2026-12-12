@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Code } from "@openai/apps-sdk-ui/components/Icon";
+import { ChevronRight, Code, Copy } from "@openai/apps-sdk-ui/components/Icon";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import type { BlockType } from "@/lib/types";
 import { BG_COLORS, TEXT_COLORS, type InlineKind } from "@/lib/inline";
@@ -84,6 +84,9 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto }: Props) {
         </button>
         <button type="button" className={BTN} title="Inline code (⌘E)" onClick={() => onAction("code")}>
           <Code className="h-3 w-3" />
+        </button>
+        <button type="button" className={BTN} title="Make copyable" onClick={() => onAction("copy")}>
+          <Copy className="h-3 w-3" />
         </button>
         <button type="button" className={BTN} title="Color" onClick={() => setColorsOpen((v) => !v)}>
           <span className="underline decoration-2 underline-offset-2">A</span>

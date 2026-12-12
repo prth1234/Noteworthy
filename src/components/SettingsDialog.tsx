@@ -352,6 +352,12 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row label="Heading size" description="Font size of the note title.">
+                  <div className="w-44">
+                    <Slider value={s.titleFontSize ?? 32} min={20} max={48} step={1} unit="px" onChange={(v) => set({ titleFontSize: v })} />
+                  </div>
+                </Row>
+
                 <Row label="Line height" description="Vertical spacing between lines.">
                   <div className="w-44">
                     <Slider value={s.lineHeight} min={1.4} max={2} step={0.05} onChange={(v) => set({ lineHeight: v })} />
