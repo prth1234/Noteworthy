@@ -452,6 +452,7 @@ export default function App() {
             tags={store.tags}
             pinPosition={settings.pinPosition}
             favPosition={settings.favPosition}
+            noteSort={settings.noteSort}
             onTogglePin={store.togglePin}
             onAddTag={store.addTag}
             onToggleNoteTag={store.toggleNoteTag}
@@ -566,6 +567,14 @@ export default function App() {
                   <Menu.Separator />
                 </>
               )}
+              <Menu.Item onSelect={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}>
+                <span className="flex w-full items-center gap-2 text-[11.5px]">
+                  <RotateCcw className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                  <span className="flex-1">Refresh</span>
+                  <span className="text-[10px] text-[var(--noto-text-tertiary)]">R</span>
+                </span>
+              </Menu.Item>
+              <Menu.Separator />
               <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
                   <Grid className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
@@ -610,7 +619,7 @@ export default function App() {
         <div className="noto-canvas min-h-0 flex-1 overflow-y-auto">
           {activeNote ? (
             <Editor
-              key={activeNote.id}
+              key={`${activeNote.id}-${store.refreshSeq}`}
               note={activeNote}
               settings={settings}
               autoFocusTitle={autoFocusTitle?.id === activeNote.id ? autoFocusTitle.seq : 0}

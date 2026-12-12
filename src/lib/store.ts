@@ -109,6 +109,7 @@ export function useStore() {
   // Undo history per note (previous title+body snapshots, capped).
   const historyRef = useRef<Record<string, { title: string; body: string }[]>>({});
   const skipNextWrite = useRef(false);
+  const [refreshSeq, setRefreshSeq] = useState(0);
 
   useEffect(() => {
     if (skipNextWrite.current) {
@@ -251,7 +252,17 @@ export function useStore() {
     });
   }, [patch]);
 
-  const restoreNote = useCallback((id: string) => {
+  const refreshNotes = useCallback(async () => {
+    if (!isTauri()) { setRefreshSeq((s) => s + 1); return; }
+    const fromDb = await loadFromSqlite(stateRef.current, true);
+    if (fromDb) {
+      skipNextWrite.current = true;
+      try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+      stateRef.current = fromDb;
+      setPersisted(fromDb);
+    }
+    setRefreshSeq((s) => s + 1);
+  }, []);
     patch((p) => {
       const target = p.notes.find((n) => n.id === id);
       if (!target) return p;
@@ -376,6 +387,7 @@ export function useStore() {
     createNote, updateBlocks, undoNote, duplicateNote, removeNote, restoreNote, purgeNote, emptyTrash,
     toggleFavorite, togglePin, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
+    refreshNotes, refreshSeq,
   };
 }
 

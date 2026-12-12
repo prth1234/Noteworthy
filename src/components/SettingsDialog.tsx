@@ -411,6 +411,22 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row label="Sort notes by" description="Order of pages in the sidebar list.">
+                  <div className="w-44">
+                    <Select
+                      size="sm"
+                      value={s.noteSort ?? "created-desc"}
+                      options={[
+                        { value: "created-desc", label: "Created (newest)" },
+                        { value: "created-asc", label: "Created (oldest)" },
+                        { value: "updated-desc", label: "Last edited" },
+                        { value: "title-asc", label: "Title (A–Z)" },
+                      ]}
+                      onChange={(opt) => set({ noteSort: opt.value as Settings["noteSort"] })}
+                    />
+                  </div>
+                </Row>
+
                 <Row label="Interface scale" description="Overall UI text size.">
                   <div className="w-44">
                     <Slider value={s.uiScale} min={13} max={18} step={1} unit="px" onChange={(v) => set({ uiScale: v })} />
