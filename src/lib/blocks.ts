@@ -72,6 +72,52 @@ const esc = (s: string) =>
 export function isJunkNote(title: string, bodyMd: string): boolean {
   return (title === "" || title === "Untitled") && isEffectivelyEmpty(bodyMd);
 }
+
+export interface EmptyCheckNote {
+  id: string;
+  title: string;
+  body?: string;
+  blocks?: Block[];
+  tags?: string[];
+  deletedAt?: number | null;
+  createdAt: number;
+}
+
+/** True only when a non-trashed note has blank title, no tags, and no body/blocks/images. */
+export function isNoteEmpty(n: EmptyCheckNote): boolean {
+  if (n.deletedAt) return false;
+  if (n.title.trim() !== "") return false;
+  if (n.tags && n.tags.length > 0) return false;
+  if (n.body !== undefined) return n.body.trim() === "";
+  if (n.blocks && n.blocks.length > 0) {
+    if (n.blocks.length > 1) return false;
+    const b = n.blocks[0];
+    return b.type === "paragraph" && b.text.trim() === "" && !b.url && !b.table;
+  }
+  return true;
+}
+
+/**
+ * Shared atomic check-and-create for "New note":
+ * reuses the most recently created empty non-trashed note if any exists,
+ * otherwise creates one via `makeEmpty`. Leaves all other notes untouched.
+ */
+export function resolveNewNote<T extends EmptyCheckNote>(
+  notes: T[],
+  activeId: string | null,
+  makeEmpty: () => T,
+): { notes: T[]; targetId: string; reused: boolean; wasActive: boolean } {
+  let best: T | null = null;
+  for (const n of notes) {
+    if (!isNoteEmpty(n)) continue;
+    if (!best || n.createdAt > best.createdAt) best = n;
+  }
+  if (best) {
+    return { notes, targetId: best.id, reused: true, wasActive: activeId === best.id };
+  }
+  const created = makeEmpty();
+  return { notes: [created, ...notes], targetId: created.id, reused: false, wasActive: false };
+}
 /**
  * Detect a full fenced-code paste (```lang … ```) → { language, code }.
  * Only fires when the WHOLE paste is a single fence (no inner fence lines),

@@ -203,11 +203,11 @@ export default function App() {
     });
   }, [store]);
 
-  const [autoFocusTitleId, setAutoFocusTitleId] = useState<string | null>(null);
+  const [autoFocusTitle, setAutoFocusTitle] = useState<{ id: string; seq: number } | null>(null);
 
   const newNote = useCallback(() => {
     const id = store.createNote();
-    setAutoFocusTitleId(id);
+    setAutoFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
     return id;
   }, [store]);
 
@@ -599,7 +599,7 @@ export default function App() {
               key={activeNote.id}
               note={activeNote}
               settings={settings}
-              autoFocusTitle={autoFocusTitleId === activeNote.id}
+              autoFocusTitle={autoFocusTitle?.id === activeNote.id ? autoFocusTitle.seq : 0}
               onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
             />
           ) : (

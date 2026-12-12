@@ -78,6 +78,12 @@ export function Sidebar(p: Props) {
   const [modHeld, setModHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!p.activeId) return;
+    const el = document.querySelector(`[data-sidebar-note="${CSS.escape(p.activeId)}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [p.activeId]);
+
   const list = useMemo(() => {
     let ns = [...p.notes].sort((a, b) => b.updatedAt - a.updatedAt);
     if (section === "favs") ns = ns.filter((n) => n.favorite);
@@ -298,6 +304,7 @@ export function Sidebar(p: Props) {
               return (
                 <div
                   key={n.id}
+                  data-sidebar-note={n.id}
                   role="button"
                   tabIndex={0}
                   onClick={() => p.onOpen(n.id)}
