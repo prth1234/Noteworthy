@@ -10,6 +10,15 @@
 
 Notion-style `/` blocks, Markdown shortcuts, spreadsheet-style tables, cross-block selection, and minimal hover-only code blocks — without the heaviness. Built with **Tauri 2**, **React 19**, **@openai/apps-sdk-ui**, **Tailwind CSS v4**, and **SQLite FTS5**. Offline-first.
 
+## Download (macOS Universal)
+
+Updated automatically on every push to `main` (Apple Silicon & Intel):
+
+- **[Noteworthy.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg)** — Full app (themes, tabs, settings, global search)
+- **[Noteworthy-Aer.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg)** — Lightweight companion sharing the same local database
+
+<sub>All builds are published under the <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest">latest release</a>.</sub>
+
 ## Highlights
 
 - **Block Markdown editor** — `/` slash menu, headings, checklists, callouts, quotes, inline tables, and transparent bordered code blocks with hover-only language, height, wrap, and copy controls.
