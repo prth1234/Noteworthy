@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 export const LANGUAGES = [
   "text", "typescript", "javascript", "tsx", "python", "bash", "json",
-  "yaml", "sql", "html", "css", "go", "rust", "java", "swift", "markdown",
+  "yaml", "sql", "html", "css", "go", "rust", "java", "swift", "docker", "markdown",
 ];
 
 const PLACEHOLDER: Partial<Record<BlockType, string>> = {
@@ -172,8 +172,12 @@ function AutoText({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const prevOverflow = el.style.overflow;
+    el.style.overflow = "hidden";
     el.style.height = "0px";
-    el.style.height = `${el.scrollHeight}px`;
+    const h = el.scrollHeight;
+    el.style.height = `${h}px`;
+    el.style.overflow = prevOverflow;
   }, [value, noWrap, style?.fontSize]);
   return (
     <textarea
@@ -191,9 +195,9 @@ function AutoText({
       onBlur={onBlur}
       onSelect={onSelect}
       className={cn(
-        "block w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
+        "block w-full resize-none overflow-y-hidden bg-transparent outline-none placeholder:text-muted-foreground/50",
         mono && "font-mono text-[0.85rem] leading-relaxed",
-        noWrap && "whitespace-pre overflow-x-auto",
+        noWrap && "no-scrollbar whitespace-pre overflow-x-auto",
         className,
       )}
     />
@@ -229,10 +233,10 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
 
   let flat = -1;
   return (
-    <div className="max-h-[320px] w-[300px] overflow-y-auto rounded-xl border noto-border noto-elevated p-1.5 shadow-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
+    <div className="max-h-[210px] w-[196px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/85 p-[3px] shadow-2xl backdrop-blur-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
       {groups.map((g) => (
         <div key={g.group}>
-          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
+          <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
           {g.items.map((item) => {
             flat++;
             const active = flat === index;
@@ -243,19 +247,19 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
                 onMouseEnter={() => setIndex(flat)}
                 onClick={() => onPick(item)}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  "flex min-h-[22px] w-full items-center gap-2 rounded-[6px] px-2 py-[3px] text-left text-[11.5px] transition-colors",
                   active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)]",
                 )}
               >
                 <BlockGlyph type={item.make().type} />
-                <span className="flex-1">{item.title}</span>
-                {item.hint && <kbd className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">{item.hint}</kbd>}
+                <span className="flex-1 truncate">{item.title}</span>
+                {item.hint && <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{item.hint}</kbd>}
               </button>
             );
           })}
         </div>
       ))}
-      {items.length === 0 && <div className="px-3 py-6 text-center text-xs text-[var(--noto-text-tertiary)]">No blocks match “{query}”</div>}
+      {items.length === 0 && <div className="px-3 py-4 text-center text-[11px] text-[var(--noto-text-tertiary)]">No blocks match “{query}”</div>}
     </div>
   );
 }
@@ -282,8 +286,8 @@ function BlockGlyph({ type }: { type: BlockType }) {
   const txt = GLYPH_TEXT[type];
   const Icon = GLYPH_MAP[type] ?? Text;
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--noto-hover)] text-[11px] font-semibold text-[var(--noto-text-secondary)]">
-      {txt ?? <Icon className="h-3.5 w-3.5" />}
+    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--noto-hover)] text-[9.5px] font-semibold text-[var(--noto-text-secondary)]">
+      {txt ?? <Icon className="h-3 w-3" />}
     </span>
   );
 }
@@ -291,8 +295,17 @@ function BlockGlyph({ type }: { type: BlockType }) {
 /* ------------------------------------------------------------------ */
 /* Code block — minimal transparent bordered block, hover-only tools  */
 /* ------------------------------------------------------------------ */
-function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
-  block: Block; showNumbers: boolean; defaultSize: number;
+const CODE_HEIGHT_PRESETS = [
+  { value: 0, label: "Auto" },
+  { value: 120, label: "120px" },
+  { value: 180, label: "180px" },
+  { value: 260, label: "260px" },
+  { value: 380, label: "380px" },
+  { value: 520, label: "520px" },
+];
+
+function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
+  block: Block; showNumbers: boolean; defaultSize: number; defaultHeight: number;
   hint: string | undefined; onFocus: () => void; onBlur: () => void;
   onPatch: (p: Partial<Block>) => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
@@ -300,13 +313,31 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
 }) {
   const [copied, setCopied] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  const [heightOpen, setHeightOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const wrapped = !!block.wrap;
   const lang = block.language ?? "text";
   const size = Math.min(18, Math.max(10, block.codeSize ?? defaultSize));
+  const targetHeight = block.codeHeight !== undefined ? block.codeHeight : defaultHeight;
   const copy = async () => {
     try { await navigator.clipboard.writeText(block.text); } catch { /* clipboard unavailable */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
+  };
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = bodyRef.current?.getBoundingClientRect().height ?? (targetHeight || 160);
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.max(64, Math.min(800, Math.round(startH + (ev.clientY - startY))));
+      onPatch({ codeHeight: next });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
   return (
     <div className="group/code relative my-1.5 rounded-lg border noto-border bg-transparent">
@@ -314,7 +345,7 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
       <div
         className={cn(
           "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 shadow-sm backdrop-blur-md transition-opacity",
-          langOpen || copied
+          langOpen || heightOpen || copied
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100",
         )}
@@ -336,6 +367,28 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
                 <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
                   <span>{l}</span>
                   {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                </span>
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu>
+        <Menu onOpen={() => setHeightOpen(true)} onClose={() => setHeightOpen(false)}>
+          <Menu.Trigger>
+            <button
+              type="button"
+              className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              title="Code block height"
+            >
+              <span>{targetHeight > 0 ? `${targetHeight}px` : "Auto"}</span>
+              <ChevronDown className="h-2.5 w-2.5 opacity-70" />
+            </button>
+          </Menu.Trigger>
+          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={116}>
+            {CODE_HEIGHT_PRESETS.map((opt) => (
+              <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
+                <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                  <span>{opt.label}</span>
+                  {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
                 </span>
               </Menu.Item>
             ))}
@@ -373,14 +426,18 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
         </button>
       </div>
 
-      <div className="flex py-2.5">
+      <div
+        ref={bodyRef}
+        className={cn("flex p-3.5", targetHeight > 0 && "overflow-y-auto")}
+        style={targetHeight > 0 ? { height: targetHeight } : undefined}
+      >
         {showNumbers && (
           <div
             className="select-none pr-3 text-right font-mono text-[var(--noto-text-tertiary)]"
             style={{ fontSize: size, lineHeight: 1.65 }}
             aria-hidden
           >
-            {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-8">{i + 1}</div>)}
+            {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-6">{i + 1}</div>)}
           </div>
         )}
         <AutoText
@@ -402,9 +459,19 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
           }}
-          className="code-scroll flex-1 px-3.5 text-[var(--noto-text)]"
+          className="flex-1 text-[var(--noto-text)]"
           placeholder={hint}
         />
+      </div>
+
+      {/* Subtle bottom drag handle to resize height (double-click resets to Auto) */}
+      <div
+        onMouseDown={startResize}
+        onDoubleClick={() => onPatch({ codeHeight: 0 })}
+        title="Drag to resize height (double-click to auto-fit)"
+        className="absolute inset-x-4 -bottom-1 h-2 cursor-ns-resize opacity-0 transition-opacity group-hover/code:opacity-100"
+      >
+        <div className="mx-auto mt-0.5 h-[2px] w-8 rounded-full bg-[var(--noto-border-strong)]" />
       </div>
     </div>
   );
@@ -501,7 +568,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
 export function Editor({ note, settings, onChange, autoFocusTitle }: {
   note: Note; settings: Settings;
   onChange: (title: string, body: string) => void;
-  autoFocusTitle?: boolean;
+  autoFocusTitle?: number;
 }) {
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
@@ -553,10 +620,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     setSel(null);
     refs.current.clear();
     richRefs.current.clear();
+  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (autoFocusTitle) {
       requestAnimationFrame(() => titleRef.current?.focus());
     }
-  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoFocusTitle]);
 
   const push = useCallback((t: string, b: Block[]) => {
     if (pushTimer.current) clearTimeout(pushTimer.current);
@@ -576,6 +646,27 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       return next;
     });
   }, [push, title]);
+
+  // Global capture-phase ⌘A: selects across all blocks of the page
+  // (never hijacks title, search palette, or settings inputs).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== "a") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active === titleRef.current) return;
+      if (active?.closest?.("[role='dialog'], input, select")) return;
+      if (blocks.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.getSelection()?.removeAllRanges();
+      active?.blur?.();
+      editorRef.current?.focus({ preventScroll: true });
+      setBlockSel({ anchor: 0, focus: blocks.length - 1 });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [blocks.length]);
 
   const focusBlock = useCallback((id: string, caret: "start" | "end" = "end") => {
     requestAnimationFrame(() => {
@@ -773,18 +864,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     }
     const mod = e.metaKey || e.ctrlKey;
     if (blockSel) return;
-    // Layered ⌘A: native press selects the block; a second press (full block
-    // already selected) selects the whole page.
+    // ⌘A selects across all blocks of the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-      const full = el.textContent ?? "";
-      const selected = window.getSelection()?.toString() ?? "";
-      if (full.length > 0 && selected.length >= full.length) {
-        e.preventDefault();
-        window.getSelection()?.removeAllRanges();
-        (document.activeElement as HTMLElement | null)?.blur?.();
-        editorRef.current?.focus({ preventScroll: true });
-        setSelectAll(true);
-      }
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      editorRef.current?.focus({ preventScroll: true });
+      setSelectAll(true);
       return;
     }
     if (mod && !e.altKey && e.key.toLowerCase() === "b") {
@@ -828,11 +914,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       e.preventDefault();
       const text = commitMd();
       if (text === "" && block.type !== "paragraph" && block.type !== "code") {
+        if ((block.level ?? 0) > 0) {
+          patchBlock(id, { level: (block.level ?? 1) - 1 });
+          focusBlock(id);
+          return;
+        }
         turnInto(id, "paragraph");
         focusBlock(id);
         return;
       }
-      insertAfter(id, () => emptyBlock(block.type === "numbered" || block.type === "bullet" || block.type === "todo" ? block.type : "paragraph"));
+      const isList = block.type === "numbered" || block.type === "bullet" || block.type === "todo";
+      insertAfter(id, () => ({
+        ...emptyBlock(isList ? block.type : "paragraph"),
+        ...(isList && block.level ? { level: block.level } : {}),
+      }));
     } else if (e.key === "Backspace") {
       const off = caretTextOffset(el);
       const len = el.textContent?.length ?? 0;
@@ -843,6 +938,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           deleteBlock(id);
         } else if (text !== "" && block.type !== "paragraph") {
           e.preventDefault();
+          if ((block.level ?? 0) > 0) {
+            patchBlock(id, { level: (block.level ?? 1) - 1 });
+            focusBlock(id);
+            return;
+          }
           turnInto(id, "paragraph");
           focusBlock(id);
         } else if (text === "") {
@@ -918,6 +1018,27 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
       return;
     }
+    // Multi-block Markdown paste (e.g. copied from Notion, GitHub, or another note):
+    // split into real blocks (code fences, headings, lists, tables, quotes, paragraphs)
+    // instead of dumping everything into a single block.
+    if (text.includes("\n")) {
+      const parsed = markdownToBlocks(text);
+      const hasMulti = parsed.length > 1;
+      const hasStructuredSingle = parsed.length === 1 && parsed[0].type !== "paragraph";
+      if (hasMulti || (hasStructuredSingle && (!block || block.text.trim() === ""))) {
+        const idx = blocks.findIndex((b) => b.id === id);
+        if (idx >= 0) {
+          const curEmpty = !blocks[idx].text.trim();
+          const next = curEmpty
+            ? [...blocks.slice(0, idx), ...parsed, ...blocks.slice(idx + 1)]
+            : [...blocks.slice(0, idx + 1), ...parsed, ...blocks.slice(idx + 1)];
+          commit(title, next);
+          const last = parsed[parsed.length - 1];
+          if (last) requestAnimationFrame(() => focusBlock(last.id, "end"));
+          return;
+        }
+      }
+    }
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
     if (bookmark && !isList) {
@@ -980,7 +1101,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       }
     }
     patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
-  }, [blocks, morphBlock, patchBlock, selectAll, settings.smartUrl]);
+  }, [blocks, commit, focusBlock, morphBlock, patchBlock, selectAll, settings.smartUrl, title]);
 
   const handleKey = useCallback((id: string, e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const block = blocks.find((b) => b.id === id);
@@ -1006,16 +1127,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     // Rich-text formatting (same markers the Markdown renderer understands).
     // NOTE: macOS Option combos produce special chars in e.key, so match e.code.
     const mod = e.metaKey || e.ctrlKey;
-    // Layered select-all: first ⌘A selects the block (native), second selects the page.
+    // ⌘A selects across all blocks of the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-      if (blockSel) { e.preventDefault(); return; }
-      const el = e.currentTarget;
-      if (el.selectionStart === 0 && el.selectionEnd === el.value.length) {
-        e.preventDefault();
-        el.blur();
-        editorRef.current?.focus({ preventScroll: true });
-        setSelectAll(true);
-      }
+      e.preventDefault();
+      e.currentTarget.blur();
+      editorRef.current?.focus({ preventScroll: true });
+      setSelectAll(true);
       return;
     }
     if (blockSel) return;
@@ -1468,6 +1585,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       tabIndex={-1}
       className={cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
+      onKeyDown={(e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+          if (e.target === titleRef.current) return;
+          e.preventDefault();
+          window.getSelection()?.removeAllRanges();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          editorRef.current?.focus({ preventScroll: true });
+          setSelectAll(true);
+        }
+      }}
       onMouseDown={(e) => {
         if (e.button !== 0) return;
         const t = e.target as HTMLElement | null;
@@ -1608,21 +1736,41 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                 className={HEADING_CLS[b.type]}
               />
             )}
-            {(b.type === "bullet" || b.type === "numbered") && (
-              <div className="flex gap-2">
-                <span className="mt-[1px] w-5 shrink-0 select-none text-right text-muted-foreground">
-                  {b.type === "bullet" ? "•" : `${idx + 1}.`}
-                </span>
-                <RichText
-                  blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
-                  registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                  onInput={() => handleRichInput(b.id)}
-                  onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
-                  {...focusHandlers(b.id)}
-                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
-                />
-              </div>
-            )}
+            {(b.type === "bullet" || b.type === "numbered") && (() => {
+              const lvl = b.level ?? 0;
+              let num = 1;
+              if (b.type === "numbered") {
+                for (let j = idx - 1; j >= 0; j--) {
+                  const prev = blocks[j];
+                  if ((prev.level ?? 0) < lvl) break;
+                  if ((prev.level ?? 0) === lvl) {
+                    if (prev.type === "numbered") num++;
+                    else break;
+                  }
+                }
+              }
+              const bulletChar = ["•", "◦", "▪"][lvl % 3];
+              return (
+                <div className="flex gap-2">
+                  <span
+                    className={cn(
+                      "w-5 shrink-0 select-none text-right text-muted-foreground",
+                      b.type === "bullet" ? "text-[1.35em] leading-[1.05]" : "mt-[1px]",
+                    )}
+                  >
+                    {b.type === "bullet" ? bulletChar : `${num}.`}
+                  </span>
+                  <RichText
+                    blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                    registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                    onInput={() => handleRichInput(b.id)}
+                    onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
+                    {...focusHandlers(b.id)}
+                    onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                  />
+                </div>
+              );
+            })()}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
                 <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />
@@ -1669,7 +1817,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               </div>
             )}
             {b.type === "code" && (
-              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
+              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} defaultHeight={settings.codeBlockHeight ?? 0} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
             )}
             {b.type === "html" && (
               <div className="overflow-hidden rounded-xl border noto-border">

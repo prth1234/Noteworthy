@@ -19,10 +19,11 @@ import { isTauri, uid } from "./utils";
  * every note exports cleanly to .md). This keeps the "Markdown
  * underneath, blocks on top" guarantee.
  */
-import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks } from "./blocks";
+import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
 
 const LS_KEY = "noto.v1";
+export const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
 
 interface Persisted {
   notes: (Omit<Note, "blocks"> & { body: string })[];
@@ -81,6 +82,10 @@ function load(): Persisted {
       return { ...n, title, body };
     });
     const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+    const cutoff = Date.now() - TRASH_TTL_MS;
+    const beforeLen = out.notes.length;
+    out.notes = out.notes.filter((n) => !n.deletedAt || n.deletedAt > cutoff);
+    if (out.notes.length !== beforeLen) migrated = true;
     if (!Array.isArray(out.tags)) out.tags = [];
     // Default note icon moved to the first registry entry ("apps");
     // early installs stored the interim "squares" default — carry them over.
@@ -115,33 +120,49 @@ export function useStore() {
 
   const notes: Note[] = useMemo(
     () =>
-      persisted.notes.map((n) => ({
-        id: n.id, title: n.title, tags: n.tags ?? [], favorite: !!n.favorite,
-        pinned: !!n.pinned,
-        icon: n.icon ?? null,
-        folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
-        blocks: markdownToBlocks(n.body ?? "", n.title),
-      })),
+      persisted.notes
+        .filter((n) => !n.deletedAt)
+        .map((n) => ({
+          id: n.id, title: n.title, tags: n.tags ?? [], favorite: !!n.favorite,
+          pinned: !!n.pinned,
+          icon: n.icon ?? null,
+          folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
+          blocks: markdownToBlocks(n.body ?? "", n.title),
+        })),
     [persisted.notes],
   );
+
+  const trashedNotes = useMemo(() => {
+    const cutoff = Date.now() - TRASH_TTL_MS;
+    return persisted.notes
+      .filter((n): n is typeof n & { deletedAt: number } => !!n.deletedAt && n.deletedAt > cutoff)
+      .sort((a, b) => b.deletedAt - a.deletedAt)
+      .map((n) => ({ id: n.id, title: n.title, deletedAt: n.deletedAt }));
+  }, [persisted.notes]);
 
   const patch = useCallback((fn: (p: Persisted) => Persisted) => setPersisted((p) => fn(p)), []);
 
   const activeNote = notes.find((n) => n.id === persisted.activeId) ?? null;
 
-  const createNote = useCallback((folderId: string | null = null) => {
-    const id = uid();
+  // Synchronous mirror for atomic check-and-create across rapid Cmd+N presses.
+  const stateRef = useRef<Persisted>(persisted);
+  stateRef.current = persisted;
+
+  const createNote = useCallback((folderId: string | null = null): string => {
     const now = Date.now();
-    const body = "";
-    // Title stays empty: "Untitled" is display-only (placeholder/fallbacks).
-    patch((p) => ({
-      ...p,
-      notes: [{ id, title: "", body, tags: [], favorite: false, pinned: false, icon: null, folderId, createdAt: now, updatedAt: now }, ...p.notes],
-      openTabs: p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id],
-      activeId: id,
+    const res = resolveNewNote(stateRef.current.notes, stateRef.current.activeId, () => ({
+      id: uid(), title: "", body: "", tags: [], favorite: false, pinned: false, icon: null, folderId, createdAt: now, updatedAt: now,
     }));
-    return id;
-  }, [patch]);
+    const nextState: Persisted = {
+      ...stateRef.current,
+      notes: res.notes,
+      openTabs: stateRef.current.openTabs.includes(res.targetId) ? stateRef.current.openTabs : [...stateRef.current.openTabs, res.targetId],
+      activeId: res.targetId,
+    };
+    stateRef.current = nextState;
+    setPersisted(nextState);
+    return res.targetId;
+  }, []);
 
   const updateBlocks = useCallback((id: string, title: string, body: string) => {
     patch((p) => {
@@ -193,11 +214,41 @@ export function useStore() {
   }, [patch]);
 
   const removeNote = useCallback((id: string) => {
+    const now = Date.now();
+    const cutoff = now - TRASH_TTL_MS;
     patch((p) => {
-      const notes = p.notes.filter((n) => n.id !== id);
+      const notes = p.notes
+        .filter((n) => !n.deletedAt || n.deletedAt > cutoff)
+        .map((n) => (n.id === id ? { ...n, deletedAt: now, pinned: false } : n));
       const openTabs = p.openTabs.filter((t) => t !== id);
-      return { ...p, notes, openTabs, activeId: p.activeId === id ? (openTabs[openTabs.length - 1] ?? null) : p.activeId };
+      const nextActive = openTabs[openTabs.length - 1] ?? notes.find((n) => !n.deletedAt)?.id ?? null;
+      return { ...p, notes, openTabs, activeId: p.activeId === id ? nextActive : p.activeId };
     });
+  }, [patch]);
+
+  const restoreNote = useCallback((id: string) => {
+    patch((p) => {
+      const target = p.notes.find((n) => n.id === id);
+      if (!target) return p;
+      const notes = p.notes.map((n) => (n.id === id ? { ...n, deletedAt: null } : n));
+      const openTabs = p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id];
+      return { ...p, notes, openTabs, activeId: id };
+    });
+  }, [patch]);
+
+  const purgeNote = useCallback((id: string) => {
+    patch((p) => ({
+      ...p,
+      notes: p.notes.filter((n) => n.id !== id),
+      openTabs: p.openTabs.filter((t) => t !== id),
+    }));
+  }, [patch]);
+
+  const emptyTrash = useCallback(() => {
+    patch((p) => ({
+      ...p,
+      notes: p.notes.filter((n) => !n.deletedAt),
+    }));
   }, [patch]);
 
   const toggleFavorite = useCallback((id: string) => {
@@ -287,10 +338,11 @@ export function useStore() {
   }, [patch]);
 
   return {
-    notes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
+    notes, trashedNotes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
     query, setQuery, patch, setPersisted,
-    createNote, updateBlocks, undoNote, duplicateNote, removeNote, toggleFavorite, togglePin, setNoteIcon, setSettings,
+    createNote, updateBlocks, undoNote, duplicateNote, removeNote, restoreNote, purgeNote, emptyTrash,
+    toggleFavorite, togglePin, setNoteIcon, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
   };
 }
@@ -310,6 +362,11 @@ async function mirrorToSqlite(p: Persisted) {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
     const db = await Database.load("sqlite:noto.db");
     await db.execute(BOOTSTRAP_SQL);
+    const keepIds = new Set(p.notes.map((n) => n.id));
+    const existing = await db.select<{ id: string }[]>("SELECT id FROM notes");
+    for (const row of existing) {
+      if (!keepIds.has(row.id)) await db.execute("DELETE FROM notes WHERE id = ?", [row.id]);
+    }
     for (const n of p.notes) {
       await db.execute(
         "INSERT INTO notes(id,title,body_md,tags,favorite,folder_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, updated_at=excluded.updated_at",

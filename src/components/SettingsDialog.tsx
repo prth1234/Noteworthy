@@ -363,6 +363,24 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row label="Code block height" description="Default height for code blocks (Auto fits content).">
+                  <div className="w-44">
+                    <Select
+                      size="sm"
+                      value={String(s.codeBlockHeight ?? 0)}
+                      options={[
+                        { value: "0", label: "Auto (fit)" },
+                        { value: "120", label: "Compact (120px)" },
+                        { value: "180", label: "Small (180px)" },
+                        { value: "260", label: "Medium (260px)" },
+                        { value: "380", label: "Tall (380px)" },
+                        { value: "520", label: "Extra tall (520px)" },
+                      ]}
+                      onChange={(opt) => set({ codeBlockHeight: Number(opt.value) })}
+                    />
+                  </div>
+                </Row>
+
                 <Row label="Editor width" description="Maximum reading column width.">
                   <SegmentedControl
                     aria-label="Editor width"

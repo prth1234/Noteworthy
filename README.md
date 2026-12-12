@@ -1,16 +1,28 @@
 <div align="center">
-  <img src="docs/assets/hero.svg" alt="Noteworthy — local-first Markdown notes for macOS" width="100%" />
+  <h1>Noteworthy</h1>
+  <p>A fast, minimal, local-first Markdown notes app for macOS.</p>
+  <img src="docs/assets/screenshot-editor.png" alt="Noteworthy — local-first Markdown workspace on macOS" width="100%" />
 </div>
 
-Notion-style `/` blocks, Markdown shortcuts, spreadsheet-style tables, and code blocks with copy, without the heaviness. Built with Tauri 2, React, shadcn/ui, and SQLite with FTS5. Offline-first.
+<br/>
 
-## Editor blocks and themes
+Notion-style `/` blocks, Markdown shortcuts, spreadsheet-style tables, cross-block selection, and minimal hover-only code blocks — without the heaviness. Built with **Tauri 2**, **React 19**, **@openai/apps-sdk-ui**, **Tailwind CSS v4**, and **SQLite FTS5**. Offline-first.
 
-<div align="center">
-  <img src="docs/assets/blocks.svg" alt="CodeBlock, TableBlock, Slash Commands, and 16 Themes" width="100%" />
-</div>
+## Highlights
 
-Custom components (everything else is shadcn/ui): `CodeBlock` (language tag, copy button, and line numbers as one unit), `TableBlock` (spreadsheet-style editing), and block gutter controls (Notion-style hover affordance).
+- **Block Markdown editor** — `/` slash menu, headings, checklists, callouts, quotes, inline tables, and transparent bordered code blocks with hover-only language, height, wrap, and copy controls.
+- **Unified cross-block selection** — Drag across paragraphs, lists, and tables with a single continuous highlight; copy, cut, paste, format, or delete across blocks.
+- **Keyboard-first navigation** — `⌘K` command & FTS5 search palette, `⌘B` sidebar toggle, `⌘1–9` quick note jump (hold `⌘` to peek numbers), `⌘N` new note, and `⌘,` settings.
+- **16 curated themes & deep customization** — Light and dark palettes, optional tabs bar, configurable selection highlight color/opacity/radius, custom note icons, and adjustable code block heights.
+
+## Settings & Customization
+
+<table>
+  <tr>
+    <td><img src="docs/assets/screenshot-settings-themes.png" alt="Noteworthy Settings — 16 Themes & Typography" width="100%" /></td>
+    <td><img src="docs/assets/screenshot-settings-customize.png" alt="Noteworthy Settings — Highlight & Icon Customization" width="100%" /></td>
+  </tr>
+</table>
 
 ## Architecture
 
@@ -25,12 +37,12 @@ Custom components (everything else is shadcn/ui): `CodeBlock` (language tag, cop
 
 ```
 macOS .app (Tauri 2)
-├── React + TypeScript + Tailwind + shadcn/ui   (src/)
+├── React 19 + TypeScript + Tailwind v4 + @openai/apps-sdk-ui  (src/)
 │   ├── Sidebar · Tabs · Block editor · Cmd+K search · Settings
 │   ├── lib/blocks   — block model <-> Markdown serializer
 │   ├── lib/slash    — / command catalog
 │   ├── lib/store    — persistence (SQLite in Tauri, localStorage fallback)
-│   └── lib/themes, lib/fonts, lib/shortcuts, lib/urls
+│   └── lib/themes, lib/fonts, lib/shortcuts, lib/urls, lib/noteIcons
 └── Rust shell (src-tauri/) — SQLite + FTS5, filesystem, macOS APIs
 ```
 
@@ -40,7 +52,9 @@ macOS .app (Tauri 2)
 
 ```bash
 npm install
-npm run dev        # web preview of the exact desktop UI
+make dev                        # Tauri desktop dev mode
+make start                      # web preview (Vite)
+make install REBUILD=1 OPEN=1   # build, install to /Applications/Noteworthy.app & launch
 ```
 
 <details>
@@ -51,10 +65,10 @@ npm run dev        # web preview of the exact desktop UI
 Requires Rust (Apple Silicon and Intel supported via universal build):
 
 ```bash
-curl --proto '=https' --tl-2.2 -sSf https://sh.rustup.rs | sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm run tauri:dev    # dev .app
-npm run tauri:build  # Noto.app / Noto.dmg (universal)
+npm run tauri:build  # Noteworthy.app / Noteworthy.dmg
 ```
 
 Install the same `.app` or `.dmg` on every Mac — one build, all machines.
