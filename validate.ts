@@ -196,6 +196,13 @@ eq("fence-notext", detectFencedCode("```\ncode\n```"), { language: "text", code:
 eq("fence-crlf", detectFencedCode("```js\r\nlet x = 1;\r\n```"), { language: "js", code: "let x = 1;" });
 eq("fence-inline-no", detectFencedCode("use `x` here"), null);
 eq("fence-prose-no", detectFencedCode("hello\nworld"), null);
+eq("fence-multi-no", detectFencedCode("```python\na\n```\n\n### Heading\n\n```docker\nb\n```"), null);
+{
+  const multi = markdownToBlocks("```python\na\n```\n\n### **Technical Skills:**\n\n```docker\nb\n```");
+  eq("multi-paste-count", multi.length, 3);
+  eq("multi-paste-types", multi.map((b) => b.type), ["code", "h3", "code"]);
+  eq("multi-paste-langs", [multi[0].language, multi[2].language], ["python", "docker"]);
+}
 eq("table", detectTable("| A | B |\n| --- | --- |\n| 1 | 2 |"), { headers: ["A", "B"], rows: [["1", "2"]] });
 eq("table-multi", detectTable("| A | B |\n|:---|---:|\n| 1 | 2 |\n| 3 | 4 |")?.rows.length, 2);
 eq("table-prose-no", detectTable("a | b"), null);
