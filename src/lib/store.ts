@@ -263,6 +263,8 @@ export function useStore() {
     }
     setRefreshSeq((s) => s + 1);
   }, []);
+
+  const restoreNote = useCallback((id: string) => {
     patch((p) => {
       const target = p.notes.find((n) => n.id === id);
       if (!target) return p;
