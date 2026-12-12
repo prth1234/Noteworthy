@@ -334,7 +334,7 @@ export function Sidebar(p: Props) {
                     }
                   }}
                   className={cn(
-                    "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition-colors focus-visible:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.3),0_0_8px_rgba(255,255,255,0.12)]",
+                    "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition-colors focus-visible:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]",
                     DENSITY_ROW[p.density],
                     active || menuOpen
                       ? "bg-[var(--noto-active)] font-medium text-[var(--noto-text)]"
