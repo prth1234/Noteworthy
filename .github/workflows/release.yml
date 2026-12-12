@@ -44,11 +44,16 @@ jobs:
       - name: Build universal macOS DMG
         run: npx tauri build --target universal-apple-darwin --bundles dmg
 
+      - name: Prepare DMG filename
+        run: |
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy.dmg
+
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: Noteworthy-macOS-DMG
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: out/Noteworthy.dmg
 
   build-aer:
     runs-on: macos-latest
@@ -86,11 +91,17 @@ jobs:
         working-directory: aer
         run: npx tauri build --target universal-apple-darwin --bundles dmg
 
+      - name: Prepare DMG filename
+        working-directory: aer
+        run: |
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy-Aer.dmg
+
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: Noteworthy-Aer-macOS-DMG
-          path: aer/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: aer/out/Noteworthy-Aer.dmg
 
   release:
     needs: [build-noteworthy, build-aer]
