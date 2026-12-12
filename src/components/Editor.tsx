@@ -496,31 +496,43 @@ function TableCell({
   onChange: (v: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  if (editing) {
-    return (
-      <input
-        autoFocus
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => setEditing(false)}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditing(false); }}
-        className={cn("w-full bg-transparent text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
-        placeholder={placeholder}
-      />
-    );
-  }
   return (
-    <div
-      tabIndex={0}
-      onClick={() => setEditing(true)}
-      onFocus={() => setEditing(true)}
-      className={cn(
-        "min-h-[20px] cursor-text whitespace-pre-wrap break-words leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
-        bold && "font-semibold",
-        !value && "text-[var(--noto-text-tertiary)]",
+    <div className="relative">
+      {editing ? (
+        <>
+          <div
+            aria-hidden
+            className={cn(
+              "invisible min-h-[20px] whitespace-pre-wrap break-words leading-snug",
+              bold && "font-semibold",
+            )}
+          >
+            {value || placeholder}
+          </div>
+          <input
+            autoFocus
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onBlur={() => setEditing(false)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditing(false); }}
+            className={cn("absolute inset-0 h-full w-full min-w-0 border-0 bg-transparent p-0 leading-snug text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
+            placeholder={placeholder}
+          />
+        </>
+      ) : (
+        <div
+          tabIndex={0}
+          onClick={() => setEditing(true)}
+          onFocus={() => setEditing(true)}
+          className={cn(
+            "min-h-[20px] cursor-text whitespace-pre-wrap break-words leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
+            bold && "font-semibold",
+            !value && "text-[var(--noto-text-tertiary)]",
+          )}
+          dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
+        />
       )}
-      dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
-    />
+    </div>
   );
 }
 

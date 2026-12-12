@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import {
   Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
@@ -40,6 +41,13 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(264);
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [zoomHud, setZoomHud] = useState<number | null>(null);
+  const zoomTimer = useRef<number | null>(null);
+  const showZoomHud = useCallback((scale: number) => {
+    if (zoomTimer.current) window.clearTimeout(zoomTimer.current);
+    setZoomHud(Math.round((scale / 16) * 100));
+    zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
+  }, []);
   const [isQuick, setIsQuick] = useState(false);
   useEffect(() => {
     if (!isTauri()) return;
@@ -251,19 +259,24 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       // Interface zoom (browser-style, works everywhere including inputs).
-      if (mod && !e.shiftKey && !e.altKey && (e.key === "=" || e.key === "+")) {
+      if (mod && !e.altKey && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
-        store.setSettings({ uiScale: Math.min(18, settings.uiScale + 1) });
+        const next = Math.min(18, settings.uiScale + 1);
+        store.setSettings({ uiScale: next });
+        showZoomHud(next);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === "-" || e.key === "_")) {
+      if (mod && !e.altKey && (e.key === "-" || e.key === "_")) {
         e.preventDefault();
-        store.setSettings({ uiScale: Math.max(13, settings.uiScale - 1) });
+        const next = Math.max(13, settings.uiScale - 1);
+        store.setSettings({ uiScale: next });
+        showZoomHud(next);
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && e.key === "0") {
         e.preventDefault();
         store.setSettings({ uiScale: 16 });
+        showZoomHud(16);
         return;
       }
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
@@ -736,6 +749,11 @@ export default function App() {
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
             </button>
           ))}
+        </div>
+      )}
+      {zoomHud !== null && (
+        <div className="pointer-events-none fixed right-4 top-12 z-40 rounded-md border noto-border bg-[var(--noto-elevated)]/90 px-2 py-0.5 font-mono text-[11px] text-[var(--noto-text-secondary)] backdrop-blur-md">
+          {zoomHud}%
         </div>
       )}
       <Toaster
