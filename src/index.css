@@ -122,10 +122,13 @@
     height: 8px;
   }
   *::-webkit-scrollbar-thumb {
-    background: var(--noto-border-strong);
+    background: transparent;
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
+  }
+  .is-scrolling::-webkit-scrollbar-thumb {
+    background: var(--noto-border-strong);
   }
   *::-webkit-scrollbar-track {
     background: transparent;
