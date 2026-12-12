@@ -197,8 +197,13 @@ export function enhancePastedBlocks(
       const im = imgs[imgIdx++];
       return { ...b, type: "image", text: im.alt || t, url: im.src };
     }
-    if (autoBookmark && (b.type === "paragraph" || b.type === "bullet") && BARE_URL_RE.test(t)) {
-      return { ...b, type: "bookmark", text: getDomain(t), url: t };
+    if (autoBookmark && (b.type === "paragraph" || b.type === "bullet" || b.type === "numbered")) {
+      const m = t.match(/^(https?:\/\/[^\s<>"'`]+)(?:\s+(.+))?$/i);
+      if (m) {
+        const [, u, rest] = m;
+        if (!rest) return { ...b, type: "bookmark", text: getDomain(u), url: u };
+        if (rest.length <= 60) return { ...b, type: "bookmark", text: `${getDomain(u)} · ${rest.trim()}`, url: u };
+      }
     }
     return b;
   });
@@ -215,24 +220,101 @@ export function detectFencedCode(text: string): { language: string; code: string
   return { language: m[1].trim() || "text", code: m[2].replace(/\r?\n$/, "") };
 }
 
-/**
- * Detect a pasted Markdown table (header + delimiter + rows) → TableData.
- * Requires ≥2 pipe-lines and a delimiter row, so prose with pipes is safe.
- */
-export function detectTable(text: string): { headers: string[]; rows: string[][] } | null {
-  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
-  if (lines.length < 2 || !lines.every((l) => /^\|.*\|$/.test(l))) return null;
-  if (!lines[1].includes("-") || !/^\|?[\s:|\-.]+\|?$/.test(lines[1])) return null;
-  const cells = (l: string) => l.replace(/^\||\|$/g, "").split("|").map((s) => s.trim());
-  const headers = cells(lines[0]);
+function splitPipeRow(row: string): string[] {
+  const s = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return s.split("|").map((c) => c.trim().replace(/<br\s*\/?>/gi, "\n"));
+}
+
+function collectMarkdownTableRows(lines: string[], startIdx: number, colCount: number): { rows: string[][]; nextIdx: number } {
+  const rows: string[][] = [];
+  let i = startIdx;
+  while (i < lines.length) {
+    const t = lines[i].trim();
+    if (!t || !t.startsWith("|")) break;
+    let buf = lines[i];
+    i++;
+    while (i < lines.length) {
+      const next = lines[i];
+      const nextTrim = next.trim();
+      if (!nextTrim) break;
+      const pipes = (buf.match(/\|/g) ?? []).length;
+      if (pipes >= colCount + 1) break;
+      buf += "\n" + next;
+      i++;
+    }
+    const r = splitPipeRow(buf);
+    while (r.length < colCount) r.push("");
+    rows.push(r.slice(0, colCount));
+  }
+  return { rows, nextIdx: i };
+}
+
+function cellElementText(el: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      parts.push(node.textContent ?? "");
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = (node as Element).tagName.toLowerCase();
+    if (tag === "br") {
+      parts.push("\n");
+      return;
+    }
+    const isBlock = tag === "p" || tag === "div" || tag === "li";
+    if (isBlock && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) {
+      parts.push("\n");
+    }
+    node.childNodes.forEach(walk);
+    if (isBlock && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) {
+      parts.push("\n");
+    }
+  };
+  el.childNodes.forEach(walk);
+  return parts.join("").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Extract a clean TableData when the clipboard HTML is primarily a <table>. */
+export function extractHtmlTable(html: string): { headers: string[]; rows: string[][] } | null {
+  if (!html || typeof DOMParser === "undefined") return null;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const table = doc.querySelector("table");
+  if (!table) return null;
+  const clone = doc.body.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll("table").forEach((t) => t.remove());
+  if ((clone.textContent ?? "").trim().length > 0) return null;
+
+  const trs = Array.from(table.querySelectorAll("tr"));
+  if (trs.length < 2) return null;
+  const parsedRows = trs
+    .map((tr) => Array.from(tr.querySelectorAll(":scope > th, :scope > td")).map(cellElementText))
+    .filter((r) => r.length > 0);
+  if (parsedRows.length < 2) return null;
+
+  const headers = parsedRows[0];
   if (headers.length < 2) return null;
   const width = headers.length;
-  const rows = lines.slice(2).map((l) => {
-    const r = cells(l);
-    while (r.length < width) r.push("");
-    return r.slice(0, width);
+  const rows = parsedRows.slice(1).map((r) => {
+    const copy = r.slice(0, width);
+    while (copy.length < width) copy.push("");
+    return copy;
   });
-  if (rows.length === 0) return null;
+  return rows.length ? { headers, rows } : null;
+}
+
+/**
+ * Detect a pasted Markdown table (header + delimiter + rows) → TableData.
+ * Supports multi-line cells and empty cells.
+ */
+export function detectTable(text: string): { headers: string[]; rows: string[][] } | null {
+  const lines = text.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim().length > 0);
+  if (lines.length < 3 || !/^\|.*\|$/.test(lines[0].trim())) return null;
+  if (!lines[1].includes("-") || !/^\|?[\s:|\-.]+\|?$/.test(lines[1].trim())) return null;
+  const headers = splitPipeRow(lines[0]);
+  if (headers.length < 2) return null;
+  const { rows, nextIdx } = collectMarkdownTableRows(lines, 2, headers.length);
+  if (rows.length === 0 || nextIdx < lines.length) return null;
   return { headers, rows };
 }
 /**
@@ -317,8 +399,9 @@ export function blocksToMarkdown(title: string, blocks: Block[], includeTitle = 
       case "html": lines.push("```html", b.text, "```"); break;
       case "table":
         if (b.table) {
-          lines.push(`| ${b.table.headers.join(" | ")} |`, `| ${b.table.headers.map(() => "---").join(" | ")} |`);
-          for (const r of b.table.rows) lines.push(`| ${r.join(" | ")} |`);
+          const escCell = (c: string) => c.replace(/\r\n?|\n/g, "<br>");
+          lines.push(`| ${b.table.headers.map(escCell).join(" | ")} |`, `| ${b.table.headers.map(() => "---").join(" | ")} |`);
+          for (const r of b.table.rows) lines.push(`| ${r.map(escCell).join(" | ")} |`);
         }
         break;
       case "bookmark": lines.push(`[${b.text || b.url}](${b.url})`); break;
@@ -350,13 +433,9 @@ export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
       continue;
     }
     if (/^\|.+\|$/.test(line.trim()) && /^\|?[\s:|-]+\|?[\s:|.-]*$/.test((lines[i + 1] ?? "").trim())) {
-      const headers = line.split("|").map((s) => s.trim()).filter(Boolean);
-      i += 2;
-      const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(lines[i].split("|").map((s) => s.trim()).filter(Boolean));
-        i++;
-      }
+      const headers = splitPipeRow(line);
+      const { rows, nextIdx } = collectMarkdownTableRows(lines, i + 2, headers.length);
+      i = nextIdx;
       blocks.push({ id: uid(), type: "table", text: "", table: { headers, rows } });
       continue;
     }

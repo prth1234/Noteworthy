@@ -22,7 +22,7 @@ export function LetterTile({ url, icon, className }: { url: string; icon?: strin
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={cn("h-5 w-5 shrink-0 rounded-md bg-[var(--noto-surface)] object-contain", className)}
+        className={cn("h-4 w-4 shrink-0 rounded bg-[var(--noto-surface)] object-contain", className)}
       />
     );
   }
@@ -30,7 +30,7 @@ export function LetterTile({ url, icon, className }: { url: string; icon?: strin
     <span
       aria-hidden
       className={cn(
-        "flex h-5 w-5 shrink-0 select-none items-center justify-center rounded-md text-[11px] font-semibold text-white",
+        "flex h-4 w-4 shrink-0 select-none items-center justify-center rounded text-[9.5px] font-semibold text-white",
         className,
       )}
       style={{ background: `hsl(${siteHue(d)} 45% 42%)` }}
@@ -61,9 +61,12 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
   useEffect(() => {
     if (!meta || !url || savedFor.current === url) return;
     const d = domainOf(url);
-    if (block.text === "" || block.text === d || block.text === `www.${d}`) {
+    const sep = " · ";
+    const suffix = block.text.startsWith(`${d}${sep}`) ? block.text.slice(d.length) : block.text.startsWith(`www.${d}${sep}`) ? block.text.slice(d.length + 4) : "";
+    if (block.text === "" || block.text === d || block.text === `www.${d}` || suffix) {
       savedFor.current = url;
-      onPatch({ text: flipSiteTitle(meta.title, meta.site || d, url), icon: meta.icon ?? undefined });
+      const base = flipSiteTitle(meta.title, meta.site || d, url);
+      onPatch({ text: suffix ? `${base}${suffix}` : base, icon: meta.icon ?? undefined });
     } else if (!block.icon && meta.icon) {
       savedFor.current = url;
       onPatch({ icon: meta.icon });
@@ -72,6 +75,9 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
 
   const rawTitle = block.text || meta?.title || domainOf(url);
   const title = flipSiteTitle(rawTitle, domainOf(url), url);
+  const sepIdx = title.lastIndexOf(" · ");
+  const mainTitle = sepIdx > 0 ? title.slice(0, sepIdx) : title;
+  const noteSuffix = sepIdx > 0 ? title.slice(sepIdx + 3) : "";
 
   if (editing) {
     return (
@@ -94,24 +100,28 @@ export function BookmarkPill({ block, onPatch }: { block: Block; onPatch: (p: Pa
   }
 
   return (
-    <div className="group/bm flex items-center gap-2 py-1">
+    <div className="group/bm flex items-center gap-1.5 py-0">
       <button
         type="button"
         onClick={() => url && void openExternal(url)}
         title={url}
         data-link-url={url}
         data-link-text={title}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--noto-hover)]"
+        className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 py-[1px] text-left"
       >
         <LetterTile url={url} icon={block.icon} />
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-[var(--noto-text)] underline decoration-[var(--noto-border-strong)] underline-offset-4">
-          {title}
+        <span className="min-w-0 truncate text-[13.5px] font-medium text-[var(--noto-text)] underline decoration-[var(--noto-border-strong)] underline-offset-4 transition-colors group-hover/bm:decoration-[var(--noto-text)]">
+          {mainTitle}
         </span>
-        <ArrowTopRightSm className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+        {noteSuffix && (
+          <span className="shrink-0 rounded bg-[var(--noto-hover)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)]">
+            {noteSuffix}
+          </span>
+        )}
       </button>
       <div className="opacity-0 transition-opacity group-hover/bm:opacity-100">
-        <Button color="secondary" variant="ghost" size="xs" pill={false} uniform onClick={() => setEditing(true)} aria-label="Edit link">
-          <EditPencil className="h-3.5 w-3.5" />
+        <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform onClick={() => setEditing(true)} aria-label="Edit link">
+          <EditPencil className="h-3 w-3" />
         </Button>
       </div>
     </div>
