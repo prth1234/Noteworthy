@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { FilePlus, Plus, Star } from "lucide-react";
+import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
 import type { Note, Tag } from "@/lib/types";
-import { fuzzyMatch } from "@/lib/utils";
-import { Dialog, DialogContent } from "./ui/dialog";
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
+import { cn, fuzzyMatch } from "@/lib/utils";
 
 interface PanelProps {
   notes: Note[];
@@ -17,29 +15,10 @@ interface PanelProps {
   onDismiss: () => void;
 }
 
-/** The palette body, shared by the in-app dialog and the floating window. */
 export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss }: PanelProps) {
   const [q, setQ] = useState("");
+  const [idx, setIdx] = useState(0);
   const trimmed = q.trim();
-
-  // ⌘N anywhere in the palette creates a blank page;
-  // ⇧⌘N creates one titled with the current query; Esc dismisses.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onDismiss();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        e.stopPropagation();
-        onNew(e.shiftKey ? q : "");
-        onDismiss();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [q, onNew, onDismiss]);
 
   const results = useMemo(() => {
     const query = q.trim();
@@ -53,82 +32,153 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
       const li = body.toLowerCase().indexOf(query.toLowerCase());
       if (titleHit || tagHit || li >= 0) {
         const snippet = li >= 0 ? body.slice(Math.max(0, li - 40), li + 90).trim() : "";
-        out.push({ note: n, score: (n.title.toLowerCase().startsWith(query.toLowerCase()) ? 0 : titleHit ? 1 : 2), snippet });
+        out.push({ note: n, score: n.title.toLowerCase().startsWith(query.toLowerCase()) ? 0 : titleHit ? 1 : 2, snippet });
       }
-      if (out.length >= 30) break;
+      if (out.length >= 25) break;
     }
     return out.sort((a, b) => a.score - b.score);
   }, [notes, q, tags]);
 
+  const totalItems = (trimmed ? 0 : 1) + results.length;
+  useEffect(() => setIdx(0), [q]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); onDismiss(); return; }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        e.stopPropagation();
+        onNew(e.shiftKey ? q : "");
+        onDismiss();
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setIdx((i) => Math.min(totalItems - 1, i + 1));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (!trimmed && idx === 0) {
+          onNew("");
+          onDismiss();
+        } else {
+          const item = results[trimmed ? idx : idx - 1];
+          if (item) {
+            onOpen(item.note.id);
+            onDismiss();
+          } else if (trimmed) {
+            onNew(trimmed);
+            onDismiss();
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [idx, onDismiss, onNew, onOpen, q, results, totalItems, trimmed]);
+
   return (
-    <Command label="Search notes" shouldFilter={false}>
-      <CommandInput value={q} onValueChange={setQ} placeholder="Search titles, content, tags…" autoFocus />
-      <CommandList className="min-h-[220px]">
+    <div className="flex flex-col">
+      <div className="flex items-center gap-2.5 border-b noto-border px-4 py-3">
+        <Search className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search notes…"
+          autoFocus
+          className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+        />
+      </div>
+
+      <div className="max-h-[340px] min-h-[200px] overflow-y-auto p-2">
         {trimmed ? (
-          // Typing: search existing notes (first match focused).
-          // Creation moves to explicit chips + shortcuts below.
-          <div className="flex flex-wrap gap-1.5 px-2 pb-1 pt-2">
+          <div className="mb-2 flex flex-wrap gap-1.5 px-1">
             <button
+              type="button"
               onClick={() => { onNew(""); onDismiss(); }}
-              className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:bg-accent"
+              className="flex items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
             >
-              <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-              New page
-              <kbd className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">⌘N</kbd>
+              <Plus className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
+              New note
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">⌘N</kbd>
             </button>
             <button
+              type="button"
               onClick={() => { onNew(trimmed); onDismiss(); }}
-              className="flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:bg-accent"
+              className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
             >
-              <FilePlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="max-w-[220px] truncate">
-                New <span className="text-muted-foreground">“{trimmed.length > 28 ? `${trimmed.slice(0, 28)}…` : trimmed}”</span>
-              </span>
-              <kbd className="shrink-0 rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">⇧⌘N</kbd>
+              <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+              <span className="max-w-[220px] truncate">New “{trimmed}”</span>
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">⇧⌘N</kbd>
             </button>
           </div>
         ) : (
-          <CommandGroup heading="Create">
-            <CommandItem
-              value="__new-page"
-              onSelect={() => { onNew(q); onDismiss(); }}
-              className="gap-2.5 px-3 py-2"
-            >
-              <FilePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="font-medium">New page</span>
-              <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">↵</kbd>
-            </CommandItem>
-          </CommandGroup>
+          <button
+            type="button"
+            onMouseEnter={() => setIdx(0)}
+            onClick={() => { onNew(""); onDismiss(); }}
+            className={cn(
+              "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
+              idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+            )}
+          >
+            <ComposeEditSquare className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+            <span className="flex-1 font-medium">New note</span>
+            <kbd className="font-mono text-[11px] text-[var(--noto-text-tertiary)]">↵</kbd>
+          </button>
         )}
-        <CommandGroup heading={q ? `Results (${results.length})` : "Recent"}>
-          {results.map(({ note, snippet }) => (
-            <CommandItem key={note.id} value={note.id}
-              onSelect={() => { onOpen(note.id); onDismiss(); }}
-              className="gap-2.5 px-3 py-2"
+
+        <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
+          {trimmed ? `Results (${results.length})` : "Recents"}
+        </div>
+
+        {results.map(({ note, snippet }, i) => {
+          const flat = trimmed ? i : i + 1;
+          const active = flat === idx;
+          return (
+            <button
+              key={note.id}
+              type="button"
+              onMouseEnter={() => setIdx(flat)}
+              onClick={() => { onOpen(note.id); onDismiss(); }}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
+                active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+              )}
             >
-              <NoteIcon id={tabIconId(note.icon, noteIconDefault, iconPlacement)} className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <NoteIcon id={tabIconId(note.icon, noteIconDefault, iconPlacement)} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate font-medium">{note.title || "Untitled"}</span>
-                  {note.favorite && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
+                  <span className="truncate text-[13.5px]">{note.title || "Untitled"}</span>
+                  {note.favorite && <StarFilled className="h-3 w-3 shrink-0 text-amber-400" />}
                 </span>
-                {snippet && <span className="block truncate text-xs text-muted-foreground">{snippet}</span>}
+                {snippet && <span className="block truncate text-xs text-[var(--noto-text-secondary)]">{snippet}</span>}
               </span>
               {(note.tags ?? []).slice(0, 2).map((t) => (
-                <span key={t} className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">#{tagDisplayName(t, tags)}</span>
+                <span key={t} className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 text-[10.5px] text-[var(--noto-text-secondary)]">
+                  {tagDisplayName(t, tags)}
+                </span>
               ))}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-      <div className="flex items-center gap-3 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-        <span><kbd className="rounded bg-muted px-1 font-mono">↑↓</kbd> navigate</span>
-        <span><kbd className="rounded bg-muted px-1 font-mono">↵</kbd> open</span>
-        <span><kbd className="rounded bg-muted px-1 font-mono">⌘N</kbd> blank page</span>
-        <span><kbd className="rounded bg-muted px-1 font-mono">⇧⌘N</kbd> titled page</span>
-        <span><kbd className="rounded bg-muted px-1 font-mono">esc</kbd> close</span>
+            </button>
+          );
+        })}
+
+        {trimmed && results.length === 0 && (
+          <div className="py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
+            No notes match “{trimmed}”
+          </div>
+        )}
       </div>
-    </Command>
+
+      <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
+        <span>↑↓ navigate</span>
+        <span>↵ open</span>
+        <span>⌘N new</span>
+        <span className="ml-auto">esc close</span>
+      </div>
+    </div>
   );
 }
 
@@ -138,11 +188,20 @@ interface Props extends Omit<PanelProps, "onDismiss"> {
 }
 
 export function SearchPalette({ open, onClose, ...panel }: Props) {
+  if (!open) return null;
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="top-[20%] max-w-xl translate-x-[-50%] translate-y-0 gap-0 overflow-hidden p-0 fade-enter" aria-label="Search notes">
-        {open && <SearchPanel {...panel} onDismiss={onClose} />}
-      </DialogContent>
-    </Dialog>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-[16vh] fade-enter"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="w-full max-w-[540px] overflow-hidden rounded-2xl border noto-border noto-elevated shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search notes"
+      >
+        <SearchPanel {...panel} onDismiss={onClose} />
+      </div>
+    </div>
   );
 }

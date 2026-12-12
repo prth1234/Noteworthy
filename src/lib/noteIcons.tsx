@@ -68,9 +68,13 @@ function isKnown(id: string): boolean {
 
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-/** Custom user-supplied emoji (stored raw, not in the registry). */
+/** Custom user-supplied emoji, image URL/data-URI, or explicit `custom:<glyph>`. */
+export function isCustomImage(id: string): boolean {
+  return /^https?:\/\/|^data:image\//i.test(id);
+}
+
 export function isCustomEmoji(id: string): boolean {
-  return !isKnown(id) && EMOJI_RE.test(id);
+  return !isKnown(id) && (EMOJI_RE.test(id) || id.startsWith("custom:") || isCustomImage(id));
 }
 
 function Glyph({ opt, className }: { opt: IconOption; className?: string }) {
@@ -86,10 +90,21 @@ function Glyph({ opt, className }: { opt: IconOption; className?: string }) {
 }
 
 export function NoteIcon({ id, className }: { id?: string | null; className?: string }) {
+  if (id && isCustomImage(id)) {
+    return (
+      <img
+        src={id}
+        alt=""
+        aria-hidden
+        className={cn("h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain", className)}
+      />
+    );
+  }
   if (id && isCustomEmoji(id)) {
+    const glyph = id.startsWith("custom:") ? id.slice(7) : id;
     return (
       <span className={cn("inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[13px] leading-none", className)}>
-        {id}
+        {glyph}
       </span>
     );
   }
