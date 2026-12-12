@@ -172,8 +172,12 @@ function AutoText({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const prevOverflow = el.style.overflow;
+    el.style.overflow = "hidden";
     el.style.height = "0px";
-    el.style.height = `${el.scrollHeight}px`;
+    const h = el.scrollHeight;
+    el.style.height = `${h}px`;
+    el.style.overflow = prevOverflow;
   }, [value, noWrap, style?.fontSize]);
   return (
     <textarea
@@ -191,9 +195,9 @@ function AutoText({
       onBlur={onBlur}
       onSelect={onSelect}
       className={cn(
-        "block w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
+        "block w-full resize-none overflow-y-hidden bg-transparent outline-none placeholder:text-muted-foreground/50",
         mono && "font-mono text-[0.85rem] leading-relaxed",
-        noWrap && "whitespace-pre overflow-x-auto",
+        noWrap && "no-scrollbar whitespace-pre overflow-x-auto",
         className,
       )}
     />
@@ -291,8 +295,17 @@ function BlockGlyph({ type }: { type: BlockType }) {
 /* ------------------------------------------------------------------ */
 /* Code block — minimal transparent bordered block, hover-only tools  */
 /* ------------------------------------------------------------------ */
-function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
-  block: Block; showNumbers: boolean; defaultSize: number;
+const CODE_HEIGHT_PRESETS = [
+  { value: 0, label: "Auto" },
+  { value: 120, label: "120px" },
+  { value: 180, label: "180px" },
+  { value: 260, label: "260px" },
+  { value: 380, label: "380px" },
+  { value: 520, label: "520px" },
+];
+
+function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
+  block: Block; showNumbers: boolean; defaultSize: number; defaultHeight: number;
   hint: string | undefined; onFocus: () => void; onBlur: () => void;
   onPatch: (p: Partial<Block>) => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
@@ -300,13 +313,31 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
 }) {
   const [copied, setCopied] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  const [heightOpen, setHeightOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const wrapped = !!block.wrap;
   const lang = block.language ?? "text";
   const size = Math.min(18, Math.max(10, block.codeSize ?? defaultSize));
+  const targetHeight = block.codeHeight !== undefined ? block.codeHeight : defaultHeight;
   const copy = async () => {
     try { await navigator.clipboard.writeText(block.text); } catch { /* clipboard unavailable */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
+  };
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = bodyRef.current?.getBoundingClientRect().height ?? (targetHeight || 160);
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.max(64, Math.min(800, Math.round(startH + (ev.clientY - startY))));
+      onPatch({ codeHeight: next });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
   return (
     <div className="group/code relative my-1.5 rounded-lg border noto-border bg-transparent">
@@ -314,7 +345,7 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
       <div
         className={cn(
           "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 shadow-sm backdrop-blur-md transition-opacity",
-          langOpen || copied
+          langOpen || heightOpen || copied
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100",
         )}
@@ -336,6 +367,28 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
                 <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
                   <span>{l}</span>
                   {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                </span>
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu>
+        <Menu onOpen={() => setHeightOpen(true)} onClose={() => setHeightOpen(false)}>
+          <Menu.Trigger>
+            <button
+              type="button"
+              className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              title="Code block height"
+            >
+              <span>{targetHeight > 0 ? `${targetHeight}px` : "Auto"}</span>
+              <ChevronDown className="h-2.5 w-2.5 opacity-70" />
+            </button>
+          </Menu.Trigger>
+          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={116}>
+            {CODE_HEIGHT_PRESETS.map((opt) => (
+              <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
+                <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                  <span>{opt.label}</span>
+                  {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
                 </span>
               </Menu.Item>
             ))}
@@ -373,14 +426,18 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
         </button>
       </div>
 
-      <div className="flex py-2.5">
+      <div
+        ref={bodyRef}
+        className={cn("flex p-3.5", targetHeight > 0 && "overflow-y-auto")}
+        style={targetHeight > 0 ? { height: targetHeight } : undefined}
+      >
         {showNumbers && (
           <div
             className="select-none pr-3 text-right font-mono text-[var(--noto-text-tertiary)]"
             style={{ fontSize: size, lineHeight: 1.65 }}
             aria-hidden
           >
-            {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-8">{i + 1}</div>)}
+            {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-6">{i + 1}</div>)}
           </div>
         )}
         <AutoText
@@ -402,9 +459,19 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
           }}
-          className="code-scroll flex-1 px-3.5 text-[var(--noto-text)]"
+          className="flex-1 text-[var(--noto-text)]"
           placeholder={hint}
         />
+      </div>
+
+      {/* Subtle bottom drag handle to resize height (double-click resets to Auto) */}
+      <div
+        onMouseDown={startResize}
+        onDoubleClick={() => onPatch({ codeHeight: 0 })}
+        title="Drag to resize height (double-click to auto-fit)"
+        className="absolute inset-x-4 -bottom-1 h-2 cursor-ns-resize opacity-0 transition-opacity group-hover/code:opacity-100"
+      >
+        <div className="mx-auto mt-0.5 h-[2px] w-8 rounded-full bg-[var(--noto-border-strong)]" />
       </div>
     </div>
   );
@@ -1669,7 +1736,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               </div>
             )}
             {b.type === "code" && (
-              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
+              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} defaultHeight={settings.codeBlockHeight ?? 0} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
             )}
             {b.type === "html" && (
               <div className="overflow-hidden rounded-xl border noto-border">
