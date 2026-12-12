@@ -161,6 +161,27 @@
   font-size: 0.86em;
 }
 
+.noto-copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--noto-border);
+  background: var(--noto-hover);
+}
+[data-copy-btn] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--noto-text-secondary);
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity 120ms, color 120ms;
+}
+[data-copy-btn]:hover { opacity: 1; color: var(--noto-text); }
+[data-copy-btn][data-copied="1"] { opacity: 1; color: var(--noto-text); }
+
 html.quick,
 html.quick body,
 html.quick #root {

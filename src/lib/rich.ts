@@ -82,7 +82,8 @@ export function normalizeStyleSpans(s: string): string {
 
 export function htmlToMarkdown(html: string): string {
   let s = html;
-  // 0. Normalize: drop every attribute except href / style / data-math, so
+  s = s.replace(/<button\b[^>]*data-copy-btn="1"[^>]*>[\s\S]*?<\/button>/gi, "");
+  // 0. Normalize: drop every attribute except href / style / data-math / data-copy, so
   //    browser- and renderer-added classes never leak into storage.
   s = s.replace(/<([a-z][a-z0-9]*)\b([^>]*)>/gi, (_m, tag: string, attrs: string) => {
     const t = tag.toLowerCase();
@@ -91,7 +92,10 @@ export function htmlToMarkdown(html: string): string {
       return x ? ` ${x[0]}` : "";
     };
     if (t === "a") return `<a${attr(/\bhref="[^"]*"/i)}>`;
-    if (t === "span") return `<span${attr(/\bstyle="[^"]*"/i)}${/data-math="1"/i.test(attrs) ? ' data-math="1"' : ""}>`;
+    if (t === "span") {
+      const extra = /data-math="1"/i.test(attrs) ? ' data-math="1"' : /data-copy="1"/i.test(attrs) ? ' data-copy="1"' : /data-copy-val="1"/i.test(attrs) ? ' data-copy-val="1"' : "";
+      return `<span${attr(/\bstyle="[^"]*"/i)}${extra}>`;
+    }
     return `<${t}>`;
   });
   s = s.replace(/<\/(div|p|li|h[1-6]|blockquote|ul|ol)>/gi, () => "\n");
@@ -106,6 +110,8 @@ export function htmlToMarkdown(html: string): string {
   s = s.replace(/<(s|del|strike)>(.*?)<\/\1>/gis, (_m, _t, inner: string) => `~~${inner}~~`);
   s = s.replace(/<code>(.*?)<\/code>/gis, (_m, inner: string) => `\`${inner}\``);
   s = s.replace(/<span data-math="1">(.*?)<\/span>/gis, (_m, inner: string) => `$${inner}$`);
+  s = s.replace(/<span data-copy-val="1">(.*?)<\/span>/gis, (_m, inner: string) => inner);
+  s = s.replace(/<span data-copy="1">(.*?)<\/span>/gis, (_m, inner: string) => `<copy>${inner}</copy>`);
   // Renderer equation spans (serif-styled) fold back to $…$ too.
   s = s.replace(/<span style="[^"]*Georgia[^"]*">(.*?)<\/span>/gis, (_m, inner: string) => `$${inner}$`);
   s = s.replace(/<font color="([^"]*)">(.*?)<\/font>/gis, (_m, color: string, inner: string) => `<span style="color:${color}">${inner}</span>`);
@@ -119,7 +125,7 @@ export function htmlToMarkdown(html: string): string {
     kept.push(m);
     return `\uE000${kept.length - 1}\uE000`;
   });
-  s = s.replace(/<(?!\/?u\b)[^>]+>/g, () => "");
+  s = s.replace(/<(?!\/?(?:u|copy)\b)[^>]+>/g, () => "");
   s = kept.reduce((acc, k, i) => acc.split(`\uE000${i}\uE000`).join(k), s);
   s = decodeEntities(s);
   s = s.replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");

@@ -4,7 +4,7 @@
  */
 export type InlineKind =
   | "bold" | "italic" | "underline" | "strike"
-  | "code" | "equation" | "color" | "bg" | "clear";
+  | "code" | "equation" | "copy" | "color" | "bg" | "clear";
 
 export function inlineWrap(kind: InlineKind, arg?: string): [string, string] | null {
   switch (kind) {
@@ -14,6 +14,7 @@ export function inlineWrap(kind: InlineKind, arg?: string): [string, string] | n
     case "strike": return ["~~", "~~"];
     case "code": return ["`", "`"];
     case "equation": return ["$", "$"];
+    case "copy": return ["<copy>", "</copy>"];
     case "color": return arg ? [`<span style="color:${arg}">`, "</span>"] : null;
     case "bg": return arg ? [`<span style="background:${arg}">`, "</span>"] : null;
     default: return null;
@@ -30,6 +31,7 @@ export function clearInline(text: string, start: number, end: number) {
     .replace(/~~(.+?)~~/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/<u>(.*?)<\/u>/g, "$1")
+    .replace(/<copy>(.*?)<\/copy>/g, "$1")
     .replace(/<span[^>]*>(.*?)<\/span>/g, "$1")
     .replace(EQUATION_RE, "$1")
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;!?]|$)/g, "$1$2");

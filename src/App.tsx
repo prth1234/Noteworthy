@@ -467,6 +467,11 @@ export default function App() {
             favPosition={settings.favPosition}
             noteSort={settings.noteSort}
             onTogglePin={store.togglePin}
+            editorWidth={settings.editorWidth}
+            onToggleWide={store.setNoteWide}
+            onDuplicate={store.duplicateNote}
+            onCopyMarkdown={(n) => void copyLinkText("Markdown", blocksToMarkdown(n.title, n.blocks))}
+            onRefresh={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}
             onAddTag={store.addTag}
             onToggleNoteTag={store.toggleNoteTag}
           />
@@ -529,6 +534,15 @@ export default function App() {
             <Menu.Content side="bottom" align="end" sideOffset={5} minWidth={162}>
               {activeNote && (
                 <>
+                  <Menu.Item onSelect={() => store.toggleFavorite(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      {activeNote.favorite
+                        ? <HeartFilled className="h-3 w-3 shrink-0 text-amber-400" />
+                        : <Heart className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
+                      <span className="flex-1">{activeNote.favorite ? "Unfavorite" : "Favorite"}</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">F</span>
+                    </span>
+                  </Menu.Item>
                   <Menu.Item onSelect={() => store.togglePin(activeNote.id)}>
                     <span className="flex w-full items-center gap-2 text-[11.5px]">
                       {activeNote.pinned
@@ -538,13 +552,16 @@ export default function App() {
                       <span className="text-[10px] text-[var(--noto-text-tertiary)]">P</span>
                     </span>
                   </Menu.Item>
-                  <Menu.Item onSelect={() => store.toggleFavorite(activeNote.id)}>
+                  <Menu.Item onSelect={() => {
+                    const curWide = activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide";
+                    store.setNoteWide(activeNote.id, !curWide);
+                  }}>
                     <span className="flex w-full items-center gap-2 text-[11.5px]">
-                      {activeNote.favorite
-                        ? <HeartFilled className="h-3 w-3 shrink-0 text-amber-400" />
-                        : <Heart className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
-                      <span className="flex-1">{activeNote.favorite ? "Unfavorite" : "Favorite"}</span>
-                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">F</span>
+                      <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                      <span className="flex-1">Wide page</span>
+                      {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide") && (
+                        <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                      )}
                     </span>
                   </Menu.Item>
                   <Menu.Item onSelect={() => store.duplicateNote(activeNote.id)}>
@@ -571,23 +588,8 @@ export default function App() {
                       <span className="text-[10px] text-[var(--noto-text-tertiary)]">E</span>
                     </span>
                   </Menu.Item>
-                  <Menu.Item onSelect={() => deleteNote(activeNote.id)}>
-                    <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
-                      <Trash className="h-3 w-3 shrink-0" />
-                      <span className="flex-1">Delete</span>
-                    </span>
-                  </Menu.Item>
-                  <Menu.Separator />
                 </>
               )}
-              <Menu.Item onSelect={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}>
-                <span className="flex w-full items-center gap-2 text-[11.5px]">
-                  <RotateCcw className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                  <span className="flex-1">Refresh</span>
-                  <span className="text-[10px] text-[var(--noto-text-tertiary)]">R</span>
-                </span>
-              </Menu.Item>
-              <Menu.Separator />
               <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
                   <Grid className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
@@ -597,29 +599,26 @@ export default function App() {
                     : <span className="text-[10px] text-[var(--noto-text-tertiary)]">T</span>}
                 </span>
               </Menu.Item>
-              {activeNote && (
-                <Menu.Item onSelect={() => {
-                  const curWide = activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide";
-                  store.setNoteWide(activeNote.id, !curWide);
-                }}>
-                  <span className="flex w-full items-center gap-2 text-[11.5px]">
-                    <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                    <span className="flex-1">Wide page (this note)</span>
-                    {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide") && (
-                      <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                    )}
-                  </span>
-                </Menu.Item>
-              )}
-              <Menu.Item onSelect={() => store.setSettings({ editorWidth: settings.editorWidth === "wide" ? "comfortable" : "wide" })}>
+              <Menu.Separator />
+              <Menu.Item onSelect={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}>
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
-                  <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                  <span className="flex-1">Wide default (all notes)</span>
-                  {settings.editorWidth === "wide"
-                    ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                    : <span className="text-[10px] text-[var(--noto-text-tertiary)]">W</span>}
+                  <RotateCcw className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                  <span className="flex-1">Refresh</span>
+                  <span className="text-[10px] text-[var(--noto-text-tertiary)]">R</span>
                 </span>
               </Menu.Item>
+              {activeNote && (
+                <>
+                  <Menu.Separator />
+                  <Menu.Item onSelect={() => deleteNote(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
+                      <Trash className="h-3 w-3 shrink-0" />
+                      <span className="flex-1">Delete</span>
+                      <span className="text-[10px] opacity-70">⌘⌫</span>
+                    </span>
+                  </Menu.Item>
+                </>
+              )}
             </Menu.Content>
           </Menu>
           <Tooltip content={tip("New / open note", "⌘K")} side="bottom" compact>

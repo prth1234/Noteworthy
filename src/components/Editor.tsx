@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, BookBookmark, Check, ChevronDown, Code, Copy,
-  DotsVertical, FileCode, ImageSquare, InfoCircle, Link,
+  FileCode, ImageSquare, InfoCircle, Link,
   Minus, Plus, Quote, SquareCheckCheckboxChecked, TableCellsFilled,
   Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
+import { PiDotsSixVertical } from "react-icons/pi";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
-import { blocksToMarkdown, codeListKey, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
+import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
@@ -488,22 +489,32 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
 /* Table block — clean borderless ChatGPT horizontal-rule table        */
 /* ------------------------------------------------------------------ */
 function TableCell({
-  value, placeholder, bold, onChange,
+  value, placeholder, bold, onChange, onSelectChange,
 }: {
   value: string;
   placeholder: string;
   bold?: boolean;
   onChange: (v: string) => void;
+  onSelectChange?: (sel: { value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const cleanVal = value.replace(/<\/?copy>/g, "");
+  const reportSel = (inp: HTMLInputElement) => {
+    const s = inp.selectionStart ?? 0;
+    const e = inp.selectionEnd ?? 0;
+    if (s === e) { onSelectChange?.(null); return; }
+    const r = inp.getBoundingClientRect();
+    onSelectChange?.({ value: inp.value, start: s, end: e, x: r.left + Math.min(r.width / 2, 100), y: r.top, onChange });
+  };
   return (
-    <div className="relative">
+    <div className="group/cell relative">
       {editing ? (
         <>
           <div
             aria-hidden
             className={cn(
-              "invisible min-h-[20px] whitespace-pre-wrap break-words leading-snug",
+              "invisible min-h-[20px] whitespace-pre-wrap break-words pr-5 leading-snug",
               bold && "font-semibold",
             )}
           >
@@ -512,31 +523,61 @@ function TableCell({
           <input
             autoFocus
             value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onBlur={() => setEditing(false)}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditing(false); }}
-            className={cn("absolute inset-0 h-full w-full min-w-0 border-0 bg-transparent p-0 leading-snug text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
+            onChange={(e) => { onChange(e.target.value); reportSel(e.target); }}
+            onSelect={(e) => reportSel(e.currentTarget)}
+            onMouseUp={(e) => reportSel(e.currentTarget)}
+            onKeyUp={(e) => reportSel(e.currentTarget)}
+            onBlur={() => { setEditing(false); onSelectChange?.(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { setEditing(false); onSelectChange?.(null); } }}
+            className={cn("absolute inset-0 h-full w-full min-w-0 border-0 bg-transparent p-0 pr-5 font-[inherit] text-[13px] leading-snug text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
             placeholder={placeholder}
           />
         </>
       ) : (
-        <div
-          tabIndex={0}
-          onClick={() => setEditing(true)}
-          onFocus={() => setEditing(true)}
-          className={cn(
-            "min-h-[20px] cursor-text whitespace-pre-wrap break-words leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
-            bold && "font-semibold",
-            !value && "text-[var(--noto-text-tertiary)]",
+        <>
+          <div
+            tabIndex={0}
+            onClick={() => setEditing(true)}
+            onFocus={() => setEditing(true)}
+            className={cn(
+              "min-h-[20px] cursor-text whitespace-pre-wrap break-words pr-5 leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
+              bold && "font-semibold",
+              !value && "text-[var(--noto-text-tertiary)]",
+            )}
+            dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
+          />
+          {cleanVal.trim() !== "" && !value.includes("<copy>") && (
+            <button
+              type="button"
+              title="Copy cell"
+              aria-label="Copy cell"
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                void navigator.clipboard?.writeText(cleanVal);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+                toast("Copied");
+              }}
+              className="absolute right-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[var(--noto-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] group-hover/cell:opacity-100"
+            >
+              {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+            </button>
           )}
-          dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
-        />
+        </>
       )}
     </div>
   );
 }
 
-function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Block>) => void }) {
+function TableBlock({
+  block, onPatch, onCellSelect,
+}: {
+  block: Block;
+  onPatch: (p: Partial<Block>) => void;
+  onCellSelect?: (sel: { value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null) => void;
+}) {
   const t = block.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
   const setCell = (r: number, c: number, v: string) => {
@@ -552,7 +593,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
           <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
               <th key={c} className={cn("min-w-[110px] noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)]", c < t.headers.length - 1 && "border-r")}>
-                <TableCell value={h} placeholder={`Column ${c + 1}`} bold onChange={(v) => setHeader(c, v)} />
+                <TableCell value={h} placeholder={`Column ${c + 1}`} bold onChange={(v) => setHeader(c, v)} onSelectChange={onCellSelect} />
               </th>
             ))}
             <th className="w-7 px-1.5 py-2 text-right align-top">
@@ -572,7 +613,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
             <tr key={r} className="group/row">
               {row.map((cell, c) => (
                 <td key={c} className={cn("min-w-[110px] noto-border px-3 py-2 align-top", c < row.length - 1 && "border-r")}>
-                  <TableCell value={cell} placeholder="—" onChange={(v) => setCell(r, c, v)} />
+                  <TableCell value={cell} placeholder="—" onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
                 </td>
               ))}
               <td className="w-7 text-right">
@@ -591,7 +632,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
         </table>
       </div>
       <div className="pointer-events-none absolute -bottom-6 left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
-        <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
+        <Button color="secondary" variant="ghost" size="2xs" pill onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
           +
         </Button>
         {t.headers.length > 1 && (
@@ -599,7 +640,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
             color="secondary"
             variant="ghost"
             size="2xs"
-            pill={false}
+            pill
             onClick={() => set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}
           >
             − Col
@@ -622,6 +663,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
+  const [cellSel, setCellSel] = useState<{ value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null>(null);
   // Multi-block selection range (inclusive indices). Covers both mouse drag
   // across blocks and layered ⌘A (whole page = { anchor: 0, focus: len - 1 }).
   const [blockSel, setBlockSel] = useState<{ anchor: number; focus: number } | null>(null);
@@ -1523,6 +1565,24 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       } catch {
         /* noop */
       }
+    } else if (kind === "copy") {
+      const s = window.getSelection();
+      if (!s || s.rangeCount === 0) return;
+      const anchorEl = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+      const existing = anchorEl?.closest?.("[data-copy='1']") as HTMLElement | null;
+      if (existing && el.contains(existing)) {
+        const plain = existing.querySelector("[data-copy-val]")?.textContent ?? existing.textContent ?? "";
+        existing.replaceWith(document.createTextNode(plain));
+        return;
+      }
+      const t = s.toString();
+      if (!t) return;
+      const tag = `<span data-copy="1" class="noto-copy-chip"><span data-copy-val="1">${escapeHtml(t)}</span><button type="button" data-copy-btn="1" contenteditable="false" title="Copy" aria-label="Copy">${COPY_ICON_SVG}</button></span>`;
+      try {
+        document.execCommand("insertHTML", false, tag);
+      } catch {
+        /* noop */
+      }
     } else if (kind === "color" || kind === "bg") {
       // Unwrap existing color spans first so re-coloring never nests.
       const s = window.getSelection();
@@ -1800,6 +1860,23 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       tabIndex={-1}
       className={cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", widthCls)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
+      onClickCapture={(e) => {
+        const btn = (e.target as HTMLElement | null)?.closest?.("[data-copy-btn]") as HTMLElement | null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const val = btn.closest("[data-copy='1']")?.querySelector("[data-copy-val]")?.textContent ?? "";
+        if (val) {
+          void writeClipboard(val);
+          btn.setAttribute("data-copied", "1");
+          btn.innerHTML = CHECK_ICON_SVG;
+          setTimeout(() => {
+            btn.removeAttribute("data-copied");
+            btn.innerHTML = COPY_ICON_SVG;
+          }, 1500);
+          toast("Copied");
+        }
+      }}
       onKeyDown={(e) => {
         const mod = e.metaKey || e.ctrlKey;
         if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
@@ -1812,6 +1889,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         }
       }}
       onMouseDown={(e) => {
+        if ((e.target as HTMLElement | null)?.closest?.("[data-copy-btn]")) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (e.button !== 0) return;
         const t = e.target as HTMLElement | null;
         if (t?.closest("button, [role='menuitem'], [role='checkbox'], [role='option'], .slash-menu")) return;
@@ -1845,6 +1927,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           }
         }}
         placeholder="Untitled"
+        style={{ fontSize: `${settings.titleFontSize ?? 32}px` }}
         className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]/55"
       />
       {blocks.map((b, idx) => {
@@ -1876,7 +1959,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           <div className={cn("absolute -left-11 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
-              className="rounded p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              className="rounded-full p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
               title="Add block below"
               onClick={() => insertAfter(b.id, () => emptyBlock())}
             >
@@ -1886,10 +1969,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               <Menu.Trigger>
                 <button
                   type="button"
-                  className="rounded p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  className="rounded-full p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                   title="Block menu"
                 >
-                  <DotsVertical className="h-3.5 w-3.5" />
+                  <PiDotsSixVertical className="h-3.5 w-3.5" />
                 </button>
               </Menu.Trigger>
               <Menu.Content align="start" minWidth={190} maxHeight={340}>
@@ -1907,6 +1990,19 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                 <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table }))}>
                   <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> Duplicate</span>
                 </Menu.Item>
+                {TEXT_BLOCK_TYPES.has(b.type) && b.text.trim() !== "" && (
+                  <Menu.Item onSelect={() => {
+                    const has = b.text.includes("<copy>");
+                    const nextText = has ? b.text.replace(/<\/?copy>/g, "") : `<copy>${b.text}</copy>`;
+                    patchBlock(b.id, { text: nextText });
+                    requestAnimationFrame(() => {
+                      const el = richRefs.current.get(b.id);
+                      if (el) el.innerHTML = renderInline(nextText);
+                    });
+                  }}>
+                    <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> {b.text.includes("<copy>") ? "Remove copyable" : "Make copyable"}</span>
+                  </Menu.Item>
+                )}
                 <Menu.Item onSelect={() => {
                   const i = blocks.findIndex((x) => x.id === b.id);
                   if (i > 0) {
@@ -2043,7 +2139,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   className="min-h-[80px] w-full border-t noto-border bg-white" />
               </div>
             )}
-            {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} />}
+            {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
             {b.type === "bookmark" && (
               <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
             )}
@@ -2087,6 +2183,25 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         </div>
         );
       })}
+      {cellSel && !sel && !blockSel && (
+        <FormatMenu
+          x={cellSel.x} y={cellSel.y} blockType="paragraph"
+          onAction={(kind, arg) => {
+            if (kind === "clear") {
+              const res = clearInline(cellSel.value, cellSel.start, cellSel.end);
+              cellSel.onChange(res.text);
+              setCellSel(null);
+              return;
+            }
+            const wrap = inlineWrap(kind, arg);
+            if (!wrap) return;
+            const res = toggleWrap(cellSel.value, cellSel.start, cellSel.end, wrap[0], wrap[1]);
+            cellSel.onChange(res.text);
+            setCellSel((prev) => prev ? { ...prev, value: res.text, start: res.start, end: res.end } : null);
+          }}
+          onTurnInto={() => {}}
+        />
+      )}
       {sel && !blockSel && (() => {
         const b = blocks.find((x) => x.id === sel.blockId);
         if (!b || b.text.slice(sel.start, sel.end).length === 0) return null;
