@@ -25,12 +25,12 @@
 }
 
 [data-theme="dark"] {
-  --noto-sidebar: #1b1b1b;
+  --noto-sidebar: #171717;
   --noto-canvas: #111111;
   --noto-elevated: #1e1e1e;
   --noto-surface: #262626;
-  --noto-hover: rgba(255, 255, 255, 0.055);
-  --noto-active: rgba(255, 255, 255, 0.095);
+  --noto-hover: rgba(255, 255, 255, 0.05);
+  --noto-active: rgba(255, 255, 255, 0.08);
   --noto-border: rgba(255, 255, 255, 0.075);
   --noto-border-strong: rgba(255, 255, 255, 0.14);
   --noto-code: #181818;
@@ -42,7 +42,7 @@
 
 /* 16 Theme overrides */
 [data-noto-theme="dark-graphite"] {
-  --noto-sidebar: #1b1b1b; --noto-canvas: #111111; --noto-elevated: #1e1e1e; --noto-code: #181818;
+  --noto-sidebar: #171717; --noto-canvas: #111111; --noto-elevated: #1e1e1e; --noto-code: #181818;
 }
 [data-noto-theme="pure-dark"] {
   --noto-sidebar: #000000; --noto-canvas: #0a0a0a; --noto-elevated: #141414; --noto-code: #121212;
@@ -102,9 +102,15 @@
     background: var(--noto-canvas);
     color: var(--noto-text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+    font-weight: 500;
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  b,
+  strong {
+    font-weight: 700;
   }
 
   ::selection {
@@ -188,20 +194,27 @@ html.quick #root {
   min-height: 23px;
 }
 
-[data-theme="dark"] [data-radix-popper-content-wrapper] [role="menu"] {
-  background: rgba(28, 28, 28, 0.82) !important;
+[data-theme="dark"] [data-radix-popper-content-wrapper] [role="menu"],
+[data-theme="dark"] [data-radix-popper-content-wrapper] [role="listbox"] {
+  background: rgba(28, 28, 28, 0.86) !important;
   backdrop-filter: blur(24px) saturate(150%);
   -webkit-backdrop-filter: blur(24px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52) !important;
 }
 
-[data-theme="light"] [data-radix-popper-content-wrapper] [role="menu"] {
-  background: rgba(255, 255, 255, 0.84) !important;
+[data-theme="light"] [data-radix-popper-content-wrapper] [role="menu"],
+[data-theme="light"] [data-radix-popper-content-wrapper] [role="listbox"] {
+  background: rgba(255, 255, 255, 0.88) !important;
   backdrop-filter: blur(24px) saturate(150%);
   -webkit-backdrop-filter: blur(24px) saturate(150%);
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12) !important;
+}
+
+[data-radix-popper-content-wrapper] [role="option"] {
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 /* ChatGPT-style dark pill tooltips */

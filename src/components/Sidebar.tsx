@@ -40,10 +40,10 @@ interface Props {
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
-  ultra: "px-2.5 py-1 text-[12.5px]",
-  compact: "px-2.5 py-1.5 text-[13px]",
-  comfortable: "px-2.5 py-[7px] text-[13.5px]",
-  spacious: "px-2.5 py-2.5 text-[14px]",
+  ultra: "h-[26px] px-2.5 text-[13px]",
+  compact: "h-[29px] px-2.5 text-[13.5px]",
+  comfortable: "h-[32px] px-2.5 text-[13.5px]",
+  spacious: "h-[38px] px-2.5 text-[14px]",
 };
 
 const isMac =
@@ -116,14 +116,14 @@ export function Sidebar(p: Props) {
 
   const navBtn = (active: boolean) =>
     cn(
-      "flex w-full items-center gap-2 rounded-lg px-2.5 py-[5px] text-[12.5px] leading-tight transition-colors",
+      "flex h-[27px] w-full items-center gap-2 rounded-lg px-2.5 text-[13.5px] leading-none transition-colors",
       active
         ? "bg-[var(--noto-active)] font-medium text-[var(--noto-text)]"
         : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
     );
 
   return (
-    <div className="noto-sidebar relative flex h-full w-full flex-col overflow-hidden border-r noto-border select-none">
+    <div className="noto-sidebar relative flex h-full w-full flex-col overflow-hidden select-none">
       {/* Top ChatGPT-style quick actions */}
       <div className="space-y-px px-2.5 pt-0.5 pb-1.5">
         <button type="button" onClick={p.onNew} className={navBtn(false)}>

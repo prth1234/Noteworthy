@@ -266,7 +266,7 @@ export function SettingsDialog(p: Props) {
         </aside>
 
         {/* Content pane with quiet top-right close button */}
-        <div ref={scrollRef} className="noto-canvas relative min-h-0 flex-1 overflow-y-auto px-7 py-5">
+        <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-7 py-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
             <Button color="secondary" variant="ghost" size="xs" pill={false} uniform onClick={p.onClose} aria-label="Close settings">
@@ -310,7 +310,7 @@ export function SettingsDialog(p: Props) {
                           type="button"
                           onClick={() => pickTheme(t.id)}
                           className={cn(
-                            "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
+                            "flex min-w-0 items-center gap-2 overflow-hidden rounded-lg border px-2 py-1.5 text-left transition-colors",
                             active
                               ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)]"
                               : "border-[var(--noto-border)] hover:bg-[var(--noto-hover)]",
@@ -335,7 +335,7 @@ export function SettingsDialog(p: Props) {
                 </div>
 
                 <Row label="Font" description="System SF Pro by default; web fonts load on demand.">
-                  <div className="w-44">
+                  <div className="w-52">
                     <Select
                       size="sm"
                       value={s.font}

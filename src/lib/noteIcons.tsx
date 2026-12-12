@@ -2,7 +2,8 @@ import type { ComponentType } from "react";
 import {
   FileText, StickyNote, NotebookPen, BookOpen, Layers, Hash,
   Sparkles, Zap, Rocket, Ghost, Crown, Gem, Coffee, Palette, Leaf,
-  Star, Heart, Bookmark, Flame, ThumbsUp,
+  Star, Heart, Bookmark, Flame, ThumbsUp, Folder, Code2, Terminal,
+  Compass, Lightbulb, Moon, Award, Flag, Pin,
 } from "lucide-react";
 import { RiAppsLine } from "react-icons/ri";
 import { GoDot } from "react-icons/go";
@@ -26,26 +27,23 @@ export const NOTE_ICONS: IconOption[] = [
   { id: "pen", label: "Pen", Icon: NotebookPen },
   { id: "book", label: "Book", Icon: BookOpen },
   { id: "layers", label: "Layers", Icon: Layers },
+  { id: "folder", label: "Folder", Icon: Folder },
   { id: "hash", label: "Hash", Icon: Hash },
+  { id: "code", label: "Code", Icon: Code2 },
+  { id: "terminal", label: "Terminal", Icon: Terminal },
   { id: "sparkles", label: "Sparkles", Icon: Sparkles },
   { id: "zap", label: "Zap", Icon: Zap },
+  { id: "fire", label: "Flame", Icon: Flame },
+  { id: "bulb", label: "Idea", Icon: Lightbulb },
   { id: "rocket", label: "Rocket", Icon: Rocket },
+  { id: "compass", label: "Compass", Icon: Compass },
   { id: "ghost", label: "Ghost", Icon: Ghost },
   { id: "crown", label: "Crown", Icon: Crown },
   { id: "gem", label: "Gem", Icon: Gem },
   { id: "coffee", label: "Coffee", Icon: Coffee },
   { id: "palette", label: "Palette", Icon: Palette },
   { id: "leaf", label: "Leaf", Icon: Leaf },
-  { id: "memo", label: "Memo", emoji: "📝" },
-  { id: "e-sparkles", label: "Sparkles", emoji: "✨" },
-  { id: "fire", label: "Fire", emoji: "🔥" },
-  { id: "bulb", label: "Idea", emoji: "💡" },
-  { id: "pin", label: "Pin", emoji: "📌" },
-  { id: "target", label: "Target", emoji: "🎯" },
-  { id: "e-rocket", label: "Rocket", emoji: "🚀" },
-  { id: "moon", label: "Moon", emoji: "🌙" },
-  { id: "brain", label: "Brain", emoji: "🧠" },
-  { id: "books", label: "Books", emoji: "📚" },
+  { id: "moon", label: "Moon", Icon: Moon },
 ];
 
 /** Favorite mark, user-swappable in Settings → Appearance. */
@@ -53,13 +51,12 @@ export const FAV_ICONS: IconOption[] = [
   { id: "heart", label: "Heart", Icon: Heart },
   { id: "star", label: "Star", Icon: Star },
   { id: "bookmark", label: "Bookmark", Icon: Bookmark },
+  { id: "pin", label: "Pin", Icon: Pin },
   { id: "flame", label: "Flame", Icon: Flame },
   { id: "thumbs", label: "Thumbs up", Icon: ThumbsUp },
   { id: "sparkles", label: "Sparkles", Icon: Sparkles },
-  { id: "e-heart", label: "Heart", emoji: "❤️" },
-  { id: "e-star", label: "Star", emoji: "⭐" },
-  { id: "e-fire", label: "Fire", emoji: "🔥" },
-  { id: "e-purple", label: "Purple heart", emoji: "💜" },
+  { id: "award", label: "Award", Icon: Award },
+  { id: "flag", label: "Flag", Icon: Flag },
 ];
 
 function isKnown(id: string): boolean {

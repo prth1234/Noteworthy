@@ -8,6 +8,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { Toaster, toast } from "sonner";
+import { GrCommand } from "react-icons/gr";
 import { useStore } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
@@ -402,7 +403,7 @@ export default function App() {
   if (isQuick) return <QuickSearch />;
 
   return (
-    <div className="noto-canvas flex h-full overflow-hidden text-[var(--noto-text)]">
+    <div className={cn("flex h-full overflow-hidden text-[var(--noto-text)]", sidebarOpen ? "noto-sidebar" : "noto-canvas")}>
       {/* Unified full-height ChatGPT-style sidebar panel */}
       <div
         className="noto-sidebar flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out"
@@ -411,10 +412,7 @@ export default function App() {
       >
         <div
           data-tauri-drag-region
-          className={cn(
-            "flex h-10 shrink-0 select-none items-center pr-2.5",
-            sidebarOpen && "border-r noto-border",
-          )}
+          className="flex h-10 shrink-0 select-none items-center pr-2.5"
         >
           <span data-tauri-drag-region className="w-[78px] shrink-0" />
           {sidebarOpen && (
@@ -429,7 +427,7 @@ export default function App() {
           )}
         </div>
         {sidebarOpen && (
-          <div className="flex items-center justify-between border-r noto-border px-4 pb-2.5 pt-1 select-none">
+          <div className="flex items-center justify-between px-4 pb-3 pt-2.5 select-none">
             <span className="text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]">
               Noteworthy
             </span>
@@ -466,7 +464,7 @@ export default function App() {
       </div>
 
       {/* Main canvas */}
-      <main className="noto-canvas flex min-w-0 flex-1 flex-col">
+      <main className={cn("noto-canvas flex min-w-0 flex-1 flex-col overflow-hidden", sidebarOpen && "rounded-l-[14px]")}>
         <header
           id="titlebar"
           data-tauri-drag-region
@@ -609,20 +607,34 @@ export default function App() {
               onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
             />
           ) : (
-            <div className="flex min-h-full flex-1 items-center justify-center px-8 py-16 fade-enter">
-              <div className="flex flex-col items-center gap-4 text-center">
-                <h1 className="text-xl font-semibold tracking-tight text-[var(--noto-text)]">Noteworthy</h1>
-                <div className="flex items-center gap-2">
-                  <Button color="primary" variant="solid" size="sm" onClick={newNote}>
-                    <ComposeEditSquare className="h-4 w-4" /> New note
-                  </Button>
-                  <Button color="secondary" variant="soft" size="sm" onClick={() => setPalette(true)}>
-                    <Search className="h-4 w-4" /> Search
-                  </Button>
-                  <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setSettingsOpen(true)} aria-label="Settings">
-                    <SettingsCog className="h-4 w-4" />
-                  </Button>
-                </div>
+            <div className="flex min-h-full flex-1 flex-col items-center justify-center px-8 py-16 select-none fade-enter">
+              <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
+              <div className="w-[264px] space-y-1">
+                {[
+                  { label: "New note", Icon: ComposeEditSquare, keys: ["⌘", "N"], onClick: newNote },
+                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setPalette(true) },
+                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setSettingsOpen(true) },
+                ].map(({ label, Icon, keys, onClick }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={onClick}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                    <span className="flex-1 text-left">{label}</span>
+                    <span className="flex items-center gap-1">
+                      {keys.map((k) => (
+                        <kbd
+                          key={k}
+                          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
+                        >
+                          {k}
+                        </kbd>
+                      ))}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
