@@ -1,13 +1,13 @@
+import "./index.css";
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
+import { AppsSDKUIProvider } from "@openai/apps-sdk-ui/components/AppsSDKUIProvider";
 import App from "./App";
-import { TooltipProvider } from "./components/ui/tooltip";
-import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <TooltipProvider delayDuration={300}>
+    <AppsSDKUIProvider linkComponent="a">
       <App />
-    </TooltipProvider>
+    </AppsSDKUIProvider>
   </React.StrictMode>,
 );

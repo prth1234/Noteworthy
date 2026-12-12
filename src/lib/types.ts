@@ -75,6 +75,7 @@ export interface Settings {
   /** Root font-size px: scales the whole interface (rem-based). */
   uiScale: number;
   sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
+  showTabs: boolean;
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
@@ -87,6 +88,10 @@ export interface Settings {
   darkTheme: string;
   globalShortcut: string;
   globalShortcutEnabled: boolean;
+  /** Selection / multi-block highlight customization. */
+  selectionColor: string;
+  selectionOpacity: number;
+  selectionRadius: "none" | "md" | "lg";
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -101,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   codeFontSize: 12,
   uiScale: 16,
   sidebarDensity: "compact",
+  showTabs: true,
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",
@@ -112,4 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   darkTheme: "dark-graphite",
   globalShortcut: "Cmd+H",
   globalShortcutEnabled: true,
+  selectionColor: "default",
+  selectionOpacity: 14,
+  selectionRadius: "md",
 };

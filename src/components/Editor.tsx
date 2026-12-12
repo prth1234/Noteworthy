@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Check, Code2, Copy, GripVertical, Image as ImageIcon, Link2,
-  Globe, Plus, Trash2, ArrowUp, ArrowDown, CopyPlus, Bookmark,
-  Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
-  List, ListOrdered, ListTodo, TextQuote, Info, Minus, FileCode,
-  ExternalLink, Pencil, WrapText, MoreHorizontal, RotateCcw, ALargeSmall,
-  Table as TableIcon,
-  type LucideIcon,
-} from "lucide-react";
+  ArrowDown, ArrowUp, BookBookmark, Check, ChevronDown, Code, Copy,
+  DotsVertical, FileCode, ImageSquare, InfoCircle, Link,
+  Minus, Plus, Quote, SquareCheckCheckboxChecked, TableCellsFilled,
+  Text, Trash,
+} from "@openai/apps-sdk-ui/components/Icon";
+import { Button } from "@openai/apps-sdk-ui/components/Button";
+import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
+import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, detectFencedCode, detectTable, emptyBlock, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
@@ -19,15 +19,7 @@ import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
 import { decorateUrlPaste, domainOf } from "@/lib/urls";
-import { cn, openExternal, uid } from "@/lib/utils";
-import { Button } from "./ui/button";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut,
-  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
-} from "./ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Checkbox } from "./ui/checkbox";
+import { cn } from "@/lib/utils";
 
 export const LANGUAGES = [
   "text", "typescript", "javascript", "tsx", "python", "bash", "json",
@@ -44,12 +36,12 @@ const PLACEHOLDER: Partial<Record<BlockType, string>> = {
 };
 
 const HEADING_CLS: Partial<Record<BlockType, string>> = {
-  h1: "text-[1.7rem] font-extrabold tracking-tight",
-  h2: "text-[1.35rem] font-extrabold tracking-tight",
-  h3: "text-[1.15rem] font-semibold",
+  h1: "mt-4 text-[1.7rem] font-bold tracking-tight",
+  h2: "mt-3 text-[1.35rem] font-bold tracking-tight",
+  h3: "mt-2 text-[1.15rem] font-semibold tracking-tight",
   h4: "text-[1rem] font-semibold",
   h5: "text-[0.9rem] font-semibold uppercase tracking-wide",
-  h6: "text-[0.85rem] font-semibold uppercase tracking-wide text-muted-foreground",
+  h6: "text-[0.85rem] font-semibold uppercase tracking-wide text-[var(--noto-text-secondary)]",
 };
 
 const GROUP_ORDER = ["Suggested", "Basic blocks", "Lists", "Code", "Content", "Productivity"];
@@ -177,12 +169,12 @@ function AutoText({
   onSelect?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
+    el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+  }, [value, noWrap, style?.fontSize]);
   return (
     <textarea
       ref={(el) => { ref.current = el; blockRef?.(el); }}
@@ -199,7 +191,7 @@ function AutoText({
       onBlur={onBlur}
       onSelect={onSelect}
       className={cn(
-        "w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
+        "block w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/50",
         mono && "font-mono text-[0.85rem] leading-relaxed",
         noWrap && "whitespace-pre overflow-x-auto",
         className,
@@ -237,59 +229,67 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
 
   let flat = -1;
   return (
-    <div className="slash-menu max-h-[320px] overflow-y-auto" onMouseDown={(e) => e.preventDefault()}>
+    <div className="max-h-[320px] w-[300px] overflow-y-auto rounded-xl border noto-border noto-elevated p-1.5 shadow-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
       {groups.map((g) => (
         <div key={g.group}>
-          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.group}</div>
+          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
           {g.items.map((item) => {
             flat++;
             const active = flat === index;
             return (
               <button
                 key={item.id}
+                type="button"
                 onMouseEnter={() => setIndex(flat)}
                 onClick={() => onPick(item)}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm",
-                  active ? "bg-accent text-accent-foreground" : "text-foreground",
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)]",
                 )}
               >
                 <BlockGlyph type={item.make().type} />
                 <span className="flex-1">{item.title}</span>
-                {item.hint && <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{item.hint}</kbd>}
+                {item.hint && <kbd className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">{item.hint}</kbd>}
               </button>
             );
           })}
         </div>
       ))}
-      {items.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">No blocks match “{query}”</div>}
-      <div className="flex items-center justify-between border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-        <span>Type to search</span><kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">esc</kbd>
-      </div>
+      {items.length === 0 && <div className="px-3 py-6 text-center text-xs text-[var(--noto-text-tertiary)]">No blocks match “{query}”</div>}
     </div>
   );
 }
 
-const GLYPH: Record<BlockType, LucideIcon> = {
-  paragraph: Type, h1: Heading1, h2: Heading2, h3: Heading3,
-  h4: Heading4, h5: Heading5, h6: Heading6, bullet: List,
-  numbered: ListOrdered, todo: ListTodo, quote: TextQuote,
-  callout: Info, divider: Minus, code: Code2, html: FileCode,
-  table: TableIcon, bookmark: Bookmark, image: ImageIcon,
+const GLYPH_MAP: Partial<Record<BlockType, typeof Text>> = {
+  paragraph: Text,
+  todo: SquareCheckCheckboxChecked,
+  quote: Quote,
+  callout: InfoCircle,
+  divider: Minus,
+  code: Code,
+  html: FileCode,
+  table: TableCellsFilled,
+  bookmark: BookBookmark,
+  image: ImageSquare,
+};
+
+const GLYPH_TEXT: Partial<Record<BlockType, string>> = {
+  h1: "H1", h2: "H2", h3: "H3", h4: "H4", h5: "H5", h6: "H6",
+  bullet: "•", numbered: "1.",
 };
 
 function BlockGlyph({ type }: { type: BlockType }) {
-  const Icon = GLYPH[type] ?? Type;
+  const txt = GLYPH_TEXT[type];
+  const Icon = GLYPH_MAP[type] ?? Text;
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
-      <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--noto-hover)] text-[11px] font-semibold text-[var(--noto-text-secondary)]">
+      {txt ?? <Icon className="h-3.5 w-3.5" />}
     </span>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Code block — custom component (justified: no shadcn code primitive; */
-/* needs language select + copy + line numbers as one unit)            */
+/* Code block — minimal transparent bordered block, hover-only tools  */
 /* ------------------------------------------------------------------ */
 function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
   block: Block; showNumbers: boolean; defaultSize: number;
@@ -299,108 +299,102 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
   onDelete: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const wrapped = !!block.wrap;
+  const lang = block.language ?? "text";
   const size = Math.min(18, Math.max(10, block.codeSize ?? defaultSize));
-  const bump = (d: number) => onPatch({ codeSize: Math.min(18, Math.max(10, size + d)) });
   const copy = async () => {
     try { await navigator.clipboard.writeText(block.text); } catch { /* clipboard unavailable */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
-  const iconBtn = "flex h-5 w-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
   return (
-    <div className="code-surface group/code relative rounded-lg border">
-      {/* Floating toolbar — hover only, compact: language · copy · wrap · more */}
+    <div className="group/code relative my-1.5 rounded-lg border noto-border bg-transparent">
+      {/* Hover-only floating controls */}
       <div
         className={cn(
-          "absolute -top-3 right-3 z-10 flex items-center gap-px rounded-md border bg-popover/95 p-px shadow-sm transition-opacity",
-          menuOpen || langOpen ? "opacity-100" : "opacity-0 group-hover/code:opacity-100 focus-within:opacity-100",
+          "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 shadow-sm backdrop-blur-md transition-opacity",
+          langOpen || copied
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100",
         )}
       >
-        <Select value={block.language ?? "text"} onValueChange={(v) => onPatch({ language: v })} open={langOpen} onOpenChange={setLangOpen}>
-          <SelectTrigger className="h-5 w-[92px] border-0 bg-transparent text-[10px] shadow-none"><SelectValue /></SelectTrigger>
-          <SelectContent className="[&_[role=option]]:py-1 [&_[role=option]]:text-xs">{LANGUAGES.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
-        </Select>
-        <button className={iconBtn} title="Copy" onClick={copy}>
-          {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+        <Menu onOpen={() => setLangOpen(true)} onClose={() => setLangOpen(false)}>
+          <Menu.Trigger>
+            <button
+              type="button"
+              className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              title="Language"
+            >
+              <span>{lang}</span>
+              <ChevronDown className="h-2.5 w-2.5 opacity-70" />
+            </button>
+          </Menu.Trigger>
+          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={128} maxHeight={240}>
+            {LANGUAGES.map((l) => (
+              <Menu.Item key={l} onSelect={() => onPatch({ language: l })}>
+                <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                  <span>{l}</span>
+                  {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                </span>
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu>
+        <span className="mx-0.5 h-3 w-px bg-[var(--noto-border)]" />
+        <button
+          type="button"
+          onClick={() => onPatch({ wrap: !wrapped })}
+          className={cn(
+            "flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+            wrapped ? "text-[var(--noto-text)]" : "text-[var(--noto-text-secondary)]",
+          )}
+          title={wrapped ? "Disable line wrap" : "Wrap lines"}
+        >
+          {wrapped ? "Unwrap" : "Wrap"}
         </button>
         <button
-          className={cn(iconBtn, wrapped && "text-primary hover:text-primary")}
-          title={wrapped ? "Stop wrapping code" : "Wrap code"}
-          onClick={() => onPatch({ wrap: !wrapped })}
+          type="button"
+          onClick={copy}
+          className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+          title="Copy code"
         >
-          <WrapText className="h-3 w-3" />
+          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          <span>{copied ? "Copied" : "Copy"}</span>
         </button>
-        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <button className={iconBtn} title="More actions">
-              <MoreHorizontal className="h-3 w-3" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" collisionPadding={8} className="w-44 p-1">
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="text-xs">
-                <ALargeSmall className="h-3.5 w-3.5" /> Text size
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="p-2" sideOffset={8}>
-                {/* Live stepper: plain buttons don't dismiss the menu, so the
-                    user can tap −/+ until the size looks right. */}
-                <div className="flex items-center gap-1">
-                  <button
-                    title="Smaller"
-                    disabled={size <= 10}
-                    onClick={() => bump(-1)}
-                    className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
-                  >
-                    <Minus className="h-3 w-3" />
-                  </button>
-                  <span className="w-11 rounded bg-muted px-1 py-0.5 text-center font-mono text-[11px] tabular-nums">
-                    {size}px
-                  </span>
-                  <button
-                    title="Larger"
-                    disabled={size >= 18}
-                    onClick={() => bump(1)}
-                    className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </button>
-                </div>
-                {block.codeSize !== undefined && (
-                  <button
-                    onClick={() => onPatch({ codeSize: undefined })}
-                    className="mt-1 flex w-full items-center gap-1.5 rounded-sm px-1.5 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    <RotateCcw className="h-3 w-3" /> Reset ({defaultSize}px)
-                  </button>
-                )}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
-              onSelect={() => onDelete()}
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Delete code block
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <button
+          type="button"
+          onClick={onDelete}
+          className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-red-500"
+          aria-label="Delete code block"
+          title="Delete"
+        >
+          <Trash className="h-3 w-3" />
+        </button>
       </div>
-      <div className="flex px-0 py-2.5">
+
+      <div className="flex py-2.5">
         {showNumbers && (
           <div
-            className="select-none pr-3 text-right font-mono text-muted-foreground/60"
-            style={{ fontSize: size, lineHeight: 1.7 }}
+            className="select-none pr-3 text-right font-mono text-[var(--noto-text-tertiary)]"
+            style={{ fontSize: size, lineHeight: 1.65 }}
             aria-hidden
           >
             {block.text.split("\n").map((_: string, i: number) => <div key={i} className="w-8">{i + 1}</div>)}
           </div>
         )}
-        <AutoText value={block.text} mono spellcheck={false} noWrap={!wrapped} style={{ fontSize: size, lineHeight: 1.7 }} onChange={(v) => onPatch({ text: v })} onFocus={onFocus} onBlur={onBlur} blockRef={registerRef}          onKeyDown={(e) => {
+        <AutoText
+          value={block.text}
+          mono
+          spellcheck={false}
+          noWrap={!wrapped}
+          style={{ fontSize: size, lineHeight: 1.65 }}
+          onChange={(v) => onPatch({ text: v })}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          blockRef={registerRef}
+          onKeyDown={(e) => {
             if (e.key === "Tab") {
-              // Code blocks keep Tab as indentation instead of focus escape.
               e.preventDefault();
               const el = e.currentTarget;
               const s = el.selectionStart, en = el.selectionEnd;
@@ -408,16 +402,16 @@ function CodeBlock({ block, showNumbers, defaultSize, hint, onFocus, onBlur, onP
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
           }}
-          className="code-scroll flex-1 px-3 leading-6" placeholder={hint} />
+          className="code-scroll flex-1 px-3.5 text-[var(--noto-text)]"
+          placeholder={hint}
+        />
       </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Table block — custom component (justified: spreadsheet-like grid    */
-/* editing with add/del row/col has no shadcn equivalent; shadcn       */
-/* Table is display-only)                                              */
+/* Table block — clean borderless ChatGPT horizontal-rule table        */
 /* ------------------------------------------------------------------ */
 function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Block>) => void }) {
   const t = block.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
@@ -428,43 +422,74 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
   };
   const setHeader = (c: number, v: string) => set(t.headers.map((h, i) => (i === c ? v : h)), t.rows);
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full border-collapse text-sm">
+    <div className="group/tbl my-3 overflow-x-auto">
+      <table className="w-full border-collapse text-[13.5px]">
         <thead>
-          <tr className="bg-muted/60">
+          <tr className="border-b noto-border">
             {t.headers.map((h, c) => (
-              <th key={c} className="border-b border-r border-border p-0 last:border-r-0">
-                <input value={h} onChange={(e) => setHeader(c, e.target.value)}
-                  className="w-full bg-transparent px-2.5 py-1.5 text-left font-semibold outline-none placeholder:text-muted-foreground/50" placeholder={`Col ${c + 1}`} />
+              <th key={c} className="p-0 pb-2 pr-4 text-left font-semibold text-[var(--noto-text)]">
+                <input
+                  value={h}
+                  onChange={(e) => setHeader(c, e.target.value)}
+                  className="w-full bg-transparent font-semibold text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+                  placeholder={`Column ${c + 1}`}
+                />
               </th>
             ))}
-            <th className="w-8 border-b border-border">
-              <button className="px-1.5 text-muted-foreground hover:text-foreground" title="Add column"
-                onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}>+</button>
+            <th className="w-7 pb-2 text-right">
+              <button
+                type="button"
+                className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--noto-text)] group-hover/tbl:opacity-100"
+                title="Add column"
+                onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}
+              >
+                +
+              </button>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-[var(--noto-border)]">
           {t.rows.map((row, r) => (
-            <tr key={r} className="border-b border-border last:border-b-0 hover:bg-accent/30">
+            <tr key={r} className="group/row">
               {row.map((cell, c) => (
-                <td key={c} className="border-r border-border p-0 last:border-r-0">
-                  <input value={cell} onChange={(e) => setCell(r, c, e.target.value)}
-                    className="w-full bg-transparent px-2.5 py-1.5 outline-none placeholder:text-muted-foreground/40" />
+                <td key={c} className="p-0 py-2.5 pr-4">
+                  <input
+                    value={cell}
+                    onChange={(e) => setCell(r, c, e.target.value)}
+                    className="w-full bg-transparent text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+                    placeholder="—"
+                  />
                 </td>
               ))}
-              <td className="w-8 text-center">
-                <button className="text-muted-foreground hover:text-destructive" title="Delete row"
-                  onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
+              <td className="w-7 text-right">
+                <button
+                  type="button"
+                  className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-red-500 group-hover/row:opacity-100"
+                  title="Delete row"
+                  onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}
+                >
+                  ×
+                </button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="flex gap-1 border-t border-border bg-muted/40 px-2 py-1">
-        <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>+ Row</Button>
-        <Button variant="ghost" size="sm" className="h-6 text-xs"
-          onClick={() => t.headers.length > 1 && set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}>− Column</Button>
+      <div className="mt-1 flex gap-1 opacity-0 transition-opacity group-hover/tbl:opacity-100">
+        <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
+          + Row
+        </Button>
+        {t.headers.length > 1 && (
+          <Button
+            color="secondary"
+            variant="ghost"
+            size="2xs"
+            pill={false}
+            onClick={() => set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}
+          >
+            − Column
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -762,7 +787,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       }
       return;
     }
-    if (mod && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); applyInline(id, "bold"); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "b") {
+      if (window.getSelection()?.isCollapsed) return; // let Cmd+B toggle sidebar when no text selected
+      e.preventDefault();
+      applyInline(id, "bold");
+      return;
+    }
     if (mod && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); applyInline(id, "italic"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "u") { e.preventDefault(); applyInline(id, "underline"); return; }
     if (mod && !e.altKey && e.key.toLowerCase() === "e") { e.preventDefault(); applyInline(id, "code"); return; }
@@ -1472,7 +1502,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           }
         }}
         placeholder="Untitled"
-        className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
+        className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]/55"
       />
       {blocks.map((b, idx) => {
         const isBlockSelected = !!blockRange && idx >= blockRange.start && idx <= blockRange.end;
@@ -1484,59 +1514,82 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           data-block-idx={idx}
           className={cn(
             "group relative -mx-2 px-2 transition-colors",
-            isBlockSelected && "bg-primary/[0.12]",
-            isSelFirst && "rounded-t-md",
-            isSelLast && "rounded-b-md",
+            isBlockSelected && "bg-[var(--noto-selection)]",
           )}
+          style={
+            isBlockSelected
+              ? {
+                  borderTopLeftRadius: isSelFirst ? "var(--noto-selection-radius, 8px)" : undefined,
+                  borderTopRightRadius: isSelFirst ? "var(--noto-selection-radius, 8px)" : undefined,
+                  borderBottomLeftRadius: isSelLast ? "var(--noto-selection-radius, 8px)" : undefined,
+                  borderBottomRightRadius: isSelLast ? "var(--noto-selection-radius, 8px)" : undefined,
+                }
+              : undefined
+          }
           onMouseEnter={() => setHover(b.id)}
           onMouseLeave={() => setHover((h) => (h === b.id ? null : h))}
         >
           {/* Gutter controls — stay visible while this block's menu is open */}
-          <div className={cn("absolute -left-12 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
+          <div className={cn("absolute -left-11 top-1 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
-              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              type="button"
+              className="rounded p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
               title="Add block below"
               onClick={() => insertAfter(b.id, () => emptyBlock())}
-            ><Plus className="h-3.5 w-3.5" /></button>
-            <DropdownMenu open={blockMenuFor === b.id} onOpenChange={(v) => setBlockMenuFor(v ? b.id : null)}>
-              <DropdownMenuTrigger asChild>
-                <button className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Block menu">
-                  <GripVertical className="h-3.5 w-3.5" />
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <Menu onOpen={() => setBlockMenuFor(b.id)} onClose={() => setBlockMenuFor((c) => (c === b.id ? null : c))}>
+              <Menu.Trigger>
+                <button
+                  type="button"
+                  className="rounded p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  title="Block menu"
+                >
+                  <DotsVertical className="h-3.5 w-3.5" />
                 </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" collisionPadding={8} className="w-52 max-h-[min(22rem,calc(100vh-4rem))] overflow-y-auto">
-                <DropdownMenuLabel>Turn into</DropdownMenuLabel>
-                {(["paragraph", "h1", "h2", "h3", "bullet", "numbered", "todo", "quote", "callout", "code", "divider", "table"] as BlockType[]).map((t) => (
-                  <DropdownMenuItem key={t} onSelect={() => turnInto(b.id, t)}>
-                    <BlockGlyph type={t} /> <span className="capitalize">{t === "paragraph" ? "Text" : t}</span>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table }))}>
-                  <CopyPlus className="h-4 w-4" /> Duplicate
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => {
+              </Menu.Trigger>
+              <Menu.Content align="start" minWidth={190} maxHeight={340}>
+                <Menu.Sub>
+                  <Menu.SubTrigger>Turn into</Menu.SubTrigger>
+                  <Menu.SubContent minWidth={165}>
+                    {(["paragraph", "h1", "h2", "h3", "bullet", "numbered", "todo", "quote", "callout", "code", "divider", "table"] as BlockType[]).map((t) => (
+                      <Menu.Item key={t} onSelect={() => turnInto(b.id, t)}>
+                        <span className="capitalize">{t === "paragraph" ? "Text" : t}</span>
+                      </Menu.Item>
+                    ))}
+                  </Menu.SubContent>
+                </Menu.Sub>
+                <Menu.Separator />
+                <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table }))}>
+                  <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> Duplicate</span>
+                </Menu.Item>
+                <Menu.Item onSelect={() => {
                   const i = blocks.findIndex((x) => x.id === b.id);
                   if (i > 0) {
                     const next = [...blocks];
                     [next[i - 1], next[i]] = [next[i], next[i - 1]];
                     commit(title, next);
                   }
-                }}><ArrowUp className="h-4 w-4" /> Move up</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => {
+                }}>
+                  <span className="flex items-center gap-2"><ArrowUp className="h-3.5 w-3.5" /> Move up</span>
+                </Menu.Item>
+                <Menu.Item onSelect={() => {
                   const i = blocks.findIndex((x) => x.id === b.id);
                   if (i < blocks.length - 1) {
                     const next = [...blocks];
                     [next[i + 1], next[i]] = [next[i], next[i + 1]];
                     commit(title, next);
                   }
-                }}><ArrowDown className="h-4 w-4" /> Move down</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => deleteBlock(b.id)}>
-                  <Trash2 className="h-4 w-4" /> Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                }}>
+                  <span className="flex items-center gap-2"><ArrowDown className="h-3.5 w-3.5" /> Move down</span>
+                </Menu.Item>
+                <Menu.Separator />
+                <Menu.Item className="text-red-500" onSelect={() => deleteBlock(b.id)}>
+                  <span className="flex items-center gap-2"><Trash className="h-3.5 w-3.5" /> Delete</span>
+                </Menu.Item>
+              </Menu.Content>
+            </Menu>
           </div>
 
           {/* Block body */}
@@ -1572,8 +1625,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             )}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
-                <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })}
-                  className="mt-[3px]" />
+                <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
@@ -1581,11 +1633,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
                   onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
-                  className={cn(b.checked && "text-muted-foreground line-through")} />
+                  className={cn(b.checked && "text-[var(--noto-text-tertiary)] line-through")} />
               </div>
             )}
             {b.type === "quote" && (
-              <div className="border-l-[3px] border-primary/50 pl-3.5">
+              <div className="border-l-2 border-[var(--noto-border-strong)] pl-3.5">
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
@@ -1593,11 +1645,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
                   onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
-                  className="italic text-foreground/90" />
+                  className="italic text-[var(--noto-text-secondary)]" />
               </div>
             )}
             {b.type === "callout" && (
-              <div className="rounded-lg border bg-muted/50 px-3.5 py-2.5">
+              <div className="rounded-xl border noto-border bg-[var(--noto-hover)] px-4 py-3">
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
@@ -1609,23 +1661,23 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               </div>
             )}
             {b.type === "divider" && (
-              <div className="flex items-center gap-2 py-2">
-                <div className="h-px flex-1 bg-border" />
-                <button className="rounded p-1 text-muted-foreground opacity-0 hover:bg-accent group-hover:opacity-100"
+              <div className="flex items-center gap-2 py-3">
+                <div className="h-px flex-1 bg-[var(--noto-border)]" />
+                <button type="button" className="rounded p-1 text-[var(--noto-text-tertiary)] opacity-0 hover:bg-[var(--noto-hover)] group-hover:opacity-100"
                   onClick={() => turnInto(b.id, "paragraph")} title="Turn into text"><Plus className="h-3 w-3" /></button>
-                <div className="h-px flex-1 bg-border" />
+                <div className="h-px flex-1 bg-[var(--noto-border)]" />
               </div>
             )}
             {b.type === "code" && (
               <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
             )}
             {b.type === "html" && (
-              <div className="overflow-hidden rounded-lg border">
-                <div className="border-b border-border/60 bg-muted/50 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">HTML · sandboxed preview</div>
+              <div className="overflow-hidden rounded-xl border noto-border">
+                <div className="border-b noto-border bg-[var(--noto-hover)] px-3 py-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)]">HTML preview</div>
                 <AutoText value={b.text} mono spellcheck={false} onChange={(v) => patchBlock(b.id, { text: v })}
                   onKeyDown={(e) => handleKey(b.id, e)} className="px-3 py-2" />
                 <iframe title="html-preview" sandbox="" srcDoc={b.text}
-                  className="min-h-[80px] w-full border-t border-border/60 bg-background" />
+                  className="min-h-[80px] w-full border-t noto-border bg-white" />
               </div>
             )}
             {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} />}
@@ -1633,13 +1685,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               <BookmarkPill block={b} onPatch={(p) => patchBlock(b.id, p)} />
             )}
             {b.type === "image" && (
-              <div className="overflow-hidden rounded-lg border">
+              <div className="overflow-hidden rounded-xl border noto-border">
                 <input value={b.url ?? ""} onChange={(e) => patchBlock(b.id, { url: e.target.value })}
                   placeholder="Paste image URL…"
-                  className="w-full border-b border-border bg-muted/40 px-3 py-1.5 text-xs outline-none" />
-                {b.url ? <img src={b.url} alt={b.text} className="max-h-[480px] w-full object-contain bg-muted/30" /> : (
-                  <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                    <ImageIcon className="h-4 w-4" /> Add an image URL above
+                  className="w-full border-b noto-border bg-[var(--noto-hover)] px-3 py-1.5 text-xs outline-none" />
+                {b.url ? <img src={b.url} alt={b.text} className="max-h-[480px] w-full object-contain" /> : (
+                  <div className="flex items-center justify-center gap-2 py-8 text-sm text-[var(--noto-text-tertiary)]">
+                    <ImageSquare className="h-4 w-4" /> Add an image URL above
                   </div>
                 )}
               </div>
@@ -1659,14 +1711,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           })()}
           {/* Smart-URL suggestion */}
           {suggestUrl?.blockId === b.id && (
-            <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-xs">
-              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="mt-1.5 flex items-center gap-2 rounded-xl border noto-border bg-[var(--noto-hover)] px-3 py-2 text-xs">
+              <Link className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
               <span className="flex-1 truncate">Convert to bookmark for <strong>{domainOf(suggestUrl.url)}</strong>?</span>
-              <Button size="sm" variant="secondary" className="h-6 text-xs"
+              <Button color="secondary" variant="soft" size="2xs" pill={false}
                 onClick={() => { patchBlock(b.id, { type: "bookmark", text: domainOf(suggestUrl.url), url: suggestUrl.url }); setSuggestUrl(null); }}>
                 Bookmark
               </Button>
-              <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setSuggestUrl(null)}>Keep plain</Button>
+              <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => setSuggestUrl(null)}>Keep plain</Button>
             </div>
           )}
         </div>
@@ -1683,12 +1735,59 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           />
         );
       })()}
+      {blockRange && (() => {
+        const first = blocks[blockRange.start];
+        const lastEl = editorRef.current?.querySelector<HTMLElement>(`[data-block-idx="${blockRange.end}"]`);
+        if (!first || !lastEl) return null;
+        const r = lastEl.getBoundingClientRect();
+        const x = r.left + Math.min(r.width / 2, 160);
+        const y = r.bottom;
+        return (
+          <FormatMenu
+            x={x}
+            y={y}
+            blockType={first.type}
+            onAction={(kind, arg) => {
+              const next = blocks.map((b, i) => {
+                if (i < blockRange.start || i > blockRange.end) return b;
+                if (!TEXT_BLOCK_TYPES.has(b.type) || !b.text) return b;
+                if (kind === "clear") {
+                  return { ...b, text: clearInline(b.text, 0, b.text.length).text };
+                }
+                const pair = inlineWrap(kind, arg);
+                if (!pair) return b;
+                const res = toggleWrap(b.text, 0, b.text.length, pair[0], pair[1]);
+                return { ...b, text: res.text };
+              });
+              commit(title, next);
+            }}
+            onTurnInto={(t) => {
+              const next = blocks.map((b, i) => {
+                if (i < blockRange.start || i > blockRange.end) return b;
+                return {
+                  ...b,
+                  type: t,
+                  checked: t === "todo" ? (b.checked ?? false) : b.checked,
+                  language: t === "code" ? (b.language ?? "text") : b.language,
+                };
+              });
+              commit(title, next);
+            }}
+          />
+        );
+      })()}
       {settings.showAddBlock && (
-        <div className="mt-3 flex items-center">
-          <button
+        <div className="mt-4 flex items-center">
+          <Button
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            pill={false}
             onClick={() => insertAfter(blocks[blocks.length - 1]?.id ?? "", () => emptyBlock())}
-            className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-          ><Plus className="h-4 w-4" /> Add block <kbd className="rounded bg-muted px-1 font-mono text-[10px]">/</kbd></button>
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add block</span>
+          </Button>
         </div>
       )}
       {/*

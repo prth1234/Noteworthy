@@ -1,20 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Search, Settings as SettingsIcon, ExternalLink, Copy, Type } from "lucide-react";
-import { HiSquares2X2 } from "react-icons/hi2";
+import {
+  Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
+  ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
+  Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
+} from "@openai/apps-sdk-ui/components/Icon";
+import { Button } from "@openai/apps-sdk-ui/components/Button";
+import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { Toaster, toast } from "sonner";
+import { GrCommand } from "react-icons/gr";
 import { useStore } from "@/lib/store";
+import { THEMES } from "@/lib/themes";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
 import { tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { Editor } from "@/components/Editor";
 import { QuickSearch } from "@/components/QuickSearch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
 import { SearchPalette } from "@/components/SearchPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
-import { Button } from "@/components/ui/button";
+
+const tip = (label: string, shortcut?: string) => (
+  <span className="inline-flex items-center gap-1.5">
+    <span>{label}</span>
+    {shortcut && (
+      <kbd className="rounded-full bg-[var(--noto-active)] px-1.5 py-px font-sans text-[10px] font-medium text-[var(--noto-text-secondary)]">
+        {shortcut}
+      </kbd>
+    )}
+  </span>
+);
 
 export default function App() {
   const store = useStore();
@@ -37,11 +54,6 @@ export default function App() {
   }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
 
-  // Apply theme + font globally.
-  useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
-
   // Follow macOS light/dark when appearance is "system".
   const [systemDark, setSystemDark] = useState(
     () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches,
@@ -53,7 +65,32 @@ export default function App() {
     return () => mq.removeEventListener("change", fn);
   }, []);
 
-  // Resolve Light/Dark/System mode into the single active theme id.
+  // Apply @openai/apps-sdk-ui data-theme ("dark" | "light") + custom palette id.
+  useEffect(() => {
+    const meta = THEMES.find((t) => t.id === settings.theme);
+    const isDark = meta
+      ? meta.kind === "Dark"
+      : settings.appearance === "dark" || (settings.appearance === "system" && systemDark);
+    document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.notoTheme = settings.theme;
+
+    const alpha = Math.min(0.5, Math.max(0.06, (settings.selectionOpacity ?? 14) / 100));
+    const col = settings.selectionColor ?? "default";
+    let selBg: string;
+    if (col === "default" || !/^#[0-9a-f]{6}$/i.test(col)) {
+      selBg = isDark ? `rgba(255, 255, 255, ${alpha})` : `rgba(0, 0, 0, ${alpha})`;
+    } else {
+      const r = parseInt(col.slice(1, 3), 16);
+      const g = parseInt(col.slice(3, 5), 16);
+      const b = parseInt(col.slice(5, 7), 16);
+      selBg = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    const rad = settings.selectionRadius === "none" ? "0px" : settings.selectionRadius === "lg" ? "14px" : "8px";
+    document.documentElement.style.setProperty("--noto-selection", selBg);
+    document.documentElement.style.setProperty("--noto-selection-radius", rad);
+  }, [settings.appearance, settings.theme, settings.selectionColor, settings.selectionOpacity, settings.selectionRadius, systemDark]);
+
+  // Resolve Light/Dark/System mode into the active theme id for persistence.
   useEffect(() => {
     const resolved =
       settings.appearance === "dark" ? settings.darkTheme
@@ -152,10 +189,12 @@ export default function App() {
   const openNote = useCallback((id: string) => {
     store.patch((p) => ({
       ...p,
-      openTabs: p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id],
+      openTabs: settings.showTabs
+        ? (p.openTabs.includes(id) ? p.openTabs : [...p.openTabs, id])
+        : [id],
       activeId: id,
     }));
-  }, [store]);
+  }, [store, settings.showTabs]);
 
   const closeTab = useCallback((id: string) => {
     store.patch((p) => {
@@ -237,7 +276,12 @@ export default function App() {
       }
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
       else if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); newNote(); }
-      else if (mod && e.key === "\\") { e.preventDefault(); setSidebarOpen((v) => !v); }
+      else if (mod && !e.shiftKey && !e.altKey && (e.key === "\\" || e.key.toLowerCase() === "b")) {
+        const s = window.getSelection();
+        if (e.key.toLowerCase() === "b" && s && !s.isCollapsed) return;
+        e.preventDefault();
+        setSidebarOpen((v) => !v);
+      }
       else if (mod && e.key === ",") { e.preventDefault(); setSettingsOpen((v) => !v); }
       else if (mod && e.key === "Backspace" && !e.shiftKey) {
         // Delete note — but never while editing text (word-delete lives there).
@@ -359,115 +403,201 @@ export default function App() {
   if (isQuick) return <QuickSearch />;
 
   return (
-    <div className="flex h-full overflow-hidden bg-background text-foreground">
-      {/* Unified full-height sidebar panel (behind traffic lights to bottom),
-          Notion / Claude style — no horizontal break across the sidebar. */}
+    <div className={cn("flex h-full overflow-hidden text-[var(--noto-text)]", sidebarOpen ? "noto-sidebar" : "noto-canvas")}>
+      {/* Unified full-height ChatGPT-style sidebar panel */}
       <div
-        className="app-sidebar flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out"
-        style={{ width: sidebarOpen ? sidebarWidth : 48 }}
+        className="noto-sidebar flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out"
+        style={{ width: sidebarOpen ? sidebarWidth : 0 }}
+        aria-hidden={!sidebarOpen}
       >
         <div
           data-tauri-drag-region
-          className={cn(
-            "flex h-9 shrink-0 select-none items-center",
-            sidebarOpen && "border-r border-border",
-          )}
-          aria-hidden
+          className="flex h-10 shrink-0 select-none items-center pr-2.5"
         >
-          <span data-tauri-drag-region className="w-[84px] shrink-0" />
+          <span data-tauri-drag-region className="w-[78px] shrink-0" />
           {sidebarOpen && (
-            <span data-tauri-drag-region className="truncate text-[13px] font-semibold tracking-tight text-foreground/90">
-              Noteworthy
-            </span>
+            <>
+              <Tooltip content={tip("Hide sidebar", "⌘B")} side="bottom" compact>
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(false)} aria-label="Hide sidebar">
+                  <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+              </Tooltip>
+              <span data-tauri-drag-region className="flex-1" />
+            </>
           )}
         </div>
+        {sidebarOpen && (
+          <div className="flex items-center justify-between px-4 pb-3 pt-2.5 select-none">
+            <span className="text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]">
+              Noteworthy
+            </span>
+          </div>
+        )}
         <div className="min-h-0 flex-1">
-      {sidebarOpen && (
-        <Sidebar
-          notes={store.notes}
-          activeId={store.activeId}
-          collapsed={false}
-          onToggle={() => setSidebarOpen(false)}
-          onOpen={openNote}
-          onNew={newNote}
-          onDelete={deleteNote}
-          onFavorite={store.toggleFavorite}
-          onSearch={() => setPalette(true)}
-          onSettings={() => setSettingsOpen(true)}
-          width={sidebarWidth}
-          onWidth={setSidebarWidth}
-          density={settings.sidebarDensity}
-          noteIconDefault={settings.noteIcon}
-          iconPlacement={settings.iconPlacement}
-          favIconId={settings.favIcon}
-          onSetIcon={store.setNoteIcon}
-          onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
-          tags={store.tags}
-          pinPosition={settings.pinPosition}
-          favPosition={settings.favPosition}
-          onTogglePin={store.togglePin}
-          onAddTag={store.addTag}
-          onToggleNoteTag={store.toggleNoteTag}
-        />
-      )}
-      {!sidebarOpen && (
-        <Sidebar
-          notes={store.notes} activeId={store.activeId} collapsed
-          onToggle={() => setSidebarOpen(true)}
-          onOpen={openNote} onNew={newNote} onDelete={deleteNote}
-          onFavorite={store.toggleFavorite} onSearch={() => setPalette(true)}
-          onSettings={() => setSettingsOpen(true)}
-          width={sidebarWidth} onWidth={setSidebarWidth}
-          density={settings.sidebarDensity}
-          noteIconDefault={settings.noteIcon}
-          iconPlacement={settings.iconPlacement}
-          favIconId={settings.favIcon}
-          onSetIcon={store.setNoteIcon}
-          onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
-          tags={store.tags}
-          pinPosition={settings.pinPosition}
-          favPosition={settings.favPosition}
-          onTogglePin={store.togglePin}
-          onAddTag={store.addTag}
-          onToggleNoteTag={store.toggleNoteTag}
-        />
-      )}
+          <Sidebar
+            notes={store.notes}
+            activeId={store.activeId}
+            collapsed={!sidebarOpen}
+            onToggle={() => setSidebarOpen((v) => !v)}
+            onOpen={openNote}
+            onNew={newNote}
+            onDelete={deleteNote}
+            onFavorite={store.toggleFavorite}
+            onSearch={() => setPalette(true)}
+            onSettings={() => setSettingsOpen(true)}
+            width={sidebarWidth}
+            onWidth={setSidebarWidth}
+            density={settings.sidebarDensity}
+            noteIconDefault={settings.noteIcon}
+            iconPlacement={settings.iconPlacement}
+            favIconId={settings.favIcon}
+            onSetIcon={store.setNoteIcon}
+            onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
+            tags={store.tags}
+            pinPosition={settings.pinPosition}
+            favPosition={settings.favPosition}
+            onTogglePin={store.togglePin}
+            onAddTag={store.addTag}
+            onToggleNoteTag={store.toggleNoteTag}
+          />
         </div>
       </div>
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        {/* Tab bar spans only the main note area — bottom border stops at the sidebar divider. */}
+      {/* Main canvas */}
+      <main className={cn("noto-canvas flex min-w-0 flex-1 flex-col overflow-hidden", sidebarOpen && "rounded-l-[14px]")}>
         <header
           id="titlebar"
           data-tauri-drag-region
           className={cn(
-            "flex h-9 shrink-0 select-none items-center gap-0 border-b border-border bg-background/70 pr-2",
-            sidebarOpen ? "pl-2" : "pl-12",
+            "flex h-10 shrink-0 select-none items-center gap-1 pr-3",
+            sidebarOpen ? "pl-3" : "pl-[78px]",
           )}
         >
-          <Tabs
-            tabs={tabs}
-            activeId={store.activeId}
-            onSelect={openNote}
-            onClose={closeTab}
-            onCloseOthers={(id) => store.patch((p) => ({ ...p, openTabs: p.openTabs.includes(id) ? [id] : p.openTabs, activeId: id }))}
-            onCloseRight={(id) => store.patch((p) => {
-              const i = p.openTabs.indexOf(id);
-              const openTabs = i >= 0 ? p.openTabs.slice(0, i + 1) : p.openTabs;
-              return { ...p, openTabs, activeId: id };
-            })}
-            onCloseAll={() => store.patch((p) => ({ ...p, openTabs: [], activeId: null }))}
-            onNew={newNote}
-          />
-          {/* Unified add: opens search with "New page" first (Notion-style).
-              ⌘N still creates instantly; ⌘K opens the same palette. */}
-          <Tooltip><TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="ml-1 h-6 w-6 shrink-0" onClick={() => setPalette(true)} aria-label="Add note">
+          {!sidebarOpen && (
+            <div className="mr-1 flex items-center gap-0.5">
+              <Tooltip content={tip("Show sidebar", "⌘B")} side="bottom" compact>
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(true)} aria-label="Show sidebar">
+                  <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+              </Tooltip>
+              <Tooltip content={tip("New note", "⌘N")} side="bottom" compact>
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
+                  <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+              </Tooltip>
+              <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setPalette(true)} aria-label="Search">
+                  <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+              </Tooltip>
+            </div>
+          )}
+          {settings.showTabs ? (
+            <Tabs
+              tabs={tabs}
+              activeId={store.activeId}
+              onSelect={openNote}
+              onClose={closeTab}
+              onCloseOthers={(id) => store.patch((p) => ({ ...p, openTabs: p.openTabs.includes(id) ? [id] : p.openTabs, activeId: id }))}
+              onCloseRight={(id) => store.patch((p) => {
+                const i = p.openTabs.indexOf(id);
+                const openTabs = i >= 0 ? p.openTabs.slice(0, i + 1) : p.openTabs;
+                return { ...p, openTabs, activeId: id };
+              })}
+              onCloseAll={() => store.patch((p) => ({ ...p, openTabs: [], activeId: null }))}
+              onNew={newNote}
+            />
+          ) : (
+            <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
+          )}
+          <Menu>
+            <Menu.Trigger>
+              <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
+                <DotsHorizontal className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+              </Button>
+            </Menu.Trigger>
+            <Menu.Content side="bottom" align="end" sideOffset={5} minWidth={162}>
+              {activeNote && (
+                <>
+                  <Menu.Item onSelect={() => store.togglePin(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      {activeNote.pinned
+                        ? <PinFilled className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" />
+                        : <Pin className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
+                      <span className="flex-1">{activeNote.pinned ? "Unpin" : "Pin"}</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">P</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={() => store.toggleFavorite(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      {activeNote.favorite
+                        ? <HeartFilled className="h-3 w-3 shrink-0 text-amber-400" />
+                        : <Heart className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
+                      <span className="flex-1">{activeNote.favorite ? "Unfavorite" : "Favorite"}</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">F</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={() => store.duplicateNote(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      <ComposeEditSquare className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                      <span className="flex-1">Duplicate</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">D</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={() => {
+                    const md = blocksToMarkdown(activeNote.title, activeNote.blocks);
+                    void copyLinkText("Markdown", md);
+                  }}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      <Copy className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                      <span className="flex-1">Copy Markdown</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">C</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={exportMd}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      <DownloadSimple className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                      <span className="flex-1">Export .md</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">E</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={() => deleteNote(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
+                      <Trash className="h-3 w-3 shrink-0" />
+                      <span className="flex-1">Delete</span>
+                    </span>
+                  </Menu.Item>
+                  <Menu.Separator />
+                </>
+              )}
+              <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>
+                <span className="flex w-full items-center gap-2 text-[11.5px]">
+                  <Grid className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                  <span className="flex-1">Show tabs</span>
+                  {settings.showTabs
+                    ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                    : <span className="text-[10px] text-[var(--noto-text-tertiary)]">T</span>}
+                </span>
+              </Menu.Item>
+              <Menu.Item onSelect={() => store.setSettings({ editorWidth: settings.editorWidth === "wide" ? "comfortable" : "wide" })}>
+                <span className="flex w-full items-center gap-2 text-[11.5px]">
+                  <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                  <span className="flex-1">Wide page</span>
+                  {settings.editorWidth === "wide"
+                    ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                    : <span className="text-[10px] text-[var(--noto-text-tertiary)]">W</span>}
+                </span>
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+          <Tooltip content={tip("New / open note", "⌘K")} side="bottom" compact>
+            <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setPalette(true)} aria-label="Add note">
               <Plus className="h-4 w-4" />
             </Button>
-          </TooltipTrigger><TooltipContent side="bottom">New / open note (⌘ K)</TooltipContent></Tooltip>
+          </Tooltip>
         </header>
-        <div className="app-editor min-h-0 flex-1 overflow-y-auto">
+
+        <div className="noto-canvas min-h-0 flex-1 overflow-y-auto">
           {activeNote ? (
             <Editor
               key={activeNote.id}
@@ -477,37 +607,38 @@ export default function App() {
               onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
             />
           ) : (
-            <div className="flex min-h-full flex-1 items-center justify-center px-8 py-16 pop-fade">
-              <div className="flex flex-col items-center text-center">
-                <span className="mb-7 flex h-28 w-28 items-center justify-center rounded-[32px] border bg-muted/40">
-                  <HiSquares2X2 className="h-14 w-14 text-muted-foreground" />
-                </span>
-                <div className="flex items-center justify-center gap-2">
-                  <Tooltip><TooltipTrigger asChild>
-                    <Button size="icon" className="h-9 w-9" onClick={newNote} aria-label="New note">
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger><TooltipContent side="bottom">New note (⌘ N)</TooltipContent></Tooltip>
-                  <Tooltip><TooltipTrigger asChild>
-                    <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => setPalette(true)} aria-label="Search notes">
-                      <Search className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger><TooltipContent side="bottom">Search notes (⌘ K)</TooltipContent></Tooltip>
-                  <Tooltip><TooltipTrigger asChild>
-                    <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => setSettingsOpen(true)} aria-label="Settings">
-                      <SettingsIcon className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger><TooltipContent side="bottom">Settings (⌘ ,)</TooltipContent></Tooltip>
-                </div>
+            <div className="flex min-h-full flex-1 flex-col items-center justify-center px-8 py-16 select-none fade-enter">
+              <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
+              <div className="w-[264px] space-y-1">
+                {[
+                  { label: "New note", Icon: ComposeEditSquare, keys: ["⌘", "N"], onClick: newNote },
+                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setPalette(true) },
+                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setSettingsOpen(true) },
+                ].map(({ label, Icon, keys, onClick }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={onClick}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                    <span className="flex-1 text-left">{label}</span>
+                    <span className="flex items-center gap-1">
+                      {keys.map((k) => (
+                        <kbd
+                          key={k}
+                          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
+                        >
+                          {k}
+                        </kbd>
+                      ))}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
         </div>
-        <footer className="flex items-center gap-3 border-t border-border px-4 py-1 text-[11px] text-muted-foreground">
-          <span>{store.notes.length} notes</span>
-          <span aria-hidden>·</span>
-          <span className="ml-auto capitalize">{settings.theme.replace(/-/g, " ")}</span>
-        </footer>
       </main>
 
       <SearchPalette
@@ -543,9 +674,9 @@ export default function App() {
       />
       {linkMenu && (
         <div
-          className="fixed z-[100] min-w-[230px] rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl pop-fade"
+          className="fixed z-[100] min-w-[220px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-2xl fade-enter"
           style={{
-            left: Math.min(linkMenu.x, window.innerWidth - 250),
+            left: Math.min(linkMenu.x, window.innerWidth - 240),
             top: Math.min(linkMenu.y, window.innerHeight - 200),
           }}
           onClick={(e) => e.stopPropagation()}
@@ -563,8 +694,8 @@ export default function App() {
               run: () => void copyLinkText("Link", linkMenu.url),
             },
             {
-              label: `Copy “${linkMenu.text.length > 32 ? `${linkMenu.text.slice(0, 32)}…` : linkMenu.text}”`,
-              icon: <Type className="h-4 w-4" />,
+              label: `Copy “${linkMenu.text.length > 28 ? `${linkMenu.text.slice(0, 28)}…` : linkMenu.text}”`,
+              icon: <Text className="h-4 w-4" />,
               run: () => void copyLinkText("Text", linkMenu.text),
             },
             {
@@ -578,16 +709,23 @@ export default function App() {
           ] as const).map((item) => (
             <button
               key={item.label}
+              type="button"
               onClick={item.run}
-              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]"
             >
-              {item.icon}
+              <span className="text-[var(--noto-text-secondary)]">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
             </button>
           ))}
         </div>
       )}
-      <Toaster position="bottom-right" richColors closeButton />
+      <Toaster
+        position="bottom-center"
+        duration={2400}
+        toastOptions={{
+          className: "noto-toast",
+        }}
+      />
     </div>
   );
 }
