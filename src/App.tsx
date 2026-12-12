@@ -427,7 +427,7 @@ export default function App() {
           )}
         </div>
         {sidebarOpen && (
-          <div className="flex items-center justify-between px-4 pb-3 pt-2.5 select-none">
+          <div className="flex items-center justify-between px-4 pb-3 pt-1.5 select-none">
             <span className="text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]">
               Noteworthy
             </span>

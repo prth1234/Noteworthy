@@ -194,6 +194,12 @@ html.quick #root {
   min-height: 23px;
 }
 
+[data-radix-popper-content-wrapper] [role="menu"] [role="menuitem"][aria-haspopup="menu"] > svg:last-child {
+  width: 11px !important;
+  height: 11px !important;
+  opacity: 0.55;
+}
+
 [data-theme="dark"] [data-radix-popper-content-wrapper] [role="menu"],
 [data-theme="dark"] [data-radix-popper-content-wrapper] [role="listbox"] {
   background: rgba(28, 28, 28, 0.86) !important;

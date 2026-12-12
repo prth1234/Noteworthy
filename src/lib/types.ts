@@ -22,6 +22,8 @@ export interface Block {
   wrap?: boolean;
   /** Code blocks: per-block font-size override (falls back to settings). */
   codeSize?: number;
+  /** Code blocks: per-block height override in px (0 / unset = auto-fit or app default). */
+  codeHeight?: number;
   /** Bookmark blocks: fetched favicon URL (offline letter tile fallback). */
   icon?: string;
   table?: TableData;
@@ -72,6 +74,8 @@ export interface Settings {
   spellcheck: boolean;
   showLineNumbers: boolean;
   codeFontSize: number;
+  /** Default code block height in px (0 = auto-fit content). */
+  codeBlockHeight: number;
   /** Root font-size px: scales the whole interface (rem-based). */
   uiScale: number;
   sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
@@ -104,6 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   showLineNumbers: false,
   codeFontSize: 12,
+  codeBlockHeight: 0,
   uiScale: 16,
   sidebarDensity: "compact",
   showTabs: true,
