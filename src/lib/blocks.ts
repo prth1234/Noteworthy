@@ -72,14 +72,62 @@ const esc = (s: string) =>
 export function isJunkNote(title: string, bodyMd: string): boolean {
   return (title === "" || title === "Untitled") && isEffectivelyEmpty(bodyMd);
 }
+
+export interface EmptyCheckNote {
+  id: string;
+  title: string;
+  body?: string;
+  blocks?: Block[];
+  tags?: string[];
+  deletedAt?: number | null;
+  createdAt: number;
+}
+
+/** True only when a non-trashed note has blank title, no tags, and no body/blocks/images. */
+export function isNoteEmpty(n: EmptyCheckNote): boolean {
+  if (n.deletedAt) return false;
+  if (n.title.trim() !== "") return false;
+  if (n.tags && n.tags.length > 0) return false;
+  if (n.body !== undefined) return n.body.trim() === "";
+  if (n.blocks && n.blocks.length > 0) {
+    if (n.blocks.length > 1) return false;
+    const b = n.blocks[0];
+    return b.type === "paragraph" && b.text.trim() === "" && !b.url && !b.table;
+  }
+  return true;
+}
+
+/**
+ * Shared atomic check-and-create for "New note":
+ * reuses the most recently created empty non-trashed note if any exists,
+ * otherwise creates one via `makeEmpty`. Leaves all other notes untouched.
+ */
+export function resolveNewNote<T extends EmptyCheckNote>(
+  notes: T[],
+  activeId: string | null,
+  makeEmpty: () => T,
+): { notes: T[]; targetId: string; reused: boolean; wasActive: boolean } {
+  let best: T | null = null;
+  for (const n of notes) {
+    if (!isNoteEmpty(n)) continue;
+    if (!best || n.createdAt > best.createdAt) best = n;
+  }
+  if (best) {
+    return { notes, targetId: best.id, reused: true, wasActive: activeId === best.id };
+  }
+  const created = makeEmpty();
+  return { notes: [created, ...notes], targetId: created.id, reused: false, wasActive: false };
+}
 /**
  * Detect a full fenced-code paste (```lang … ```) → { language, code }.
- * Only fires when the WHOLE paste is one fence, so inline backticks are safe.
+ * Only fires when the WHOLE paste is a single fence (no inner fence lines),
+ * so multi-block pastes with multiple code fences fall through to markdownToBlocks.
  */
 export function detectFencedCode(text: string): { language: string; code: string } | null {
-  const m = text.match(/^```(\w*)[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/);
+  const m = text.match(/^```([^\n`]*)[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/);
   if (!m) return null;
-  return { language: m[1] || "text", code: m[2].replace(/\n$/, "") };
+  if (/^[ \t]*```/m.test(m[2])) return null;
+  return { language: m[1].trim() || "text", code: m[2].replace(/\r?\n$/, "") };
 }
 
 /**
@@ -174,9 +222,9 @@ export function blocksToMarkdown(title: string, blocks: Block[], includeTitle = 
       case "h4": lines.push(`#### ${b.text}`); break;
       case "h5": lines.push(`##### ${b.text}`); break;
       case "h6": lines.push(`###### ${b.text}`); break;
-      case "bullet": lines.push(`- ${b.text}`); break;
-      case "numbered": num++; lines.push(`${num}. ${b.text}`); break;
-      case "todo": lines.push(`- [${b.checked ? "x" : " "}] ${b.text}`); break;
+      case "bullet": lines.push(`${"  ".repeat(b.level ?? 0)}- ${b.text}`); break;
+      case "numbered": num++; lines.push(`${"  ".repeat(b.level ?? 0)}${num}. ${b.text}`); break;
+      case "todo": lines.push(`${"  ".repeat(b.level ?? 0)}- [${b.checked ? "x" : " "}] ${b.text}`); break;
       case "quote": lines.push(`> ${b.text}`); break;
       case "callout": lines.push(`> [!NOTE] ${b.text}`); break;
       case "divider": lines.push("---"); break;
@@ -200,7 +248,7 @@ export function blocksToMarkdown(title: string, blocks: Block[], includeTitle = 
 
 export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
   const blocks: Block[] = [];
-  const lines = md.split("\n");
+  const lines = md.replace(/\r\n?/g, "\n").split("\n");
   let i = 0;
   // The title lives in its own column/input; a leading "# <title>" line is
   // the serialized title — drop it so save→reload never duplicates it.
@@ -227,9 +275,13 @@ export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
       blocks.push({ id: uid(), type: "table", text: "", table: { headers, rows } });
       continue;
     }
-    const sc = markdownShortcut(line);
+    const indent = line.match(/^([ \t]*)/)?.[1].replace(/\t/g, "  ").length ?? 0;
+    const indentLvl = Math.min(4, Math.floor(indent / 2));
+    const trimmed = line.trimStart();
+    const sc = markdownShortcut(trimmed);
     if (sc && line.trim() !== "") {
-      blocks.push({ id: uid(), type: sc.type, text: sc.rest, ...(sc.extra ?? {}) });
+      const isList = sc.type === "bullet" || sc.type === "numbered" || sc.type === "todo";
+      blocks.push({ id: uid(), type: sc.type, text: sc.rest, ...(sc.extra ?? {}), ...(isList && indentLvl > 0 ? { level: indentLvl } : {}) });
     } else if (/^---+$/.test(line.trim())) {
       blocks.push({ id: uid(), type: "divider", text: "" });
     } else if (line.trim() === "") {
