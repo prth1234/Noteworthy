@@ -13,9 +13,9 @@
     "windows": [
       {
         "title": "Noteworthy",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 900,
+        "width": 1060,
+        "height": 840,
+        "minWidth": 820,
         "minHeight": 600,
         "decorations": true,
         "titleBarStyle": "Overlay",
