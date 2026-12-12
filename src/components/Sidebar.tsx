@@ -11,7 +11,7 @@ import { RotateCcw } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
-import type { FavPosition, Note, Settings, Tag } from "@/lib/types";
+import type { FavPosition, Note, NoteSort, Settings, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface TrashedItem {
@@ -46,6 +46,7 @@ interface Props {
   tags: Tag[];
   pinPosition: "top" | "bottom";
   favPosition: FavPosition;
+  noteSort?: NoteSort;
   onTogglePin: (id: string) => void;
   onAddTag: (name: string) => string | null;
   onToggleNoteTag: (noteId: string, tagId: string) => void;
@@ -85,7 +86,13 @@ export function Sidebar(p: Props) {
   }, [p.activeId]);
 
   const list = useMemo(() => {
-    let ns = [...p.notes].sort((a, b) => b.updatedAt - a.updatedAt);
+    const mode = p.noteSort ?? "created-desc";
+    let ns = [...p.notes].sort((a, b) => {
+      if (mode === "created-asc") return a.createdAt - b.createdAt;
+      if (mode === "updated-desc") return b.updatedAt - a.updatedAt;
+      if (mode === "title-asc") return (a.title || "Untitled").localeCompare(b.title || "Untitled");
+      return b.createdAt - a.createdAt;
+    });
     if (section === "favs") ns = ns.filter((n) => n.favorite);
     else if (section.startsWith("tag:")) {
       const id = section.slice(4);
@@ -94,7 +101,7 @@ export function Sidebar(p: Props) {
       ns = applyClusters(ns, p.pinPosition, p.favPosition);
     }
     return ns;
-  }, [p.notes, section, p.pinPosition, p.favPosition]);
+  }, [p.notes, section, p.pinPosition, p.favPosition, p.noteSort]);
 
   // Hold Cmd (macOS) / Ctrl (Win/Linux) to show 1–9 indices & jump with Cmd+1..9.
   useEffect(() => {

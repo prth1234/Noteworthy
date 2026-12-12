@@ -63,6 +63,7 @@ export interface Tag {
 }
 
 export type FavPosition = "top" | "bottom" | "keep";
+export type NoteSort = "created-desc" | "created-asc" | "updated-desc" | "title-asc";
 
 export type SmartUrlMode = "ask" | "plain" | "link" | "bookmark" | "off";
 
@@ -89,6 +90,7 @@ export interface Settings {
   iconPlacement: "tabs" | "sidebar" | "both";
   favPosition: FavPosition;
   pinPosition: "top" | "bottom";
+  noteSort?: NoteSort;
   /** Light / Dark / follow macOS. */
   appearance: "system" | "light" | "dark";
   lightTheme: string;
@@ -122,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   iconPlacement: "tabs",
   favPosition: "keep",
   pinPosition: "top",
+  noteSort: "created-desc",
   appearance: "system",
   lightTheme: "light-graphite",
   darkTheme: "dark-graphite",
