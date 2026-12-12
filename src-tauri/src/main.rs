@@ -21,8 +21,66 @@
 
 use std::sync::Mutex;
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
-use tauri::{Emitter, Manager, WindowEvent};
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("window-state.json"))
+}
+
+fn save_window_state(window: &tauri::Window) {
+    if window.label() != "main" {
+        return;
+    }
+    if window.is_minimized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (Ok(size), Ok(pos)) = (window.inner_size(), window.outer_position()) else {
+        return;
+    };
+    let size = size.to_logical::<u32>(scale);
+    let pos = pos.to_logical::<i32>(scale);
+    if size.width < 820 || size.height < 600 {
+        return;
+    }
+    if let Some(path) = window_state_path(window.app_handle()) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let json = serde_json::json!({
+            "x": pos.x,
+            "y": pos.y,
+            "width": size.width,
+            "height": size.height
+        });
+        let _ = std::fs::write(path, json.to_string());
+    }
+}
+
+fn restore_window_state(window: &tauri::WebviewWindow) {
+    let Some(path) = window_state_path(window.app_handle()) else {
+        return;
+    };
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return;
+    };
+    let (Some(x), Some(y), Some(w), Some(h)) = (
+        val.get("x").and_then(|v| v.as_i64()),
+        val.get("y").and_then(|v| v.as_i64()),
+        val.get("width").and_then(|v| v.as_u64()),
+        val.get("height").and_then(|v| v.as_u64()),
+    ) else {
+        return;
+    };
+    let width = (w as u32).max(820);
+    let height = (h as u32).max(600);
+    let _ = window.set_size(LogicalSize::new(width, height));
+    let _ = window.set_position(LogicalPosition::new(x as i32, y as i32));
+}
 
 /// Link unfurling (Notion-style mentions): fetch a page's title without any
 /// tracking or third-party service — plain GET with a browser UA, first
@@ -426,12 +484,23 @@ fn main() {
             )?;
             Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])
         })
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                restore_window_state(&window);
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
-            // Stay alive with zero windows: hide instead of closing so the
-            // global shortcut can always bring Noto back.
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            match event {
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => save_window_state(window),
+                // Stay alive with zero windows: hide instead of closing so the
+                // global shortcut can always bring Noto back.
+                WindowEvent::CloseRequested { api, .. } => {
+                    save_window_state(window);
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url, quick_action])

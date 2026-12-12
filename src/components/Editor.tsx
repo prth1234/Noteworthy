@@ -9,7 +9,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
-import { blocksToMarkdown, codeListKey, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
+import { blocksToMarkdown, codeListKey, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
@@ -538,7 +538,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
         <thead>
           <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
-              <th key={c} className="border-r noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)] last:border-r-0">
+              <th key={c} className={cn("min-w-[110px] noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)]", c < t.headers.length - 1 && "border-r")}>
                 <TableCell value={h} placeholder={`Column ${c + 1}`} bold onChange={(v) => setHeader(c, v)} />
               </th>
             ))}
@@ -558,7 +558,7 @@ function TableBlock({ block, onPatch }: { block: Block; onPatch: (p: Partial<Blo
           {t.rows.map((row, r) => (
             <tr key={r} className="group/row">
               {row.map((cell, c) => (
-                <td key={c} className="border-r noto-border px-3 py-2 align-top last:border-r-0">
+                <td key={c} className={cn("min-w-[110px] noto-border px-3 py-2 align-top", c < row.length - 1 && "border-r")}>
                   <TableCell value={cell} placeholder="—" onChange={(v) => setCell(r, c, v)} />
                 </td>
               ))}
@@ -1071,7 +1071,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
       return;
     }
-    const table = detectTable(text);
+    const table = extractHtmlTable(htmlClip) ?? detectTable(text);
     if (table) {
       morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
       return;
@@ -1253,7 +1253,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       return;
     }
     // Structured paste: Markdown table rows become a real table block.
-    const table = detectTable(text);
+    const table = extractHtmlTable(e.clipboardData.getData("text/html") || "") ?? detectTable(text);
     if (table) {
       e.preventDefault();
       morphBlock(id, "table", { seed: { text: "", table }, focus: "start" });
