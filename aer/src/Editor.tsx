@@ -1,0 +1,1120 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import {
+  BARE_URL_RE, blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, domainOf, emptyBlock,
+  enhancePastedBlocks, extractHtmlTable, htmlToInline, inlineToHtml, markdownShortcut, markdownToBlocks, uid,
+  type Block, type BlockType, type Note,
+} from "./lib/blocks";
+import { IconCheck, IconCopy, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
+
+const LANGS = ["text", "typescript", "javascript", "python", "bash", "json", "sql", "html", "css", "go", "rust", "docker", "markdown"];
+const HEIGHTS = [0, 120, 180, 260, 380, 520];
+
+const SLASH: { id: BlockType; label: string; hint: string; kw?: string }[] = [
+  { id: "paragraph", label: "Text", hint: "", kw: "p plain" },
+  { id: "h1", label: "Heading 1", hint: "#", kw: "h1 title" },
+  { id: "h2", label: "Heading 2", hint: "##", kw: "h2 subtitle" },
+  { id: "h3", label: "Heading 3", hint: "###", kw: "h3" },
+  { id: "h4", label: "Heading 4", hint: "####", kw: "h4" },
+  { id: "bullet", label: "Bulleted list", hint: "-", kw: "ul list" },
+  { id: "numbered", label: "Numbered list", hint: "1.", kw: "ol ordered" },
+  { id: "todo", label: "To-do", hint: "[]", kw: "task check" },
+  { id: "quote", label: "Quote", hint: ">", kw: "cite" },
+  { id: "callout", label: "Callout", hint: "!", kw: "note info" },
+  { id: "code", label: "Code", hint: "```", kw: "cb pre snippet" },
+  { id: "table", label: "Table", hint: "|", kw: "grid" },
+  { id: "image", label: "Image", hint: "img", kw: "photo pic" },
+  { id: "divider", label: "Divider", hint: "---", kw: "hr line" },
+];
+
+function Rich({
+  blockId, text, hint, cls, regRef, onInput, onKeyDown, onPaste,
+}: {
+  blockId: string;
+  text: string;
+  hint?: string;
+  cls?: string;
+  regRef: (el: HTMLDivElement | null) => void;
+  onInput: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onPaste: (e: ClipboardEvent) => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const lastText = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (document.activeElement === el && lastText.current !== null) return;
+    if (lastText.current === text) return;
+    el.innerHTML = inlineToHtml(text);
+    lastText.current = text;
+  }, [text]);
+
+  return (
+    <div
+      ref={(el) => { ref.current = el; regRef(el); }}
+      data-rich={blockId}
+      data-ph={hint}
+      contentEditable
+      class={`rich ${cls ?? ""}`}
+      onInput={() => {
+        const el = ref.current;
+        if (el) lastText.current = htmlToInline(el.innerHTML);
+        onInput();
+      }}
+      onKeyDown={onKeyDown}
+      onPaste={onPaste}
+    />
+  );
+}
+
+function CodeBlock({
+  block, onPatch, onDelete, regRef,
+}: {
+  block: Block;
+  onPatch: (p: Partial<Block>) => void;
+  onDelete: () => void;
+  regRef: (el: HTMLTextAreaElement | null) => void;
+}) {
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [drop, setDrop] = useState<"lang" | "h" | null>(null);
+  const wrapped = !!block.wrap;
+  const h = block.codeHeight ?? 0;
+
+  useLayoutEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    const prev = el.style.overflow;
+    el.style.overflow = "hidden";
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+    el.style.overflow = prev;
+  }, [block.text, wrapped]);
+
+  useEffect(() => {
+    if (!drop) return;
+    const close = () => setDrop(null);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [drop]);
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(block.text); } catch { /* noop */ }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
+
+  const startResize = (e: MouseEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = bodyRef.current?.getBoundingClientRect().height ?? (h || 140);
+    const onMove = (ev: MouseEvent) => {
+      onPatch({ codeHeight: Math.max(60, Math.min(720, Math.round(startH + (ev.clientY - startY)))) });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  return (
+    <div class="code-box">
+      <div class={`code-pill ${drop || copied ? "open" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
+        <div style={{ position: "relative" }}>
+          <button type="button" onClick={() => setDrop(drop === "lang" ? null : "lang")}>
+            {block.language ?? "text"} ▾
+          </button>
+          {drop === "lang" && (
+            <div class="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 118, maxHeight: 220, overflowY: "auto" }}>
+              {LANGS.map((l) => (
+                <button key={l} type="button" class="menu-item" onClick={() => { onPatch({ language: l }); setDrop(null); }}>
+                  <span class="m-lbl">{l}</span>
+                  {(block.language ?? "text") === l && <IconCheck size={11} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div style={{ position: "relative" }}>
+          <button type="button" onClick={() => setDrop(drop === "h" ? null : "h")}>
+            {h > 0 ? `${h}px` : "Auto"} ▾
+          </button>
+          {drop === "h" && (
+            <div class="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 96 }}>
+              {HEIGHTS.map((v) => (
+                <button key={v} type="button" class="menu-item" onClick={() => { onPatch({ codeHeight: v }); setDrop(null); }}>
+                  <span class="m-lbl">{v === 0 ? "Auto" : `${v}px`}</span>
+                  {h === v && <IconCheck size={11} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <span class="sep" />
+        <button type="button" onClick={() => onPatch({ wrap: !wrapped })}>{wrapped ? "Unwrap" : "Wrap"}</button>
+        <button type="button" onClick={copy}>
+          {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+        <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>
+      </div>
+
+      <div ref={bodyRef} class={`code-body ${h > 0 ? "fixed-h" : ""}`} style={h > 0 ? { height: h } : undefined}>
+        <textarea
+          ref={(el) => { taRef.current = el; regRef(el); }}
+          class={`code-ta ${!wrapped ? "nowrap no-scrollbar" : ""}`}
+          rows={1}
+          spellcheck={false}
+          wrap={wrapped ? "soft" : "off"}
+          value={block.text}
+          placeholder="Code…"
+          onInput={(e) => onPatch({ text: (e.currentTarget as HTMLTextAreaElement).value })}
+          onKeyDown={(e) => {
+            const el = e.currentTarget;
+            const s = el.selectionStart, en = el.selectionEnd;
+            const listRes = (!e.metaKey && !e.ctrlKey) ? codeListKey(block.text, s, en, e.key, e.shiftKey) : null;
+            if (listRes) {
+              e.preventDefault();
+              onPatch({ text: listRes.text });
+              requestAnimationFrame(() => el.setSelectionRange(listRes.caret, listRes.caret));
+              return;
+            }
+            if (e.key === "Tab" && !e.shiftKey) {
+              e.preventDefault();
+              onPatch({ text: block.text.slice(0, s) + "  " + block.text.slice(en) });
+              requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+            }
+          }}
+        />
+      </div>
+      <div class="code-resize" onMouseDown={startResize} onDblClick={() => onPatch({ codeHeight: 0 })} title="Drag to resize (double-click to auto-fit)" />
+    </div>
+  );
+}
+
+function BookmarkCard({ block, onDelete }: { block: Block; onDelete: () => void }) {
+  const url = block.url ?? "";
+  const dom = domainOf(url);
+  const [icoFail, setIcoFail] = useState(false);
+  const raw = block.text || dom;
+  const sep = raw.lastIndexOf(" · ");
+  const title = sep > 0 ? raw.slice(0, sep) : raw;
+  const noteSuffix = sep > 0 ? raw.slice(sep + 3) : "";
+  const open = async () => {
+    if (!url) return;
+    try {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(url);
+    } catch {
+      window.open(url, "_blank", "noopener");
+    }
+  };
+  return (
+    <div class="bm-card">
+      <button type="button" class="bm-link" title={url} onClick={() => void open()}>
+        {!icoFail ? (
+          <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=32`}
+            alt=""
+            class="bm-ico"
+            onError={() => setIcoFail(true)}
+          />
+        ) : (
+          <svg class="bm-star" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M236.2,118.6,161.3,94.7,137.4,19.8a9.9,9.9,0,0,0-18.8,0L94.7,94.7,19.8,118.6a9.9,9.9,0,0,0,0,18.8l74.9,23.9,23.9,74.9a9.9,9.9,0,0,0,18.8,0l23.9-74.9,74.9-23.9a9.9,9.9,0,0,0,0-18.8Z" />
+          </svg>
+        )}
+        <span class="bm-title">{title}</span>
+        {noteSuffix && <span class="bm-note">{noteSuffix}</span>}
+      </button>
+      <button type="button" class="bm-del" title="Remove bookmark" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+        <IconTrash size={11} />
+      </button>
+    </div>
+  );
+}
+
+function ImageBlock({ block, onPatch, onDelete }: { block: Block; onPatch: (p: Partial<Block>) => void; onDelete: () => void }) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => onPatch({ url: String(r.result ?? ""), text: block.text || f.name });
+    r.readAsDataURL(f);
+  };
+  return (
+    <div class="img-box">
+      <div class="img-bar">
+        <input
+          value={block.url ?? ""}
+          placeholder="Paste image URL or choose a file…"
+          onInput={(e) => onPatch({ url: (e.currentTarget as HTMLInputElement).value })}
+        />
+        <button type="button" onClick={() => fileRef.current?.click()}>Upload</button>
+        <button type="button" onClick={onDelete} title="Remove image"><IconTrash size={11} /></button>
+        <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => onFile((e.currentTarget as HTMLInputElement).files?.[0])} />
+      </div>
+      {block.url ? <img src={block.url} alt={block.text} class="img-view" /> : <div class="img-empty">Drop a URL above, click Upload, or paste an image with ⌘V</div>}
+    </div>
+  );
+}
+
+function TableCell({
+  value, placeholder, bold, onChange, onSelectChange,
+}: {
+  value: string;
+  placeholder: string;
+  bold?: boolean;
+  onChange: (v: string) => void;
+  onSelectChange?: (sel: { x: number; y: number } | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const cleanVal = value.replace(/<\/?copy>/g, "");
+  const reportSel = (inp: HTMLInputElement) => {
+    const s = inp.selectionStart ?? 0;
+    const e = inp.selectionEnd ?? 0;
+    if (s === e) { onSelectChange?.(null); return; }
+    const r = inp.getBoundingClientRect();
+    onSelectChange?.({ x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)), y: Math.max(46, r.top - 34) });
+  };
+  return (
+    <div class="tbl-cell-wrap">
+      {editing ? (
+        <>
+          <div class="tbl-cell tbl-mirror" style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}>
+            {value || placeholder}
+          </div>
+          <input
+            autoFocus
+            class="tbl-input"
+            value={value}
+            style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
+            onInput={(e) => { onChange((e.currentTarget as HTMLInputElement).value); reportSel(e.currentTarget); }}
+            onSelect={(e) => reportSel(e.currentTarget)}
+            onMouseUp={(e) => reportSel(e.currentTarget)}
+            onKeyUp={(e) => reportSel(e.currentTarget)}
+            onBlur={() => { setEditing(false); onSelectChange?.(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { setEditing(false); onSelectChange?.(null); } }}
+            placeholder={placeholder}
+          />
+        </>
+      ) : (
+        <>
+          <div
+            tabIndex={0}
+            onClick={() => setEditing(true)}
+            onFocus={() => setEditing(true)}
+            class="tbl-cell"
+            style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
+            dangerouslySetInnerHTML={{ __html: value ? inlineToHtml(value) : `<span style="color:var(--text-3)">${placeholder}</span>` }}
+          />
+          {cleanVal.trim() !== "" && !value.includes("<copy>") && (
+            <button
+              type="button"
+              class="tbl-copy-btn"
+              title="Copy cell"
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                void navigator.clipboard?.writeText(cleanVal);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              }}
+            >
+              {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TableBlock({ block, onPatch, onCellSelect }: { block: Block; onPatch: (p: Partial<Block>) => void; onCellSelect?: (sel: { x: number; y: number } | null) => void }) {
+  const t = block.table ?? { headers: ["Column 1", "Column 2"], rows: [["", ""]] };
+  const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
+  return (
+    <div class="tbl-outer">
+      <div class="tbl-wrap">
+        <table class="tbl">
+        <thead>
+          <tr>
+            {t.headers.map((h, c) => (
+              <th key={c}>
+                <TableCell value={h} placeholder={`Col ${c + 1}`} bold onChange={(v) => set(t.headers.map((x, i) => (i === c ? v : x)), t.rows)} onSelectChange={onCellSelect} />
+              </th>
+            ))}
+            <th style={{ width: 22, textAlign: "right" }}>
+              <button type="button" style={{ color: "var(--text-3)" }} title="Add column" onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}>+</button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) => (
+                <td key={c}>
+                  <TableCell value={cell} placeholder="…" onChange={(v) => set(t.headers, t.rows.map((rw, ri) => rw.map((cl, ci) => (ri === r && ci === c ? v : cl))))} onSelectChange={onCellSelect} />
+                </td>
+              ))}
+              <td style={{ textAlign: "right" }}>
+                {t.rows.length > 1 && (
+                  <button type="button" style={{ color: "var(--text-3)" }} title="Delete row" onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        </table>
+      </div>
+      <button type="button" class="tbl-add-out" title="Add row" onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
+        +
+      </button>
+    </div>
+  );
+}
+
+export function Editor({
+  note, autoFocusTitle, onChange,
+}: {
+  note: Note;
+  autoFocusTitle: number;
+  onChange: (title: string, body: string) => void;
+}) {
+  const [title, setTitle] = useState(note.title);
+  const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
+  const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
+  const [blockSel, setBlockSel] = useState<{ a: number; b: number } | null>(null);
+  const [fmtBar, setFmtBar] = useState<{ x: number; y: number } | null>(null);
+  const [blockMenu, setBlockMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const titleRef = useRef<HTMLInputElement | null>(null);
+  const richRefs = useRef(new Map<string, HTMLDivElement>());
+  const taRefs = useRef(new Map<string, HTMLTextAreaElement>());
+  const edRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ anchor: number; crossed: boolean } | null>(null);
+
+  useEffect(() => {
+    if (autoFocusTitle) requestAnimationFrame(() => titleRef.current?.focus());
+  }, [autoFocusTitle]);
+
+  useEffect(() => {
+    if (!blockMenu) return;
+    const close = () => setBlockMenu(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [blockMenu]);
+
+  const snapRef = useRef({ title, blocks });
+  snapRef.current = { title, blocks };
+  const noteIdRef = useRef(note.id);
+  noteIdRef.current = note.id;
+  const undoMapRef = useRef<Record<string, { title: string; blocks: Block[]; ts: number }[]>>({});
+  const redoMapRef = useRef<Record<string, { title: string; blocks: Block[] }[]>>({});
+
+  const recordHistory = useCallback((prevT: string, prevB: Block[], nextT: string, nextB: Block[]) => {
+    if (prevT === nextT && prevB === nextB) return;
+    const nid = noteIdRef.current;
+    const stack = undoMapRef.current[nid] ?? (undoMapRef.current[nid] = []);
+    const now = Date.now();
+    const last = stack[stack.length - 1];
+    const sameShape =
+      last &&
+      now - last.ts < 600 &&
+      prevT === nextT &&
+      prevT === last.title &&
+      prevB.length === last.blocks.length &&
+      nextB.length === prevB.length &&
+      prevB.filter((b, i) => b.id !== nextB[i].id || b.type !== nextB[i].type).length === 0 &&
+      prevB.filter((b, i) => b.text !== nextB[i].text).length <= 1;
+    if (sameShape) {
+      last.ts = now;
+    } else {
+      stack.push({ title: prevT, blocks: prevB, ts: now });
+      if (stack.length > 80) stack.shift();
+    }
+    redoMapRef.current[nid] = [];
+  }, []);
+
+  const commit = useCallback((t: string, bs: Block[]) => {
+    recordHistory(snapRef.current.title, snapRef.current.blocks, t, bs);
+    snapRef.current = { title: t, blocks: bs };
+    setTitle(t);
+    setBlocks(bs);
+    onChange(t, blocksToMarkdown(bs));
+  }, [onChange, recordHistory]);
+
+  const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }) => {
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl !== titleRef.current) activeEl.blur();
+    snapRef.current = { title: snap.title, blocks: snap.blocks };
+    setTitle(snap.title);
+    setBlocks(snap.blocks);
+    setSlash(null);
+    setBlockSel(null);
+    onChange(snap.title, blocksToMarkdown(snap.blocks));
+    const target = snap.blocks[snap.blocks.length - 1];
+    if (target && target.type !== "table" && target.type !== "bookmark" && target.type !== "image" && target.type !== "divider") {
+      requestAnimationFrame(() => focusBlock(target.id, "end"));
+    }
+  }, [onChange]);
+
+  const undoNoteEdit = useCallback(() => {
+    const nid = noteIdRef.current;
+    const stack = undoMapRef.current[nid];
+    const prev = stack?.pop();
+    if (!prev) return;
+    const redo = redoMapRef.current[nid] ?? (redoMapRef.current[nid] = []);
+    redo.push({ title: snapRef.current.title, blocks: snapRef.current.blocks });
+    applySnapshot({ title: prev.title, blocks: prev.blocks });
+  }, [applySnapshot]);
+
+  const redoNoteEdit = useCallback(() => {
+    const nid = noteIdRef.current;
+    const stack = redoMapRef.current[nid];
+    const next = stack?.pop();
+    if (!next) return;
+    const undo = undoMapRef.current[nid] ?? (undoMapRef.current[nid] = []);
+    undo.push({ title: snapRef.current.title, blocks: snapRef.current.blocks, ts: Date.now() });
+    applySnapshot(next);
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    const onUndoKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.altKey || e.key.toLowerCase() !== "z") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.closest?.("[role='dialog'], .palette, select")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) redoNoteEdit();
+      else undoNoteEdit();
+    };
+    window.addEventListener("keydown", onUndoKey, true);
+    return () => window.removeEventListener("keydown", onUndoKey, true);
+  }, [undoNoteEdit, redoNoteEdit]);
+
+  const focusBlock = useCallback((id: string, at: "start" | "end" = "end") => {
+    requestAnimationFrame(() => {
+      const ta = taRefs.current.get(id);
+      if (ta) { ta.focus(); const p = at === "start" ? 0 : ta.value.length; ta.setSelectionRange(p, p); return; }
+      const el = richRefs.current.get(id);
+      if (!el) return;
+      el.focus();
+      const s = window.getSelection();
+      if (!s) return;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(at === "start");
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+  }, []);
+
+  const patchBlock = useCallback((id: string, p: Partial<Block>) => {
+    commit(title, blocks.map((b) => (b.id === id ? { ...b, ...p } : b)));
+  }, [blocks, commit, title]);
+
+  const insertAfter = useCallback((id: string, make: () => Block) => {
+    const nb = make();
+    const i = blocks.findIndex((b) => b.id === id);
+    const next = i < 0 ? [...blocks, nb] : [...blocks.slice(0, i + 1), nb, ...blocks.slice(i + 1)];
+    commit(title, next);
+    focusBlock(nb.id, "start");
+  }, [blocks, commit, focusBlock, title]);
+
+  const deleteBlock = useCallback((id: string) => {
+    const i = blocks.findIndex((b) => b.id === id);
+    if (blocks.length <= 1) { commit(title, [emptyBlock()]); return; }
+    const next = blocks.filter((b) => b.id !== id);
+    commit(title, next);
+    const target = next[Math.max(0, i - 1)];
+    if (target) focusBlock(target.id, "end");
+  }, [blocks, commit, focusBlock, title]);
+
+  const blockRange = blockSel ? { s: Math.min(blockSel.a, blockSel.b), e: Math.max(blockSel.a, blockSel.b) } : null;
+
+  // Cross-block drag selection + copy/cut/delete
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const host = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-bidx]");
+      if (!host) return;
+      const idx = Number(host.dataset.bidx);
+      if (idx !== d.anchor) {
+        d.crossed = true;
+        window.getSelection()?.removeAllRanges();
+        setBlockSel({ a: d.anchor, b: idx });
+      } else if (d.crossed) {
+        setBlockSel({ a: d.anchor, b: idx });
+      }
+    };
+    const onUp = () => { dragRef.current = null; };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, []);
+
+  useEffect(() => {
+    if (!blockRange) return;
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (e.key === "Escape") { setBlockSel(null); return; }
+      if (mod && !e.shiftKey && !e.altKey && k === "a") {
+        e.preventDefault();
+        setBlockSel({ a: 0, b: Math.max(0, blocks.length - 1) });
+        return;
+      }
+      if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        const next = [...blocks.slice(0, blockRange.s), ...blocks.slice(blockRange.e + 1)];
+        const out = next.length ? next : [emptyBlock()];
+        commit(title, out);
+        setBlockSel(null);
+        focusBlock(out[Math.min(blockRange.s, out.length - 1)].id, "end");
+      }
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", blocksToMarkdown(blocks.slice(blockRange.s, blockRange.e + 1)));
+    };
+    const onCut = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", blocksToMarkdown(blocks.slice(blockRange.s, blockRange.e + 1)));
+      const next = [...blocks.slice(0, blockRange.s), ...blocks.slice(blockRange.e + 1)];
+      commit(title, next.length ? next : [emptyBlock()]);
+      setBlockSel(null);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+    };
+  }, [blockRange, blocks, commit, focusBlock, title]);
+
+  // ⌘A selects all blocks across the page (except inside title or inputs).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.shiftKey || e.altKey || e.key.toLowerCase() !== "a") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active === titleRef.current && titleRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        titleRef.current.select();
+        return;
+      }
+      if (active instanceof HTMLInputElement) {
+        e.preventDefault();
+        e.stopPropagation();
+        active.select();
+        return;
+      }
+      if (active?.closest?.(".palette, .tag-input-wrap, .img-bar, select")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.getSelection()?.removeAllRanges();
+      active?.blur?.();
+      edRef.current?.focus({ preventScroll: true });
+      setBlockSel({ a: 0, b: Math.max(0, blocks.length - 1) });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [blocks.length]);
+
+  // Floating format bar on inline text selection
+  useEffect(() => {
+    const onSel = () => {
+      const s = window.getSelection();
+      if (!s || s.isCollapsed || !s.toString().trim() || !edRef.current?.contains(s.anchorNode)) {
+        setFmtBar(null);
+        return;
+      }
+      const r = s.getRangeAt(0).getBoundingClientRect();
+      if (r.width === 0) { setFmtBar(null); return; }
+      setFmtBar({ x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)), y: Math.max(46, r.top - 34) });
+    };
+    document.addEventListener("selectionchange", onSel);
+    return () => document.removeEventListener("selectionchange", onSel);
+  }, []);
+
+  const execFmt = (cmd: string) => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active instanceof HTMLInputElement && active.classList.contains("tbl-input")) {
+      const s = active.selectionStart ?? 0;
+      const e = active.selectionEnd ?? 0;
+      if (s === e) return;
+      const val = active.value;
+      const sel = val.slice(s, e);
+      const markers: Record<string, [string, string]> = {
+        bold: ["**", "**"],
+        italic: ["*", "*"],
+        underline: ["<u>", "</u>"],
+        strikeThrough: ["~~", "~~"],
+        copy: ["<copy>", "</copy>"],
+      };
+      const [before, after] = markers[cmd] ?? ["", ""];
+      if (!before) return;
+      const unwrapped = sel.startsWith(before) && sel.endsWith(after);
+      const inner = unwrapped ? sel.slice(before.length, sel.length - after.length) : `${before}${sel}${after}`;
+      const next = val.slice(0, s) + inner + val.slice(e);
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(active, next);
+      active.dispatchEvent(new Event("input", { bubbles: true }));
+      active.setSelectionRange(s, s + inner.length);
+      return;
+    }
+    if (cmd === "copy") {
+      const s = window.getSelection();
+      if (!s || s.rangeCount === 0) return;
+      const anchorEl = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+      const existing = anchorEl?.closest?.("[data-copy='1']") as HTMLElement | null;
+      if (existing && (!active || active.contains(existing))) {
+        const plain = existing.querySelector("[data-copy-val]")?.textContent ?? existing.textContent ?? "";
+        existing.replaceWith(document.createTextNode(plain));
+      } else {
+        const t = s.toString();
+        if (!t) return;
+        const escT = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const chip = `<span data-copy="1" class="noto-copy-chip"><span data-copy-val="1">${escT}</span><button type="button" data-copy-btn="1" contenteditable="false" title="Copy" aria-label="Copy">${COPY_ICON_SVG}</button></span>`;
+        document.execCommand("insertHTML", false, chip);
+      }
+      const bid = active?.getAttribute("data-rich");
+      if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+      return;
+    }
+    document.execCommand(cmd);
+    const bid = active?.getAttribute("data-rich");
+    if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+  };
+
+  const applySlash = (id: string, type: BlockType) => {
+    setSlash(null);
+    const i = blocks.findIndex((b) => b.id === id);
+    if (i < 0) return;
+    const cur = blocks[i];
+    const prefix = cur.text.replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
+    const nonText = type === "table" || type === "divider" || type === "code" || type === "image" || type === "bookmark";
+    if (prefix && nonText) {
+      const nb = emptyBlock(type);
+      const next = [...blocks.slice(0, i), { ...cur, text: prefix }, nb, ...blocks.slice(i + 1)];
+      commit(title, next);
+      const el = richRefs.current.get(id);
+      if (el) el.innerHTML = inlineToHtml(prefix);
+      focusBlock(nb.id, "start");
+      return;
+    }
+    const nb = { ...emptyBlock(type), id, text: prefix };
+    const next = blocks.map((b, idx) => (idx === i ? nb : b));
+    commit(title, next);
+    const el = richRefs.current.get(id);
+    if (el) el.innerHTML = prefix ? inlineToHtml(prefix) : "";
+    focusBlock(id, prefix ? "end" : "start");
+  };
+
+  const handlePaste = (id: string, e: ClipboardEvent) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    // Direct image paste (screenshots / copied images)
+    const imgItem = Array.from(dt.items).find((it) => it.type.startsWith("image/"));
+    if (imgItem) {
+      e.preventDefault();
+      const f = imgItem.getAsFile();
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const url = String(r.result ?? "");
+        const idx = blocks.findIndex((b) => b.id === id);
+        const nb: Block = { id: uid(), type: "image", text: f.name || "Image", url };
+        const curEmpty = idx >= 0 && !blocks[idx].text.trim();
+        const next = curEmpty
+          ? [...blocks.slice(0, idx), nb, ...blocks.slice(idx + 1)]
+          : [...blocks.slice(0, idx + 1), nb, ...blocks.slice(idx + 1)];
+        commit(title, next);
+      };
+      r.readAsDataURL(f);
+      return;
+    }
+
+    const raw = dt.getData("text/plain");
+    const htmlClip = dt.getData("text/html") || "";
+    if (!raw) return;
+    e.preventDefault();
+    const text = raw.replace(/\r\n?/g, "\n");
+    const curBlock = blocks.find((b) => b.id === id);
+    const hasText = !!curBlock?.text.trim();
+    const fence = detectFencedCode(text);
+    if (fence) {
+      if (hasText) insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+      else {
+        patchBlock(id, { type: "code", language: fence.language, text: fence.code });
+        focusBlock(id, "start");
+      }
+      return;
+    }
+    const table = extractHtmlTable(htmlClip) ?? detectTable(text);
+    if (table) {
+      if (hasText) insertAfter(id, () => ({ ...emptyBlock("table"), text: "", table }));
+      else patchBlock(id, { type: "table", text: "", table });
+      return;
+    }
+    if (BARE_URL_RE.test(text.trim())) {
+      const u = text.trim();
+      if (hasText) insertAfter(id, () => ({ ...emptyBlock("bookmark"), text: domainOf(u), url: u }));
+      else patchBlock(id, { type: "bookmark", text: domainOf(u), url: u });
+      return;
+    }
+    if (text.includes("\n")) {
+      const parsed = enhancePastedBlocks(markdownToBlocks(text), htmlClip);
+      const idx = blocks.findIndex((b) => b.id === id);
+      if (idx >= 0 && (parsed.length > 1 || (parsed.length === 1 && parsed[0].type !== "paragraph" && !blocks[idx].text.trim()))) {
+        const curEmpty = !blocks[idx].text.trim();
+        const next = curEmpty
+          ? [...blocks.slice(0, idx), ...parsed, ...blocks.slice(idx + 1)]
+          : [...blocks.slice(0, idx + 1), ...parsed, ...blocks.slice(idx + 1)];
+        commit(title, next);
+        focusBlock(parsed[parsed.length - 1].id, "end");
+        return;
+      }
+    }
+    document.execCommand("insertText", false, text);
+    const el = richRefs.current.get(id);
+    if (el) patchBlock(id, { text: htmlToInline(el.innerHTML) });
+  };
+
+  const slashItems = slash
+    ? SLASH.filter((s) => `${s.label} ${s.kw ?? ""} ${s.hint}`.toLowerCase().includes(slash.q.toLowerCase()))
+    : [];
+
+  return (
+    <div
+      ref={edRef}
+      tabIndex={-1}
+      class="editor"
+      onClickCapture={(e) => {
+        const btn = (e.target as HTMLElement | null)?.closest?.("[data-copy-btn]") as HTMLElement | null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const val = btn.closest("[data-copy='1']")?.querySelector("[data-copy-val]")?.textContent ?? "";
+        if (val) {
+          void navigator.clipboard?.writeText(val);
+          btn.setAttribute("data-copied", "1");
+          btn.innerHTML = CHECK_ICON_SVG;
+          setTimeout(() => {
+            btn.removeAttribute("data-copied");
+            btn.innerHTML = COPY_ICON_SVG;
+          }, 1500);
+        }
+      }}
+      onMouseDown={(e) => {
+        if (e.button !== 0) return;
+        const t = e.target as HTMLElement;
+        if (t.closest("button, input, textarea, .slash, .menu")) return;
+        if (blockSel) setBlockSel(null);
+        const host = t.closest<HTMLElement>("[data-bidx]");
+        if (host && blocks.length > 1) dragRef.current = { anchor: Number(host.dataset.bidx), crossed: false };
+      }}
+    >
+      <input
+        ref={titleRef}
+        class="doc-title"
+        value={title}
+        placeholder="Untitled"
+        onInput={(e) => commit((e.currentTarget as HTMLInputElement).value, blocks)}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === "ArrowDown") && blocks[0]) {
+            e.preventDefault();
+            focusBlock(blocks[0].id, "start");
+          }
+        }}
+      />
+
+      {blocks.map((b, idx) => {
+        const isSel = !!blockRange && idx >= blockRange.s && idx <= blockRange.e;
+        const selCls = isSel ? `selected ${idx === blockRange.s ? "sel-first" : ""} ${idx === blockRange.e ? "sel-last" : ""}` : "";
+        const handleInput = () => {
+          const el = richRefs.current.get(b.id);
+          if (!el) return;
+          const md = htmlToInline(el.innerHTML);
+          const sm = md.match(/(?:^|\s)\/([^\s/]{0,20})$/);
+          if (sm) setSlash({ id: b.id, q: sm[1], idx: 0 });
+          else if (slash?.id === b.id) setSlash(null);
+          const sc = b.type === "paragraph" ? markdownShortcut(md) : null;
+          if (sc) {
+            el.innerHTML = inlineToHtml(sc.rest);
+            patchBlock(b.id, { type: sc.type, text: sc.rest, ...(sc.checked !== undefined ? { checked: sc.checked } : {}) });
+            focusBlock(b.id, "end");
+            return;
+          }
+          if (b.type === "paragraph" && md.trim() === "---") {
+            patchBlock(b.id, { type: "divider", text: "" });
+            return;
+          }
+          patchBlock(b.id, { text: md });
+        };
+
+        const handleKey = (e: KeyboardEvent) => {
+          if (slash?.id === b.id) {
+            if (e.key === "ArrowDown") { e.preventDefault(); setSlash((s) => s ? { ...s, idx: Math.min(slashItems.length - 1, s.idx + 1) } : null); return; }
+            if (e.key === "ArrowUp") { e.preventDefault(); setSlash((s) => s ? { ...s, idx: Math.max(0, s.idx - 1) } : null); return; }
+            if (e.key === "Enter" && slashItems[slash.idx]) { e.preventDefault(); applySlash(b.id, slashItems[slash.idx].id); return; }
+            if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
+          }
+          const mod = e.metaKey || e.ctrlKey;
+          if (mod && e.altKey && e.code === "KeyT") { e.preventDefault(); patchBlock(b.id, { type: "todo", checked: b.checked ?? false }); focusBlock(b.id, "end"); return; }
+          if (mod && e.key === "Enter" && b.type === "todo") { e.preventDefault(); patchBlock(b.id, { checked: !b.checked }); return; }
+          if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); execFmt("bold"); return; }
+          if (mod && e.key.toLowerCase() === "i") { e.preventDefault(); execFmt("italic"); return; }
+          if (mod && e.key.toLowerCase() === "u") { e.preventDefault(); execFmt("underline"); return; }
+          if (e.key === "Tab") {
+            e.preventDefault();
+            const lvl = Math.min(4, Math.max(0, (b.level ?? 0) + (e.shiftKey ? -1 : 1)));
+            patchBlock(b.id, { level: lvl });
+            return;
+          }
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            const el = richRefs.current.get(b.id);
+            const cur = el ? htmlToInline(el.innerHTML) : b.text;
+            if (cur === "" && b.type !== "paragraph") {
+              if ((b.level ?? 0) > 0) {
+                patchBlock(b.id, { level: (b.level ?? 1) - 1 });
+                focusBlock(b.id);
+                return;
+              }
+              patchBlock(b.id, { type: "paragraph", level: 0 });
+              return;
+            }
+            const isList = b.type === "bullet" || b.type === "numbered" || b.type === "todo";
+            insertAfter(b.id, () => ({
+              ...emptyBlock(isList ? b.type : "paragraph"),
+              ...(isList && b.level ? { level: b.level } : {}),
+            }));
+          } else if (e.key === "Backspace") {
+            const el = richRefs.current.get(b.id);
+            const cur = el ? htmlToInline(el.innerHTML) : b.text;
+            if (cur === "") {
+              e.preventDefault();
+              if ((b.level ?? 0) > 0) patchBlock(b.id, { level: (b.level ?? 1) - 1 });
+              else if (b.type !== "paragraph") patchBlock(b.id, { type: "paragraph" });
+              else deleteBlock(b.id);
+            }
+          } else if (e.key === "ArrowUp" && idx > 0) {
+            const s = window.getSelection();
+            if (s && s.isCollapsed && s.anchorOffset === 0) { e.preventDefault(); focusBlock(blocks[idx - 1].id, "end"); }
+          } else if (e.key === "ArrowDown" && idx < blocks.length - 1) {
+            const el = richRefs.current.get(b.id);
+            const s = window.getSelection();
+            if (el && s && s.isCollapsed && s.anchorOffset >= (el.textContent?.length ?? 0)) { e.preventDefault(); focusBlock(blocks[idx + 1].id, "start"); }
+          }
+        };
+
+        const hint = b.type === "paragraph" && idx === 0 ? "Type / for blocks, or paste Markdown / images…" : undefined;
+
+        return (
+          <div key={b.id} data-bidx={idx} class={`blk ${selCls}`} style={b.level ? { paddingLeft: 8 + b.level * 22 } : undefined}>
+            <div class={`blk-gutter${blockMenu?.id === b.id ? " open" : ""}`}>
+              <button type="button" class="gutter-btn" title="Add block" onClick={() => insertAfter(b.id, () => emptyBlock())}><IconPlus size={12} /></button>
+              <button
+                type="button"
+                class="gutter-btn"
+                title="Block menu"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setBlockMenu((cur) => cur?.id === b.id ? null : {
+                    id: b.id,
+                    x: Math.max(8, Math.min(rect.left, window.innerWidth - 180)),
+                    y: Math.min(rect.bottom + 4, window.innerHeight - 210),
+                  });
+                }}
+              >
+                <IconDotsSixVertical size={13} />
+              </button>
+            </div>
+
+            {(b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" || b.type === "h4") && (
+              <Rich
+                blockId={b.id} text={b.text} hint={hint}
+                cls={b.type === "paragraph" ? "" : `b-${b.type}`}
+                regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+              />
+            )}
+            {(b.type === "bullet" || b.type === "numbered") && (() => {
+              const lvl = b.level ?? 0;
+              let num = 1;
+              if (b.type === "numbered") {
+                for (let j = idx - 1; j >= 0; j--) {
+                  const prev = blocks[j];
+                  if ((prev.level ?? 0) < lvl) break;
+                  if ((prev.level ?? 0) === lvl) {
+                    if (prev.type === "numbered") num++;
+                    else break;
+                  }
+                }
+              }
+              const bulletChar = ["•", "◦", "▪"][lvl % 3];
+              return (
+                <div class="b-list">
+                  <span
+                    class="b-marker"
+                    style={b.type === "bullet" ? { fontSize: "1.35em", lineHeight: 1.05 } : undefined}
+                  >
+                    {b.type === "bullet" ? bulletChar : `${num}.`}
+                  </span>
+                  <Rich
+                    blockId={b.id} text={b.text} cls="flex-1"
+                    regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                    onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                  />
+                </div>
+              );
+            })()}
+            {b.type === "todo" && (
+              <div class={`b-todo ${b.checked ? "done" : ""}`}>
+                <input type="checkbox" checked={!!b.checked} onChange={(e) => patchBlock(b.id, { checked: (e.currentTarget as HTMLInputElement).checked })} />
+                <Rich
+                  blockId={b.id} text={b.text}
+                  regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                />
+              </div>
+            )}
+            {b.type === "quote" && (
+              <div class="b-quote">
+                <Rich
+                  blockId={b.id} text={b.text}
+                  regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                />
+              </div>
+            )}
+            {b.type === "callout" && (
+              <div class="b-callout">
+                <Rich
+                  blockId={b.id} text={b.text}
+                  regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                />
+              </div>
+            )}
+            {b.type === "divider" && <div class="b-divider" />}
+            {b.type === "code" && (
+              <CodeBlock
+                block={b}
+                onPatch={(p) => patchBlock(b.id, p)}
+                onDelete={() => deleteBlock(b.id)}
+                regRef={(el) => { if (el) taRefs.current.set(b.id, el); else taRefs.current.delete(b.id); }}
+              />
+            )}
+            {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setFmtBar} />}
+            {b.type === "image" && <ImageBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onDelete={() => deleteBlock(b.id)} />}
+            {b.type === "bookmark" && <BookmarkCard block={b} onDelete={() => deleteBlock(b.id)} />}
+
+            {slash?.id === b.id && slashItems.length > 0 && (
+              <div class="slash" onMouseDown={(e) => e.preventDefault()}>
+                {slashItems.map((it, si) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    class={`slash-item ${si === slash.idx ? "active" : ""}`}
+                    onMouseEnter={() => setSlash((s) => s ? { ...s, idx: si } : null)}
+                    onClick={() => applySlash(b.id, it.id)}
+                  >
+                    <span>{it.label}</span>
+                    {it.hint && <span class="slash-hint">{it.hint}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {blockMenu && (() => {
+        const b = blocks.find((x) => x.id === blockMenu.id);
+        const idx = b ? blocks.findIndex((x) => x.id === b.id) : -1;
+        if (!b || idx < 0) return null;
+        const canCopyBlock = (b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" || b.type === "h4" || b.type === "bullet" || b.type === "numbered" || b.type === "todo" || b.type === "quote" || b.type === "callout") && b.text.trim() !== "";
+        const hasCopy = b.text.includes("<copy>");
+        return (
+          <div class="menu" style={{ left: blockMenu.x, top: blockMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+            <button type="button" class="menu-item" onClick={() => {
+              insertAfter(b.id, () => ({ ...b, id: uid() }));
+              setBlockMenu(null);
+            }}>
+              <IconCopy size={12} /><span class="m-lbl">Duplicate</span>
+            </button>
+            {canCopyBlock && (
+              <button type="button" class="menu-item" onClick={() => {
+                const nextText = hasCopy ? b.text.replace(/<\/?copy>/g, "") : `<copy>${b.text}</copy>`;
+                patchBlock(b.id, { text: nextText });
+                requestAnimationFrame(() => {
+                  const el = richRefs.current.get(b.id);
+                  if (el) el.innerHTML = inlineToHtml(nextText);
+                });
+                setBlockMenu(null);
+              }}>
+                <IconCopy size={12} /><span class="m-lbl">{hasCopy ? "Remove copyable" : "Make copyable"}</span>
+              </button>
+            )}
+            <button type="button" class="menu-item" disabled={idx === 0} style={idx === 0 ? { opacity: 0.4, pointerEvents: "none" } : undefined} onClick={() => {
+              const next = [...blocks];
+              [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+              commit(title, next);
+              setBlockMenu(null);
+            }}>
+              <span class="m-lbl">Move up</span>
+            </button>
+            <button type="button" class="menu-item" disabled={idx >= blocks.length - 1} style={idx >= blocks.length - 1 ? { opacity: 0.4, pointerEvents: "none" } : undefined} onClick={() => {
+              const next = [...blocks];
+              [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+              commit(title, next);
+              setBlockMenu(null);
+            }}>
+              <span class="m-lbl">Move down</span>
+            </button>
+            <div class="menu-sep" />
+            <button type="button" class="menu-item danger" onClick={() => { deleteBlock(b.id); setBlockMenu(null); }}>
+              <IconTrash size={12} /><span class="m-lbl">Delete</span>
+            </button>
+          </div>
+        );
+      })()}
+
+      {fmtBar && (
+        <div class="fmt-bar" style={{ left: fmtBar.x, top: fmtBar.y }} onMouseDown={(e) => e.preventDefault()}>
+          <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
+          <button type="button" onClick={() => execFmt("italic")}><i>I</i></button>
+          <button type="button" onClick={() => execFmt("underline")}><u>U</u></button>
+          <button type="button" onClick={() => execFmt("strikeThrough")}><s>S</s></button>
+          <button type="button" title="Make copyable" onClick={() => execFmt("copy")}><IconCopy size={11} /></button>
+        </div>
+      )}
+
+      <div class="dead-zone" onClick={() => {
+        const last = blocks[blocks.length - 1];
+        if (last && last.type === "paragraph" && !last.text) focusBlock(last.id, "end");
+        else insertAfter(last?.id ?? "", () => emptyBlock());
+      }} />
+    </div>
+  );
+}

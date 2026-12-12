@@ -2,5 +2,9 @@ node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/
+aer/node_modules/
+aer/dist/
+aer/src-tauri/target/
+aer/src-tauri/gen/
 *.log
 .DS_Store
