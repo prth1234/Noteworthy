@@ -25,7 +25,13 @@ Most note apps trap your writing on their servers and charge you to sync across 
 Updated automatically on every push to `main` (Apple Silicon & Intel):
 
 - **[Noteworthy.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg)** — Full app (themes, tabs, settings, global search)
-- **[Noteworthy-Aer.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg)** — Lightweight companion sharing the same local database
+- **[Noteworthy-Aer.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg)** — Ultra-lightweight companion (**~74% smaller** `.app`, **~86% lighter** frontend bundle) sharing the same Google Drive sync & local cache
+
+| Metric | Noteworthy | Noteworthy Aer | Lighter by |
+| :--- | :---: | :---: | :---: |
+| **Installed `.app`** | 17 MB | 4.5 MB | **~73.5%** |
+| **Universal `.dmg`** | 12.1 MB | 5.78 MB | **~52.2%** |
+| **Frontend bundle** | 924 KB | 128 KB | **~86.1%** |
 
 <sub>All builds are published under the <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest">latest release</a>.</sub>
 
