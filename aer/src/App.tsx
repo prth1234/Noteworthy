@@ -4,7 +4,7 @@ import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
   IconCheck, IconCommand, IconCompose, IconCopy, IconDots,
-  IconHeart, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
+  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
 } from "./icons";
 
 export function App() {
@@ -151,6 +151,7 @@ export function App() {
       }
       const k = e.key.toLowerCase();
       if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalIdx(0); return; }
+      if (k === "e" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "n") { e.preventDefault(); handleNew(); return; }
       if (k === "b") {
         const s = window.getSelection();
@@ -452,9 +453,19 @@ export function App() {
           )}
           <span class="drag-fill" data-tauri-drag-region />
           {store.activeNote && (
-            <button type="button" class="icon-btn" title="More actions" onClick={(e) => openMenuAt(store.activeNote!.id, e)}>
-              <IconDots />
-            </button>
+            <>
+              <button
+                type="button"
+                class="icon-btn"
+                title={store.activeNote.locked ? "Unlock note (⌘E)" : "Lock note (⌘E)"}
+                onClick={() => store.toggleLock(store.activeNote!.id)}
+              >
+                <IconLock locked={!!store.activeNote.locked} />
+              </button>
+              <button type="button" class="icon-btn" title="More actions" onClick={(e) => openMenuAt(store.activeNote!.id, e)}>
+                <IconDots />
+              </button>
+            </>
           )}
           <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconPlus /></button>
         </header>
@@ -506,6 +517,9 @@ export function App() {
           }}>
             <span class="m-lbl">Wide page</span>
             {!!menuNote.wide && <IconCheck size={11} />}
+          </button>
+          <button type="button" class="menu-item" onClick={() => { store.toggleLock(menuNote.id); setMenu(null); }}>
+            <IconLock size={12} locked={!!menuNote.locked} /><span class="m-lbl">{menuNote.locked ? "Unlock" : "Lock"}</span><span class="m-key">⌘E</span>
           </button>
           <button type="button" class="menu-item" onClick={() => { store.duplicateNote(menuNote.id); setMenu(null); showToast("Duplicated note"); }}>
             <IconCopy size={12} /><span class="m-lbl">Duplicate</span><span class="m-key">D</span>

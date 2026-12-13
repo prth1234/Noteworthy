@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Lock, RotateCcw, Unlock } from "lucide-react";
 import {
   Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
@@ -298,6 +298,9 @@ export default function App() {
           deleteNote(store.activeId);
         }
       }
+      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "e") {
+        if (store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); }
+      }
       else if (mod && e.key.toLowerCase() === "w") {
         if (store.activeId) { e.preventDefault(); closeTab(store.activeId); }
       } else if (e.ctrlKey && e.key === "Tab") {
@@ -480,6 +483,7 @@ export default function App() {
             favPosition={settings.favPosition}
             noteSort={settings.noteSort}
             onTogglePin={store.togglePin}
+            onToggleLock={store.toggleLock}
             editorWidth={settings.editorWidth}
             onToggleWide={store.setNoteWide}
             onDuplicate={store.duplicateNote}
@@ -538,6 +542,13 @@ export default function App() {
           ) : (
             <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
           )}
+          {activeNote && (
+            <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
+              <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
+                {activeNote.locked ? <Lock className="h-3.5 w-3.5 text-[var(--noto-text)]" /> : <Unlock className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />}
+              </Button>
+            </Tooltip>
+          )}
           <Menu>
             <Menu.Trigger>
               <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
@@ -575,6 +586,15 @@ export default function App() {
                       {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide") && (
                         <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
                       )}
+                    </span>
+                  </Menu.Item>
+                  <Menu.Item onSelect={() => store.toggleLock(activeNote.id)}>
+                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                      {activeNote.locked
+                        ? <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" />
+                        : <Unlock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
+                      <span className="flex-1">{activeNote.locked ? "Unlock" : "Lock"}</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘E</span>
                     </span>
                   </Menu.Item>
                   <Menu.Item onSelect={() => store.duplicateNote(activeNote.id)}>

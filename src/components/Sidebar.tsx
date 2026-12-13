@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { RotateCcw } from "lucide-react";
+import { Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -48,6 +48,7 @@ interface Props {
   favPosition: FavPosition;
   noteSort?: NoteSort;
   onTogglePin: (id: string) => void;
+  onToggleLock: (id: string) => void;
   editorWidth: Settings["editorWidth"];
   onToggleWide: (id: string, wide: boolean) => void;
   onDuplicate: (id: string) => void;
@@ -407,6 +408,13 @@ export function Sidebar(p: Props) {
                             {(n.fullWidth !== undefined ? n.fullWidth : p.editorWidth === "wide") && (
                               <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
                             )}
+                          </span>
+                        </Menu.Item>
+                        <Menu.Item onSelect={() => p.onToggleLock(n.id)}>
+                          <span className="flex w-full items-center gap-2 text-[11.5px]">
+                            {n.locked ? <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" /> : <Unlock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
+                            <span className="flex-1">{n.locked ? "Unlock" : "Lock"}</span>
+                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘E</span>
                           </span>
                         </Menu.Item>
                         <Menu.Item onSelect={() => p.onDuplicate(n.id)}>
