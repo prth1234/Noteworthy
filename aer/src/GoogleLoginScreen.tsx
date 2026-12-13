@@ -107,7 +107,7 @@ export function GoogleLoginScreen({
               width: "100%",
               borderRadius: 12,
               background: "rgba(255, 255, 255, 0.10)",
-              border: "1px solid rgba(255, 255, 255, 0.16)",
+              border: "none",
               backdropFilter: "blur(20px)",
               WebkitBackdropFilter: "blur(20px)",
               color: "#ffffff",
@@ -133,7 +133,9 @@ export function GoogleLoginScreen({
           <button
             type="button"
             onClick={onContinueOffline}
-            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)" }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "underline"; }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "none"; }}
+            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)", textUnderlineOffset: 4 }}
           >
             Continue offline
           </button>
