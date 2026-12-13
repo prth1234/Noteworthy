@@ -296,50 +296,66 @@ export function useStore() {
       driveIndexFileIdRef.current = fileId;
 
       const localMap = new Map(stateRef.current.notes.map((n) => [n.id, n]));
-      const remoteMap = new Map(index.notes.map((r) => [r.id, r]));
+      const remoteIds = new Set(index.notes.map((r) => r.id));
       const toFetch: string[] = [];
-      let mergedNotes = [...stateRef.current.notes];
+      const nextNotes: Persisted["notes"] = [];
 
-      for (const r of index.notes) {
-        const local = localMap.get(r.id);
-        if (!local) {
-          mergedNotes.push({
-            id: r.id,
-            title: r.title,
-            body: "",
-            tags: r.tags ?? [],
-            favorite: !!r.favorite,
-            pinned: !!r.pinned,
-            icon: r.icon ?? null,
-            fullWidth: r.fullWidth,
-            folderId: "quick",
-            createdAt: r.createdAt,
-            updatedAt: r.updatedAt,
-            deletedAt: r.deletedAt ?? null,
-            pendingRemote: true,
-          });
-          toFetch.push(r.id);
-        } else {
-          const localHash = noteContentHash(local.title, local.body ?? "");
-          if ((r.hash !== localHash && r.updatedAt > local.updatedAt) || local.pendingRemote) {
-            toFetch.push(r.id);
-          } else if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
-            dirtyIdsRef.current.add(r.id);
+      if (fileId) {
+        for (const r of index.notes) {
+          const local = localMap.get(r.id);
+          if (local && dirtyIdsRef.current.has(r.id)) {
+            nextNotes.push(local);
+            continue;
+          }
+          const localHash = local ? noteContentHash(local.title, local.body ?? "") : "";
+          if (!local || (r.hash !== localHash && r.updatedAt >= local.updatedAt) || local.pendingRemote) {
+            nextNotes.push({
+              id: r.id,
+              title: r.title,
+              body: local?.body ?? "",
+              tags: r.tags ?? [],
+              favorite: !!r.favorite,
+              pinned: !!r.pinned,
+              icon: r.icon ?? null,
+              fullWidth: r.fullWidth,
+              folderId: local?.folderId ?? "quick",
+              createdAt: r.createdAt,
+              updatedAt: r.updatedAt,
+              deletedAt: r.deletedAt ?? null,
+              pendingRemote: !local || r.hash !== localHash || !!local.pendingRemote,
+            });
+            if (!local || r.hash !== localHash || local.pendingRemote) {
+              toFetch.push(r.id);
+            }
+          } else {
+            nextNotes.push(local);
+            if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
+              dirtyIdsRef.current.add(r.id);
+            }
           }
         }
-      }
-
-      for (const local of stateRef.current.notes) {
-        if (!remoteMap.has(local.id) && !local.pendingRemote) {
-          dirtyIdsRef.current.add(local.id);
+        // Keep only unsynced in-flight local edits not yet on Drive
+        for (const local of stateRef.current.notes) {
+          if (!remoteIds.has(local.id) && dirtyIdsRef.current.has(local.id)) {
+            nextNotes.push(local);
+          }
         }
-      }
-
-      if (index.tags && index.tags.length > 0 && (stateRef.current.tags ?? []).length === 0) {
-        setPersisted((p) => ({ ...p, tags: index.tags!.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" })) }));
-      }
-      if (mergedNotes.length !== stateRef.current.notes.length) {
-        setPersisted((p) => ({ ...p, notes: mergedNotes }));
+        setPersisted((p) => {
+          const nextTags = index.tags ? index.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" })) : p.tags;
+          const activeValid = p.activeId && nextNotes.some((n) => n.id === p.activeId && !n.deletedAt);
+          const nextActive = activeValid ? p.activeId : (nextNotes.find((n) => !n.deletedAt)?.id ?? null);
+          return {
+            ...p,
+            notes: nextNotes,
+            tags: nextTags,
+            activeId: nextActive,
+            openTabs: p.openTabs.filter((id) => nextNotes.some((n) => n.id === id && !n.deletedAt)),
+          };
+        });
+      } else {
+        // Brand-new Google Drive user: Drive starts empty as ground truth (do not upload local seed notes)
+        setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));
+        driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
       }
 
       const active = stateRef.current.activeId;
