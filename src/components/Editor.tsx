@@ -413,8 +413,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
           className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
           title="Copy code"
         >
-          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-          <span>{copied ? "Copied" : "Copy"}</span>
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
         </button>
         <button
           type="button"
@@ -489,11 +488,12 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
 /* Table block — clean borderless ChatGPT horizontal-rule table        */
 /* ------------------------------------------------------------------ */
 function TableCell({
-  value, placeholder, bold, onChange, onSelectChange,
+  value, placeholder, bold, locked, onChange, onSelectChange,
 }: {
   value: string;
   placeholder: string;
   bold?: boolean;
+  locked?: boolean;
   onChange: (v: string) => void;
   onSelectChange?: (sel: { el: HTMLDivElement; x: number; y: number; onSync: () => void } | null) => void;
 }) {
@@ -528,7 +528,7 @@ function TableCell({
     <div className="group/cell relative">
       <div
         ref={cellRef}
-        contentEditable
+        contentEditable={!locked}
         suppressContentEditableWarning
         data-tbl-cell="1"
         data-placeholder={placeholder}
@@ -581,9 +581,10 @@ function TableCell({
 }
 
 function TableBlock({
-  block, onPatch, onCellSelect,
+  block, locked, onPatch, onCellSelect,
 }: {
   block: Block;
+  locked?: boolean;
   onPatch: (p: Partial<Block>) => void;
   onCellSelect?: (sel: { el: HTMLDivElement; x: number; y: number; onSync: () => void } | null) => void;
 }) {
@@ -602,19 +603,21 @@ function TableBlock({
           <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
               <th key={c} className={cn("min-w-[110px] noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)]", c < t.headers.length - 1 && "border-r")}>
-                <TableCell value={h} placeholder={`Column ${c + 1}`} bold onChange={(v) => setHeader(c, v)} onSelectChange={onCellSelect} />
+                <TableCell value={h} placeholder={`Column ${c + 1}`} bold locked={locked} onChange={(v) => setHeader(c, v)} onSelectChange={onCellSelect} />
               </th>
             ))}
-            <th className="w-7 px-1.5 py-2 text-right align-top">
-              <button
-                type="button"
-                className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--noto-text)] group-hover/tbl:opacity-100"
-                title="Add column"
-                onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}
-              >
-                +
-              </button>
-            </th>
+            {!locked && (
+              <th className="w-7 px-1.5 py-2 text-right align-top">
+                <button
+                  type="button"
+                  className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--noto-text)] group-hover/tbl:opacity-100"
+                  title="Add column"
+                  onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}
+                >
+                  +
+                </button>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--noto-border)]">
@@ -622,40 +625,44 @@ function TableBlock({
             <tr key={r} className="group/row">
               {row.map((cell, c) => (
                 <td key={c} className={cn("min-w-[110px] noto-border px-3 py-2 align-top", c < row.length - 1 && "border-r")}>
-                  <TableCell value={cell} placeholder="—" onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
+                  <TableCell value={cell} placeholder="—" locked={locked} onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
                 </td>
               ))}
-              <td className="w-7 text-right">
-                <button
-                  type="button"
-                  className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-red-500 group-hover/row:opacity-100"
-                  title="Delete row"
-                  onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}
-                >
-                  ×
-                </button>
-              </td>
+              {!locked && (
+                <td className="w-7 text-right">
+                  <button
+                    type="button"
+                    className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-red-500 group-hover/row:opacity-100"
+                    title="Delete row"
+                    onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}
+                  >
+                    ×
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
         </table>
       </div>
-      <div className="pointer-events-none absolute top-full left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
-        <Button color="secondary" variant="ghost" size="2xs" pill onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
-          +
-        </Button>
-        {t.headers.length > 1 && (
-          <Button
-            color="secondary"
-            variant="ghost"
-            size="2xs"
-            pill
-            onClick={() => set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}
-          >
-            − Col
+      {!locked && (
+        <div className="pointer-events-none absolute top-full left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
+          <Button color="secondary" variant="ghost" size="2xs" pill onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
+            +
           </Button>
-        )}
-      </div>
+          {t.headers.length > 1 && (
+            <Button
+              color="secondary"
+              variant="ghost"
+              size="2xs"
+              pill
+              onClick={() => set(t.headers.slice(0, -1), t.rows.map((r) => r.slice(0, -1)))}
+            >
+              − Col
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -668,6 +675,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   onChange: (title: string, body: string) => void;
   autoFocusTitle?: number;
 }) {
+  const locked = !!note.locked;
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
@@ -766,12 +774,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   }, [onChange]);
 
   const commit = useCallback((t: string, b: Block[]) => {
+    if (locked) return;
     recordHistory(snapRef.current.title, snapRef.current.blocks, t, b);
     snapRef.current = { title: t, blocks: b };
     setTitle(t); setBlocks(b); push(t, b);
-  }, [push, recordHistory]);
+  }, [locked, push, recordHistory]);
 
   const patchBlock = useCallback((id: string, p: Partial<Block>) => {
+    if (locked) return;
     setBlocks((prev) => {
       const next = prev.map((b) => (b.id === id ? { ...b, ...p } : b));
       recordHistory(snapRef.current.title, prev, snapRef.current.title, next);
@@ -1927,6 +1937,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       <input
         ref={titleRef}
         value={title}
+        readOnly={locked}
         spellCheck={settings.spellcheck}
         onChange={(e) => commit(e.target.value, blocks)}
         onKeyDown={(e) => {
@@ -1965,6 +1976,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           onMouseLeave={() => setHover((h) => (h === b.id ? null : h))}
         >
           {/* Gutter controls — stay visible while this block's menu is open */}
+          {!locked && (
           <div className={cn("absolute -left-11 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
@@ -2058,6 +2070,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               </Menu.Content>
             </Menu>
           </div>
+          )}
 
           {/* Block body */}
           <div className={b.type === "quote" ? "py-0" : "py-[3px]"} style={b.level ? { paddingLeft: b.level * 24 } : undefined}>
@@ -2066,6 +2079,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               <RichText
                 blockId={b.id} text={b.text} hint={ph(b)}
                 spellcheck={settings.spellcheck}
+                readOnly={locked}
                 registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                 onInput={() => handleRichInput(b.id)}
                 onKeyDown={(e) => handleRichKey(b.id, e)}
@@ -2101,6 +2115,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   </span>
                   <RichText
                     blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                    readOnly={locked}
                     registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                     onInput={() => handleRichInput(b.id)}
                     onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
@@ -2112,9 +2127,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             })()}
             {b.type === "todo" && (
               <div className="flex items-start gap-2.5">
-                <Checkbox checked={!!b.checked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />
+                <Checkbox checked={!!b.checked} disabled={locked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  readOnly={locked}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
@@ -2127,6 +2143,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               <div className="border-l-2 border-[var(--noto-border-strong)] py-[3px] pl-3.5">
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  readOnly={locked}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
@@ -2139,6 +2156,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
               <div className="rounded-xl border noto-border bg-[var(--noto-hover)] px-4 py-3">
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
+                  readOnly={locked}
                   registerRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
@@ -2167,7 +2185,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   className="min-h-[80px] w-full border-t noto-border bg-white" />
               </div>
             )}
-            {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
+            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={locked ? undefined : setCellSel} />}
             {b.type === "bookmark" && (
               <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
             )}
@@ -2211,7 +2229,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         </div>
         );
       })}
-      {cellSel && !sel && !blockSel && (
+      {!locked && cellSel && !sel && !blockSel && (
         <FormatMenu
           x={cellSel.x} y={cellSel.y} blockType="paragraph"
           onAction={(kind, arg) => {
@@ -2262,7 +2280,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           onTurnInto={() => {}}
         />
       )}
-      {sel && !blockSel && (() => {
+      {!locked && sel && !blockSel && (() => {
         const b = blocks.find((x) => x.id === sel.blockId);
         if (!b || b.text.slice(sel.start, sel.end).length === 0) return null;
         return (
@@ -2314,7 +2332,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
           />
         );
       })()}
-      {settings.showAddBlock && (
+      {!locked && settings.showAddBlock && (
         <div className="mt-4 flex items-center">
           <Button
             color="secondary"
@@ -2344,7 +2362,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         onClick={(e) => {
           const d = deadDown.current;
           deadDown.current = null;
-          if (!d || d.hadSelection || justDraggedBlocks.current) return;
+          if (locked || !d || d.hadSelection || justDraggedBlocks.current) return;
           if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
           appendAtEnd();
         }}
