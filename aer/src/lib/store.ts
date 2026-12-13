@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
-  clearGoogleAuth, getValidAccessToken, listAppDataNoteIds, noteContentHash, pullDriveIndex, pullDriveNote,
+  clearGoogleAuth, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash, pullDriveIndex, pullDriveNote,
   pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
@@ -215,13 +215,14 @@ export function useStore() {
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
-      for (let i = 0; i < ids.length; i += 6) {
+      const fileMap = await listAppDataFileMap(token);
+      for (let i = 0; i < ids.length; i += 4) {
         await Promise.all(
-          ids.slice(i, i + 6).map(async (id) => {
+          ids.slice(i, i + 4).map(async (id) => {
             const n = stateRef.current.notes.find((x) => x.id === id);
             if (!n) return;
             const entry = toDriveEntry(n);
-            await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+            await pushDriveNote(token, { ...entry, body: n.body ?? "" }, fileMap.get(`note-${id}.json`) ?? null);
           }),
         );
       }
@@ -230,7 +231,7 @@ export function useStore() {
         notes: stateRef.current.notes.map(toDriveEntry),
         tags: stateRef.current.tags ?? [],
       };
-      driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current);
+      driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current ?? fileMap.get("noteworthy-index.json") ?? null);
       setSyncStatus("idle");
       setSyncError(null);
     } catch (e) {
@@ -247,14 +248,14 @@ export function useStore() {
     drivePushTimerRef.current = window.setTimeout(() => { void pushDirtyNotes(); }, 1500);
   }, [pushDirtyNotes]);
 
-  const hydrateRemoteNote = useCallback(async (noteId: string) => {
+  const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
     if (!curAuth?.accessToken) return;
     setHydratingId(noteId);
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
-      const remote = await pullDriveNote(token, noteId);
+      const remote = await pullDriveNote(token, noteId, knownFileId);
       if (remote) {
         setData((p) => ({
           ...p,
@@ -276,14 +277,9 @@ export function useStore() {
               : n,
           ),
         }));
-      } else {
-        setData((p) => ({
-          ...p,
-          notes: p.notes.map((n) => (n.id === noteId ? { ...n, pendingRemote: false } : n)),
-        }));
       }
     } catch {
-      /* keep cached copy */
+      /* keep cached copy and pendingRemote flag so a future sync/click retries */
     } finally {
       setHydratingId((cur) => (cur === noteId ? null : cur));
     }
@@ -381,14 +377,15 @@ export function useStore() {
         }
       }
 
+      const fileMap = toFetch.length > 0 ? await listAppDataFileMap(token) : null;
       const active = stateRef.current.activeId;
       if (active && toFetch.includes(active)) {
-        await hydrateRemoteNote(active);
+        await hydrateRemoteNote(active, fileMap?.get(`note-${active}.json`) ?? null);
       }
 
       const rest = toFetch.filter((id) => id !== active);
-      for (let i = 0; i < rest.length; i += 4) {
-        await Promise.all(rest.slice(i, i + 4).map((id) => hydrateRemoteNote(id)));
+      for (let i = 0; i < rest.length; i += 3) {
+        await Promise.all(rest.slice(i, i + 3).map((id) => hydrateRemoteNote(id, fileMap?.get(`note-${id}.json`) ?? null)));
       }
 
       if (dirtyIdsRef.current.size > 0) {

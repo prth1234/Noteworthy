@@ -225,10 +225,47 @@ export async function getValidAccessToken(auth: GoogleAuthState): Promise<{ toke
   return { token: next.accessToken, auth: next };
 }
 
+async function fetchWithRetry(url: string, init?: RequestInit, retries = 3): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.ok || attempt >= retries || (res.status !== 429 && res.status < 500)) {
+      return res;
+    }
+    const retryAfter = Number(res.headers.get("Retry-After"));
+    const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 400 * 2 ** attempt;
+    await new Promise((r) => setTimeout(r, delayMs));
+  }
+}
+
+export async function listAppDataFileMap(token: string): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({
+      spaces: "appDataFolder",
+      q: "trashed = false",
+      fields: "nextPageToken,files(id,name)",
+      orderBy: "modifiedTime desc",
+      pageSize: "1000",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const res = await fetchWithRetry(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(`Drive list failed (${res.status})`);
+    const data = await res.json() as { nextPageToken?: string; files?: { id: string; name: string }[] };
+    for (const f of data.files ?? []) {
+      if (!map.has(f.name)) map.set(f.name, f.id);
+    }
+    pageToken = data.nextPageToken ?? "";
+  } while (pageToken);
+  return map;
+}
+
 async function findAppDataFile(token: string, name: string): Promise<string | null> {
   const q = encodeURIComponent(`name = '${name.replace(/'/g, "\\'")}' and trashed = false`);
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=5`,
+  const res = await fetchWithRetry(
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&orderBy=modifiedTime%20desc&pageSize=5`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok) throw new Error(`Drive list failed (${res.status})`);
@@ -237,7 +274,7 @@ async function findAppDataFile(token: string, name: string): Promise<string | nu
 }
 
 async function downloadJson<T>(token: string, fileId: string): Promise<T> {
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+  const res = await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`Drive download failed (${res.status})`);
@@ -252,7 +289,7 @@ async function upsertAppDataJson(
 ): Promise<string> {
   const json = JSON.stringify(payload);
   if (existingFileId) {
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`,
       {
         method: "PATCH",
@@ -273,7 +310,7 @@ async function upsertAppDataJson(
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${json}\r\n` +
     `--${boundary}--`;
-  const res = await fetch(
+  const res = await fetchWithRetry(
     "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
     {
       method: "POST",
@@ -298,7 +335,7 @@ export async function pullDriveIndex(token: string): Promise<{ fileId: string | 
 
 export async function listAppDataNoteIds(token: string): Promise<string[]> {
   const q = encodeURIComponent("name contains 'note-' and trashed = false");
-  const res = await fetch(
+  const res = await fetchWithRetry(
     `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=1000`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
@@ -310,8 +347,12 @@ export async function listAppDataNoteIds(token: string): Promise<string[]> {
     .map((n) => n.slice(5, -5));
 }
 
-export async function pullDriveNote(token: string, noteId: string): Promise<DriveNotePayload | null> {
-  const fileId = await findAppDataFile(token, `note-${noteId}.json`);
+export async function pullDriveNote(
+  token: string,
+  noteId: string,
+  knownFileId?: string | null,
+): Promise<DriveNotePayload | null> {
+  const fileId = knownFileId === undefined ? await findAppDataFile(token, `note-${noteId}.json`) : knownFileId;
   if (!fileId) return null;
   return downloadJson<DriveNotePayload>(token, fileId);
 }
@@ -319,9 +360,10 @@ export async function pullDriveNote(token: string, noteId: string): Promise<Driv
 export async function pushDriveNote(
   token: string,
   payload: DriveNotePayload,
+  knownFileId?: string | null,
 ): Promise<void> {
   const noteFileName = `note-${payload.id}.json`;
-  const existingNoteId = await findAppDataFile(token, noteFileName);
+  const existingNoteId = knownFileId === undefined ? await findAppDataFile(token, noteFileName) : knownFileId;
   await upsertAppDataJson(token, noteFileName, payload, existingNoteId);
 }
 
