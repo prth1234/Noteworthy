@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   ArrowUp, ArrowDown, Check, CloseBold, DownloadSimple, InfoCircle, Keyboard,
   ColorTheme, EditPencil, Plus, Search, Storage, Tag as TagIcon, Trash,
@@ -52,17 +52,17 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
   {
     label: "App",
     items: [
-      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size width density scale" },
-      { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block" },
-      { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order tags custom" },
+      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale" },
+      { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
+      { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
       { id: "Keyboard", label: "Keyboard", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
   },
   {
     label: "Data & Privacy",
     items: [
-      { id: "Data", label: "Data", icon: Storage as IconCmp, keywords: "export import json markdown backup cleanup delete reset sqlite" },
-      { id: "About", label: "About", icon: InfoCircle as IconCmp, keywords: "version noteworthy local offline" },
+      { id: "Data", label: "Data", icon: Storage as IconCmp, keywords: "google drive sync push export import json markdown backup cleanup delete reset local" },
+      { id: "About", label: "About", icon: InfoCircle as IconCmp, keywords: "version noteworthy storage drive cache design system" },
     ],
   },
 ];
@@ -81,6 +81,8 @@ async function pushShortcutToShell(accelerator: string): Promise<boolean> {
   }
 }
 
+const SettingsSearchCtx = createContext("");
+
 function Row({ label, description, children, stack, danger }: {
   label: string;
   description?: string;
@@ -88,6 +90,10 @@ function Row({ label, description, children, stack, danger }: {
   stack?: boolean;
   danger?: boolean;
 }) {
+  const search = useContext(SettingsSearchCtx);
+  if (search && !label.toLowerCase().includes(search) && !(description ?? "").toLowerCase().includes(search)) {
+    return null;
+  }
   return (
     <div className={cn("py-3.5", stack ? "space-y-2.5" : "flex items-center justify-between gap-6")}>
       <div className="min-w-0 flex-1">
@@ -260,7 +266,7 @@ export function SettingsDialog(p: Props) {
                         type="button"
                         onClick={() => setSection(item.id)}
                         className={cn(
-                          "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-colors",
+                          "flex w-full items-center gap-2 rounded-md px-2.5 py-[5px] text-[12px] leading-snug transition-colors",
                           active
                             ? "bg-[var(--noto-active)] font-medium text-[var(--noto-text)]"
                             : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -282,6 +288,7 @@ export function SettingsDialog(p: Props) {
         </aside>
 
         {/* Content pane with quiet top-right close button */}
+        <SettingsSearchCtx.Provider value={section.toLowerCase().includes(q) ? "" : q}>
         <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-7 py-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
@@ -890,6 +897,7 @@ export function SettingsDialog(p: Props) {
               </div>
             )}
           </div>
+        </SettingsSearchCtx.Provider>
       </div>
     </div>
   );
