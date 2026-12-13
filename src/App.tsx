@@ -159,10 +159,9 @@ export default function App() {
     };
   }, []);
 
-  const copyLinkText = async (label: string, value: string) => {
+  const copyLinkText = async (_label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success(`${label} copied`);
     } catch {
       toast.error("Copy failed");
     }

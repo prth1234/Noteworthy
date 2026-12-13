@@ -527,7 +527,6 @@ export function App() {
           <button type="button" class="menu-item" onClick={async () => {
             try { await navigator.clipboard.writeText(`# ${menuNote.title || "Untitled"}\n\n${menuNote.body}`); } catch { /* noop */ }
             setMenu(null);
-            showToast("Copied Markdown");
           }}>
             <IconCopy size={12} /><span class="m-lbl">Copy Markdown</span><span class="m-key">C</span>
           </button>
