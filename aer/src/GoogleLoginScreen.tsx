@@ -52,12 +52,23 @@ export function GoogleLoginScreen({
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
-        background: "#07090f",
+        background: "#000000",
         color: "#ffffff",
         padding: "0 24px",
         userSelect: "none",
       }}
     >
+      <Dither
+        pattern="horizon"
+        colors={["#09163a", "#1d4ed8", "#3b82f6", "#60a5fa"]}
+        dotSize={2}
+        intensity={0.72}
+        interactive
+        style={{
+          maskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
+          WebkitMaskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
+        }}
+      />
       <img
         src={loginBg}
         alt=""
@@ -73,17 +84,6 @@ export function GoogleLoginScreen({
           objectPosition: "center",
         }}
       />
-      <Dither
-        pattern="horizon"
-        colors={["#09163a", "#1d4ed8", "#3b82f6", "#60a5fa"]}
-        dotSize={2}
-        intensity={0.72}
-        interactive
-        style={{
-          maskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
-          WebkitMaskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
-        }}
-      />
 
       <div
         data-tauri-drag-region
@@ -91,14 +91,14 @@ export function GoogleLoginScreen({
           position: "relative",
           zIndex: 10,
           width: "100%",
-          maxWidth: 360,
+          maxWidth: 380,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           textAlign: "center",
         }}
       >
-        <h1 style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.06, letterSpacing: "-0.03em", margin: 0, color: "#ffffff", textShadow: "0 4px 24px rgba(0,0,0,0.55)" }}>
+        <h1 style={{ fontSize: 56, fontWeight: 700, lineHeight: 1.04, letterSpacing: "-0.03em", margin: 0, color: "#ffffff", textShadow: "0 4px 24px rgba(0,0,0,0.65)" }}>
           {appName}
         </h1>
         <p style={{ marginTop: 12, fontSize: 15, color: "rgba(255,255,255,0.75)", textShadow: "0 2px 12px rgba(0,0,0,0.5)" }}>
@@ -155,7 +155,7 @@ export function GoogleLoginScreen({
             onClick={onContinueOffline}
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "underline"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "none"; }}
-            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)", textUnderlineOffset: 2 }}
+            style={{ alignSelf: "center", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.9)", textShadow: "0 1px 8px rgba(0,0,0,0.85)", textUnderlineOffset: 2 }}
           >
             Continue offline
           </button>

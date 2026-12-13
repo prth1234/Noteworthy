@@ -44,15 +44,8 @@ export function GoogleLoginScreen({
   return (
     <div
       data-tauri-drag-region
-      className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#07090f] px-6 text-white select-none"
+      className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-black px-6 text-white select-none"
     >
-      <img
-        src={loginBg}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-      />
       <Dither
         pattern="horizon"
         colors={["#09163a", "#1d4ed8", "#3b82f6", "#60a5fa"]}
@@ -64,12 +57,19 @@ export function GoogleLoginScreen({
           WebkitMaskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
         }}
       />
+      <img
+        src={loginBg}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+      />
 
       <div
         data-tauri-drag-region
-        className="relative z-10 flex w-full max-w-[360px] flex-col items-center text-center"
+        className="relative z-10 flex w-full max-w-[380px] flex-col items-center text-center"
       >
-        <h1 className="text-[44px] font-bold leading-[1.06] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)]">
+        <h1 className="text-[56px] font-bold leading-[1.04] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]">
           {appName}
         </h1>
         <p className="mt-3 text-[15px] text-white/75 drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
@@ -101,7 +101,7 @@ export function GoogleLoginScreen({
           <button
             type="button"
             onClick={onContinueOffline}
-            className="self-center text-[12px] text-white/55 underline-offset-2 hover:underline"
+            className="self-center text-[13px] font-medium text-white/90 underline-offset-2 drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)] transition-colors hover:text-white hover:underline"
           >
             Continue offline
           </button>
