@@ -104,7 +104,8 @@ build: ## Build app bundle (UNIVERSAL=1 WEB=1 APP=1 DMG=1 DEBUG=1 OPEN=1 INSTALL
 	@$(SCRIPT) build $(BUILD_FLAGS) $(ARGS)
 
 build-all: ## Build Noteworthy and Noteworthy Aer in parallel (UNIVERSAL=1 DMG=1)
-	@$(SCRIPT) build $(BUILD_FLAGS) $(ARGS) & \
+	@if [ -z "$$TAURI_SIGNING_PRIVATE_KEY" ] && [ -f "$$HOME/.tauri/noteworthy.key" ]; then export TAURI_SIGNING_PRIVATE_KEY="$$HOME/.tauri/noteworthy.key"; fi; \
+	$(SCRIPT) build $(BUILD_FLAGS) $(ARGS) & \
 	p1=$$!; \
 	(cd aer && npx tauri build $(if $(UNIVERSAL),--target universal-apple-darwin) $(if $(DMG),--bundles dmg)) & \
 	p2=$$!; \

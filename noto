@@ -243,6 +243,10 @@ cmd_build() {
   [[ -n "$bundle_type" ]] && args+=(--bundles "$bundle_type")
   if [[ ${#extra[@]} -gt 0 ]]; then args+=("${extra[@]}"); fi
 
+  if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" && -f "$HOME/.tauri/noteworthy.key" ]]; then
+    export TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/noteworthy.key"
+  fi
+
   info "Building ${APP_NAME} desktop bundle${target:+ (target: $target)}..."
   if [[ ${#args[@]} -gt 0 ]]; then
     (cd "$ROOT_DIR" && npm run tauri:build -- "${args[@]}")
