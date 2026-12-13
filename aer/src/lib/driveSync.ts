@@ -296,6 +296,20 @@ export async function pullDriveIndex(token: string): Promise<{ fileId: string | 
   return { fileId, index: { rev: index.rev ?? 0, notes: Array.isArray(index.notes) ? index.notes : [] } };
 }
 
+export async function listAppDataNoteIds(token: string): Promise<string[]> {
+  const q = encodeURIComponent("name contains 'note-' and trashed = false");
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=1000`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) return [];
+  const data = await res.json() as { files?: { id: string; name: string }[] };
+  return (data.files ?? [])
+    .map((f) => f.name)
+    .filter((n) => n.startsWith("note-") && n.endsWith(".json"))
+    .map((n) => n.slice(5, -5));
+}
+
 export async function pullDriveNote(token: string, noteId: string): Promise<DriveNotePayload | null> {
   const fileId = await findAppDataFile(token, `note-${noteId}.json`);
   if (!fileId) return null;
