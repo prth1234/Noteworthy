@@ -1882,7 +1882,7 @@ export function Dither({
       data-state={status === "dots" || status === "blank" ? "fallback" : status}
       aria-hidden="true"
       className={["pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className].filter(Boolean).join(" ")}
-      style={status === "dots" ? { ...style, ...fallbackStyle } : style}
+      style={status === "dots" ? (typeof style === "object" && style !== null ? { ...(style as JSX.CSSProperties), ...fallbackStyle } : fallbackStyle) : style}
       {...props}
     />
   )
