@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
 import { Editor } from "./Editor";
+import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
   IconCheck, IconCommand, IconCompose, IconCopy, IconDots,
   IconHeart, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
@@ -214,6 +215,18 @@ export function App() {
     setMenu({ noteId, x: Math.min(window.innerWidth - 180, r.left), y: Math.min(window.innerHeight - 240, r.bottom + 4) });
   };
 
+  if (store.authLoaded && !store.auth?.accessToken && !store.auth?.offlineMode) {
+    return (
+      <GoogleLoginScreen
+        appName="Noteworthy Aer"
+        initialClientId={store.auth?.clientId ?? ""}
+        initialClientSecret={store.auth?.clientSecret ?? ""}
+        onSignIn={store.signInGoogle}
+        onContinueOffline={() => { void store.continueOffline(); }}
+      />
+    );
+  }
+
   const menuNote = menu ? store.notes.find((n) => n.id === menu.noteId) ?? null : null;
 
   const effectiveWide = store.activeNote?.wide !== undefined && store.activeNote?.wide !== null ? store.activeNote.wide : wide;
@@ -386,7 +399,14 @@ export function App() {
         </div>
 
         <div class="sb-foot">
-          <span>Aer</span>
+          <button
+            type="button"
+            title={store.auth?.accessToken ? `Signed in as ${store.auth.email} — click to sign out` : "Sign in with Google"}
+            onClick={() => { void store.signOutGoogle(); }}
+            style={{ color: "inherit", opacity: store.syncStatus === "syncing" ? 0.9 : 0.7 }}
+          >
+            {store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
+          </button>
           <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
         </div>
       </aside>
@@ -412,12 +432,19 @@ export function App() {
 
         <div class="scroller">
           {store.activeNote ? (
-            <Editor
-              key={`${store.activeNote.id}-${store.refreshSeq}`}
-              note={store.activeNote}
-              autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
-              onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}
-            />
+            (store.activeNote.pendingRemote || store.hydratingId === store.activeNote.id) ? (
+              <div class={`ed${wide || store.activeNote.wide ? " wide" : ""}`}>
+                <div class="title-in" style={{ marginBottom: 14 }}>{store.activeNote.title || "Untitled"}</div>
+                <div style={{ fontSize: 13.5, color: "var(--text-3)" }}>Loading…</div>
+              </div>
+            ) : (
+              <Editor
+                key={`${store.activeNote.id}-${store.refreshSeq}`}
+                note={store.activeNote}
+                autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
+                onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}
+              />
+            )
           ) : (
             <div class="empty">
               <IconCommand class="empty-mark" />

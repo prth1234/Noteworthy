@@ -21,6 +21,11 @@ import { isTauri, uid } from "./utils";
  */
 import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
+import {
+  clearGoogleAuth, getValidAccessToken, noteContentHash, pullDriveIndex, pullDriveNote,
+  pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
+  type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
+} from "./driveSync";
 
 const LS_KEY = "noto.v1";
 export const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
@@ -110,6 +115,17 @@ export function useStore() {
   const historyRef = useRef<Record<string, { title: string; body: string }[]>>({});
   const skipNextWrite = useRef(false);
   const [refreshSeq, setRefreshSeq] = useState(0);
+  const [auth, setAuth] = useState<GoogleAuthState | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [hydratingId, setHydratingId] = useState<string | null>(null);
+  const authRef = useRef<GoogleAuthState | null>(null);
+  authRef.current = auth;
+  const dirtyIdsRef = useRef(new Set<string>());
+  const driveIndexFileIdRef = useRef<string | null>(null);
+  const drivePushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncingRef = useRef(false);
 
   useEffect(() => {
     if (skipNextWrite.current) {
@@ -153,6 +169,7 @@ export function useStore() {
           icon: n.icon ?? null,
           fullWidth: n.fullWidth,
           folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
+          pendingRemote: n.pendingRemote,
           blocks: markdownToBlocks(n.body ?? "", n.title),
         })),
     [persisted.notes],
@@ -174,6 +191,227 @@ export function useStore() {
   const stateRef = useRef<Persisted>(persisted);
   stateRef.current = persisted;
 
+  const toDriveEntry = (n: Persisted["notes"][number]): DriveIndexEntry => ({
+    id: n.id,
+    title: n.title,
+    createdAt: n.createdAt,
+    updatedAt: n.updatedAt,
+    deletedAt: n.deletedAt ?? undefined,
+    pinned: n.pinned,
+    favorite: n.favorite,
+    tags: n.tags,
+    fullWidth: n.fullWidth,
+    icon: n.icon,
+    hash: noteContentHash(n.title, n.body ?? ""),
+  });
+
+  const pushDirtyNotes = useCallback(async () => {
+    const curAuth = authRef.current;
+    if (!curAuth?.accessToken || dirtyIdsRef.current.size === 0) return;
+    const ids = Array.from(dirtyIdsRef.current);
+    dirtyIdsRef.current.clear();
+    setSyncStatus("syncing");
+    try {
+      const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
+      if (nextAuth !== authRef.current) setAuth(nextAuth);
+      for (const id of ids) {
+        const n = stateRef.current.notes.find((x) => x.id === id);
+        if (!n) continue;
+        const entry = toDriveEntry(n);
+        await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+      }
+      const nextIndex: DriveIndex = {
+        rev: Date.now(),
+        notes: stateRef.current.notes.map(toDriveEntry),
+        tags: stateRef.current.tags ?? [],
+      };
+      driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current);
+      setSyncStatus("idle");
+      setSyncError(null);
+    } catch (e) {
+      for (const id of ids) dirtyIdsRef.current.add(id);
+      setSyncStatus("error");
+      setSyncError(e instanceof Error ? e.message : "Sync failed");
+    }
+  }, []);
+
+  const scheduleDrivePush = useCallback((ids?: string[]) => {
+    if (ids) for (const id of ids) dirtyIdsRef.current.add(id);
+    if (!authRef.current?.accessToken) return;
+    if (drivePushTimerRef.current) clearTimeout(drivePushTimerRef.current);
+    drivePushTimerRef.current = setTimeout(() => { void pushDirtyNotes(); }, 1500);
+  }, [pushDirtyNotes]);
+
+  const hydrateRemoteNote = useCallback(async (noteId: string) => {
+    const curAuth = authRef.current;
+    if (!curAuth?.accessToken) return;
+    setHydratingId(noteId);
+    try {
+      const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
+      if (nextAuth !== authRef.current) setAuth(nextAuth);
+      const remote = await pullDriveNote(token, noteId);
+      if (remote) {
+        setPersisted((p) => ({
+          ...p,
+          notes: p.notes.map((n) =>
+            n.id === noteId
+              ? {
+                  ...n,
+                  title: remote.title,
+                  body: remote.body,
+                  updatedAt: remote.updatedAt,
+                  deletedAt: remote.deletedAt ?? null,
+                  pinned: !!remote.pinned,
+                  favorite: !!remote.favorite,
+                  tags: remote.tags ?? [],
+                  fullWidth: remote.fullWidth,
+                  icon: remote.icon ?? null,
+                  pendingRemote: false,
+                }
+              : n,
+          ),
+        }));
+      } else {
+        setPersisted((p) => ({
+          ...p,
+          notes: p.notes.map((n) => (n.id === noteId ? { ...n, pendingRemote: false } : n)),
+        }));
+      }
+    } catch {
+      /* keep cached copy if offline */
+    } finally {
+      setHydratingId((cur) => (cur === noteId ? null : cur));
+    }
+  }, []);
+
+  const syncDriveNow = useCallback(async () => {
+    const curAuth = authRef.current;
+    if (!curAuth?.accessToken || syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncStatus("syncing");
+    try {
+      const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
+      if (nextAuth !== authRef.current) setAuth(nextAuth);
+      const { fileId, index } = await pullDriveIndex(token);
+      driveIndexFileIdRef.current = fileId;
+
+      const localMap = new Map(stateRef.current.notes.map((n) => [n.id, n]));
+      const remoteMap = new Map(index.notes.map((r) => [r.id, r]));
+      const toFetch: string[] = [];
+      let mergedNotes = [...stateRef.current.notes];
+
+      for (const r of index.notes) {
+        const local = localMap.get(r.id);
+        if (!local) {
+          mergedNotes.push({
+            id: r.id,
+            title: r.title,
+            body: "",
+            tags: r.tags ?? [],
+            favorite: !!r.favorite,
+            pinned: !!r.pinned,
+            icon: r.icon ?? null,
+            fullWidth: r.fullWidth,
+            folderId: "quick",
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+            deletedAt: r.deletedAt ?? null,
+            pendingRemote: true,
+          });
+          toFetch.push(r.id);
+        } else {
+          const localHash = noteContentHash(local.title, local.body ?? "");
+          if ((r.hash !== localHash && r.updatedAt > local.updatedAt) || local.pendingRemote) {
+            toFetch.push(r.id);
+          } else if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
+            dirtyIdsRef.current.add(r.id);
+          }
+        }
+      }
+
+      for (const local of stateRef.current.notes) {
+        if (!remoteMap.has(local.id) && !local.pendingRemote) {
+          dirtyIdsRef.current.add(local.id);
+        }
+      }
+
+      if (index.tags && index.tags.length > 0 && (stateRef.current.tags ?? []).length === 0) {
+        setPersisted((p) => ({ ...p, tags: index.tags!.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" })) }));
+      }
+      if (mergedNotes.length !== stateRef.current.notes.length) {
+        setPersisted((p) => ({ ...p, notes: mergedNotes }));
+      }
+
+      const active = stateRef.current.activeId;
+      if (active && toFetch.includes(active)) {
+        await hydrateRemoteNote(active);
+      }
+
+      const rest = toFetch.filter((id) => id !== active);
+      for (let i = 0; i < rest.length; i += 4) {
+        await Promise.all(rest.slice(i, i + 4).map((id) => hydrateRemoteNote(id)));
+      }
+
+      if (dirtyIdsRef.current.size > 0) {
+        await pushDirtyNotes();
+      }
+      setSyncStatus("idle");
+      setSyncError(null);
+    } catch (e) {
+      setSyncStatus("error");
+      setSyncError(e instanceof Error ? e.message : "Sync failed");
+    } finally {
+      syncingRef.current = false;
+    }
+  }, [hydrateRemoteNote, pushDirtyNotes]);
+
+  useEffect(() => {
+    let alive = true;
+    void readGoogleAuth().then((a) => {
+      if (!alive) return;
+      setAuth(a);
+      setAuthLoaded(true);
+      if (a?.accessToken) void syncDriveNow();
+    });
+    return () => { alive = false; };
+  }, [syncDriveNow]);
+
+  useEffect(() => {
+    const active = stateRef.current.notes.find((n) => n.id === persisted.activeId);
+    if (active?.pendingRemote && authRef.current?.accessToken) {
+      void hydrateRemoteNote(active.id);
+    }
+  }, [persisted.activeId, persisted.notes, hydrateRemoteNote]);
+
+  const signInGoogle = useCallback(async (clientId: string, clientSecret?: string) => {
+    const next = await signInWithGoogle(clientId, clientSecret);
+    setAuth(next);
+    authRef.current = next;
+    void syncDriveNow();
+    return next;
+  }, [syncDriveNow]);
+
+  const continueOffline = useCallback(async () => {
+    const next: GoogleAuthState = {
+      clientId: authRef.current?.clientId ?? "",
+      clientSecret: authRef.current?.clientSecret,
+      accessToken: "",
+      refreshToken: "",
+      expiresAt: 0,
+      email: "",
+      offlineMode: true,
+    };
+    await writeGoogleAuth(next);
+    setAuth(next);
+  }, []);
+
+  const signOutGoogle = useCallback(async () => {
+    await clearGoogleAuth();
+    setAuth(null);
+    setSyncStatus("idle");
+    setSyncError(null);
+  }, []);
+
   const createNote = useCallback((folderId: string | null = null): string => {
     const now = Date.now();
     const res = resolveNewNote(stateRef.current.notes, stateRef.current.activeId, () => ({
@@ -187,8 +425,9 @@ export function useStore() {
     };
     stateRef.current = nextState;
     setPersisted(nextState);
+    scheduleDrivePush([res.targetId]);
     return res.targetId;
-  }, []);
+  }, [scheduleDrivePush]);
 
   const updateBlocks = useCallback((id: string, title: string, body: string) => {
     patch((p) => {
@@ -201,10 +440,11 @@ export function useStore() {
       }
       return {
         ...p,
-        notes: p.notes.map((n) => (n.id === id ? { ...n, title, body, updatedAt: Date.now() } : n)),
+        notes: p.notes.map((n) => (n.id === id ? { ...n, title, body, pendingRemote: false, updatedAt: Date.now() } : n)),
       };
     });
-  }, [patch]);
+    scheduleDrivePush([id]);
+  }, [patch, scheduleDrivePush]);
 
   /** Undo the last content change of a note (menu-driven; native ⌘Z still works inline). */
   const undoNote = useCallback((id: string): boolean => {
@@ -253,16 +493,20 @@ export function useStore() {
   }, [patch]);
 
   const refreshNotes = useCallback(async () => {
-    if (!isTauri()) { setRefreshSeq((s) => s + 1); return; }
-    const fromDb = await loadFromSqlite(stateRef.current, true);
-    if (fromDb) {
-      skipNextWrite.current = true;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
-      stateRef.current = fromDb;
-      setPersisted(fromDb);
+    if (isTauri()) {
+      const fromDb = await loadFromSqlite(stateRef.current, true);
+      if (fromDb) {
+        skipNextWrite.current = true;
+        try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+        stateRef.current = fromDb;
+        setPersisted(fromDb);
+      }
+    }
+    if (authRef.current?.accessToken) {
+      await syncDriveNow();
     }
     setRefreshSeq((s) => s + 1);
-  }, []);
+  }, [syncDriveNow]);
 
   const restoreNote = useCallback((id: string) => {
     patch((p) => {
@@ -390,6 +634,8 @@ export function useStore() {
     toggleFavorite, togglePin, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
+    auth, authLoaded, syncStatus, syncError, hydratingId,
+    signInGoogle, signOutGoogle, continueOffline, syncDriveNow,
   };
 }
 

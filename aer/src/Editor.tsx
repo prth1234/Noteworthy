@@ -307,7 +307,8 @@ function TableCell({
         <>
           <div
             tabIndex={0}
-            onClick={() => setEditing(true)}
+            onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
+            onClick={(e) => { if (!(e.target as HTMLElement).closest("[data-copy-btn]")) setEditing(true); }}
             onFocus={() => setEditing(true)}
             class="tbl-cell"
             style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
@@ -676,7 +677,12 @@ export function Editor({
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
       setter?.call(active, next);
       active.dispatchEvent(new Event("input", { bubbles: true }));
-      active.setSelectionRange(s, s + inner.length);
+      if (cmd === "copy") {
+        active.blur();
+        setFmtBar(null);
+      } else {
+        active.setSelectionRange(s, s + inner.length);
+      }
       return;
     }
     if (cmd === "copy") {
@@ -1057,6 +1063,34 @@ export function Editor({
         const hasCopy = b.text.includes("<copy>");
         return (
           <div class="menu" style={{ left: blockMenu.x, top: blockMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+            {b.type === "table" && (() => {
+              const tbl = b.table ?? { headers: ["Column 1", "Column 2"], rows: [["", ""]] };
+              return (
+                <>
+                  <button type="button" class="menu-item" onClick={() => {
+                    patchBlock(b.id, { table: { headers: tbl.headers, rows: [...tbl.rows, tbl.headers.map(() => "")] } });
+                    setBlockMenu(null);
+                  }}>
+                    <IconPlus size={12} /><span class="m-lbl">Add row</span>
+                  </button>
+                  <button type="button" class="menu-item" onClick={() => {
+                    patchBlock(b.id, { table: { headers: [...tbl.headers, `Col ${tbl.headers.length + 1}`], rows: tbl.rows.map((r) => [...r, ""]) } });
+                    setBlockMenu(null);
+                  }}>
+                    <IconPlus size={12} /><span class="m-lbl">Add column</span>
+                  </button>
+                  {tbl.headers.length > 1 && (
+                    <button type="button" class="menu-item" onClick={() => {
+                      patchBlock(b.id, { table: { headers: tbl.headers.slice(0, -1), rows: tbl.rows.map((r) => r.slice(0, -1)) } });
+                      setBlockMenu(null);
+                    }}>
+                      <IconTrash size={12} /><span class="m-lbl">Delete last column</span>
+                    </button>
+                  )}
+                  <div class="menu-sep" />
+                </>
+              );
+            })()}
             <button type="button" class="menu-item" onClick={() => {
               insertAfter(b.id, () => ({ ...b, id: uid() }));
               setBlockMenu(null);

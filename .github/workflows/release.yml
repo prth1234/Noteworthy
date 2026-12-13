@@ -42,6 +42,9 @@ jobs:
         run: npm run validate && npx tsc --noEmit
 
       - name: Build universal macOS DMG
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
         run: npx tauri build --target universal-apple-darwin --bundles dmg
 
       - name: Prepare DMG filename
@@ -89,6 +92,9 @@ jobs:
 
       - name: Build universal macOS DMG
         working-directory: aer
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
         run: npx tauri build --target universal-apple-darwin --bundles dmg
 
       - name: Prepare DMG filename
@@ -126,6 +132,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Noteworthy (Latest)
+          name: Noteworthy
           files: dmgs/*.dmg
           make_latest: "true"

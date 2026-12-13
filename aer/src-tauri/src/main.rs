@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod google_auth;
+
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -106,7 +108,13 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![shared_db_url])
+        .invoke_handler(tauri::generate_handler![
+            shared_db_url,
+            google_auth::google_auth_read,
+            google_auth::google_auth_write,
+            google_auth::google_auth_clear,
+            google_auth::google_oauth_listen
+        ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window);

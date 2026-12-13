@@ -22,6 +22,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
 import { SearchPalette } from "@/components/SearchPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { GoogleLoginScreen } from "@/components/GoogleLoginScreen";
 
 const tip = (label: string, shortcut?: string) => (
   <span className="inline-flex items-center gap-1.5">
@@ -407,6 +408,18 @@ export default function App() {
   // Floating quick-search window: entirely different shell, same data.
   if (isQuick) return <QuickSearch />;
 
+  if (store.authLoaded && !store.auth?.accessToken && !store.auth?.offlineMode) {
+    return (
+      <GoogleLoginScreen
+        appName="Noteworthy"
+        initialClientId={store.auth?.clientId ?? ""}
+        initialClientSecret={store.auth?.clientSecret ?? ""}
+        onSignIn={store.signInGoogle}
+        onContinueOffline={() => { void store.continueOffline(); }}
+      />
+    );
+  }
+
   return (
     <div className={cn("flex h-full overflow-hidden text-[var(--noto-text)]", sidebarOpen ? "noto-sidebar" : "noto-canvas")}>
       {/* Unified full-height ChatGPT-style sidebar panel */}
@@ -630,13 +643,22 @@ export default function App() {
 
         <div className="noto-canvas min-h-0 flex-1 overflow-y-auto">
           {activeNote ? (
-            <Editor
-              key={`${activeNote.id}-${store.refreshSeq}`}
-              note={activeNote}
-              settings={settings}
-              autoFocusTitle={autoFocusTitle?.id === activeNote.id ? autoFocusTitle.seq : 0}
-              onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
-            />
+            (activeNote.pendingRemote || store.hydratingId === activeNote.id) ? (
+              <div className="mx-auto w-full max-w-[680px] px-10 pb-24 pt-12">
+                <div className="mb-4 text-[2rem] font-bold tracking-tight text-[var(--noto-text)]">
+                  {activeNote.title || "Untitled"}
+                </div>
+                <div className="text-[13.5px] text-[var(--noto-text-tertiary)]">Loading…</div>
+              </div>
+            ) : (
+              <Editor
+                key={`${activeNote.id}-${store.refreshSeq}`}
+                note={activeNote}
+                settings={settings}
+                autoFocusTitle={autoFocusTitle?.id === activeNote.id ? autoFocusTitle.seq : 0}
+                onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
+              />
+            )
           ) : (
             <div className="flex min-h-full flex-1 flex-col items-center justify-center px-8 py-16 select-none fade-enter">
               <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
@@ -702,6 +724,11 @@ export default function App() {
           const undo = store.deleteTag(id);
           return undo;
         }}
+        googleAuth={store.auth}
+        syncStatus={store.syncStatus}
+        syncError={store.syncError}
+        onSyncNow={() => { void store.syncDriveNow(); }}
+        onSignOutGoogle={() => { void store.signOutGoogle(); }}
       />
       {linkMenu && (
         <div

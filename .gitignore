@@ -8,3 +8,5 @@ aer/src-tauri/target/
 aer/src-tauri/gen/
 *.log
 .DS_Store
+.env
+aer/.env

@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod google_auth;
+
 /*
  * Noteworthy macOS shell (Tauri 2).
  *
@@ -503,7 +505,15 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![set_global_shortcut, unfurl_url, quick_action])
+        .invoke_handler(tauri::generate_handler![
+            set_global_shortcut,
+            unfurl_url,
+            quick_action,
+            google_auth::google_auth_read,
+            google_auth::google_auth_write,
+            google_auth::google_auth_clear,
+            google_auth::google_oauth_listen
+        ])
         .build(tauri::generate_context!())
         .expect("error while building Noteworthy")
         .run(|app, event| {
