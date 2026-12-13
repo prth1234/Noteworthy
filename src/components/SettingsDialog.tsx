@@ -11,6 +11,7 @@ import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
 import { Slider } from "@openai/apps-sdk-ui/components/Slider";
 import { toast } from "sonner";
+import type { GoogleAuthState } from "@/lib/driveSync";
 import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
@@ -36,6 +37,11 @@ interface Props {
   onSetTagIcon: (id: string, icon: string) => void;
   onMoveTag: (id: string, dir: 1 | -1) => void;
   onDeleteTag: (id: string) => () => void;
+  googleAuth?: GoogleAuthState | null;
+  syncStatus?: "idle" | "syncing" | "error";
+  syncError?: string | null;
+  onSyncNow?: () => void;
+  onSignOutGoogle?: () => void;
 }
 
 type SectionId = "Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About";
@@ -785,6 +791,28 @@ export function SettingsDialog(p: Props) {
 
             {section === "Data" && (
               <div className="divide-y divide-[var(--noto-border)]">
+                <Row
+                  label="Google Drive Sync"
+                  description={
+                    p.googleAuth?.accessToken
+                      ? `Signed in as ${p.googleAuth.email}${p.syncStatus === "syncing" ? " · Syncing…" : p.syncError ? ` · ${p.syncError}` : ""}`
+                      : "Not signed in (local-only mode)."
+                  }
+                >
+                  <div className="flex items-center gap-1.5">
+                    {p.googleAuth?.accessToken && p.onSyncNow && (
+                      <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onSyncNow}>
+                        {p.syncStatus === "syncing" ? "Syncing…" : "Sync now"}
+                      </Button>
+                    )}
+                    {p.onSignOutGoogle && (
+                      <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => { p.onSignOutGoogle?.(); p.onClose(); }}>
+                        {p.googleAuth?.accessToken ? "Sign out" : "Sign in"}
+                      </Button>
+                    )}
+                  </div>
+                </Row>
+
                 <Row label="Export current note" description="Save the active note as Markdown (.md).">
                   <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onExportMd}>
                     <DownloadSimple className="h-3.5 w-3.5" /> Export .md

@@ -50,6 +50,8 @@ export interface Note {
   updatedAt: number;
   /** Timestamp when moved to Trash; purged permanently after 24h. */
   deletedAt?: number | null;
+  /** True when index metadata came from Drive before the note body was cached locally. */
+  pendingRemote?: boolean;
 }
 
 export interface Folder { id: string; name: string }

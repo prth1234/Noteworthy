@@ -537,7 +537,8 @@ function TableCell({
         <>
           <div
             tabIndex={0}
-            onClick={() => setEditing(true)}
+            onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
+            onClick={(e) => { if (!(e.target as HTMLElement).closest("[data-copy-btn]")) setEditing(true); }}
             onFocus={() => setEditing(true)}
             className={cn(
               "min-h-[20px] cursor-text whitespace-pre-wrap break-words pr-5 leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
@@ -631,7 +632,7 @@ function TableBlock({
         </tbody>
         </table>
       </div>
-      <div className="pointer-events-none absolute -bottom-6 left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
+      <div className="pointer-events-none absolute top-full left-0 z-10 flex items-center gap-1 pt-1 opacity-0 transition-opacity group-hover/tbl:pointer-events-auto group-hover/tbl:opacity-100">
         <Button color="secondary" variant="ghost" size="2xs" pill onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
           +
         </Button>
@@ -1987,6 +1988,25 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   </Menu.SubContent>
                 </Menu.Sub>
                 <Menu.Separator />
+                {b.type === "table" && (() => {
+                  const tbl = b.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
+                  return (
+                    <>
+                      <Menu.Item onSelect={() => patchBlock(b.id, { table: { headers: tbl.headers, rows: [...tbl.rows, tbl.headers.map(() => "")] } })}>
+                        <span className="flex items-center gap-2"><Plus className="h-3.5 w-3.5" /> Add row</span>
+                      </Menu.Item>
+                      <Menu.Item onSelect={() => patchBlock(b.id, { table: { headers: [...tbl.headers, `Col ${tbl.headers.length + 1}`], rows: tbl.rows.map((r) => [...r, ""]) } })}>
+                        <span className="flex items-center gap-2"><Plus className="h-3.5 w-3.5" /> Add column</span>
+                      </Menu.Item>
+                      {tbl.headers.length > 1 && (
+                        <Menu.Item onSelect={() => patchBlock(b.id, { table: { headers: tbl.headers.slice(0, -1), rows: tbl.rows.map((r) => r.slice(0, -1)) } })}>
+                          <span className="flex items-center gap-2"><Trash className="h-3.5 w-3.5" /> Delete last column</span>
+                        </Menu.Item>
+                      )}
+                      <Menu.Separator />
+                    </>
+                  );
+                })()}
                 <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table }))}>
                   <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> Duplicate</span>
                 </Menu.Item>
@@ -2197,7 +2217,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             if (!wrap) return;
             const res = toggleWrap(cellSel.value, cellSel.start, cellSel.end, wrap[0], wrap[1]);
             cellSel.onChange(res.text);
-            setCellSel((prev) => prev ? { ...prev, value: res.text, start: res.start, end: res.end } : null);
+            if (kind === "copy") {
+              (document.activeElement as HTMLElement | null)?.blur?.();
+              setCellSel(null);
+            } else {
+              setCellSel((prev) => prev ? { ...prev, value: res.text, start: res.start, end: res.end } : null);
+            }
           }}
           onTurnInto={() => {}}
         />

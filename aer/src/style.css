@@ -388,8 +388,8 @@ b, strong { font-weight: 700; }
   position: absolute;
   left: 0;
   top: 100%;
-  margin-top: 2px;
-  padding: 1px 7px;
+  margin-top: 0;
+  padding: 3px 7px 1px;
   border-radius: 9999px;
   font-size: 12px;
   line-height: 1.3;
