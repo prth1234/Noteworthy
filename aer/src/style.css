@@ -422,7 +422,8 @@ b, strong { font-weight: 700; }
 .tbl input::placeholder { color: var(--text-3); }
 .tbl-cell-wrap { position: relative; }
 .tbl-cell-wrap { position: relative; }
-.tbl-cell { min-height: 18px; cursor: text; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+.tbl-cell { min-height: 18px; cursor: text; white-space: pre-wrap; word-break: break-word; line-height: 1.45; outline: none; }
+.tbl-cell:empty::before { content: attr(data-ph); color: var(--text-3); pointer-events: none; }
 .tbl-mirror { visibility: hidden; pointer-events: none; }
 .tbl-input { position: absolute; inset: 0; height: 100%; width: 100%; min-width: 0; padding: 0; border: 0; line-height: 1.45; background: transparent; color: var(--text); }
 .tbl-copy-btn {

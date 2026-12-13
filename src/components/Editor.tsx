@@ -495,78 +495,86 @@ function TableCell({
   placeholder: string;
   bold?: boolean;
   onChange: (v: string) => void;
-  onSelectChange?: (sel: { value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null) => void;
+  onSelectChange?: (sel: { el: HTMLDivElement; x: number; y: number; onSync: () => void } | null) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const cellRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const cleanVal = value.replace(/<\/?copy>/g, "");
-  const reportSel = (inp: HTMLInputElement) => {
-    const s = inp.selectionStart ?? 0;
-    const e = inp.selectionEnd ?? 0;
-    if (s === e) { onSelectChange?.(null); return; }
-    const r = inp.getBoundingClientRect();
-    onSelectChange?.({ value: inp.value, start: s, end: e, x: r.left + Math.min(r.width / 2, 100), y: r.top, onChange });
+
+  useEffect(() => {
+    const el = cellRef.current;
+    if (!el || document.activeElement === el) return;
+    const html = value ? renderInline(value) : "";
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }, [value]);
+
+  const reportSel = () => {
+    const el = cellRef.current;
+    const s = window.getSelection();
+    if (!el || !s || s.isCollapsed || s.rangeCount === 0 || !el.contains(s.anchorNode)) {
+      onSelectChange?.(null);
+      return;
+    }
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    onSelectChange?.({
+      el,
+      x: r.left + Math.min(r.width / 2, 100),
+      y: r.top,
+      onSync: () => { if (cellRef.current) onChange(htmlToMarkdown(cellRef.current.innerHTML)); },
+    });
   };
+
   return (
     <div className="group/cell relative">
-      {editing ? (
-        <>
-          <div
-            aria-hidden
-            className={cn(
-              "invisible min-h-[20px] whitespace-pre-wrap break-words pr-5 leading-snug",
-              bold && "font-semibold",
-            )}
-          >
-            {value || placeholder}
-          </div>
-          <input
-            autoFocus
-            value={value}
-            onChange={(e) => { onChange(e.target.value); reportSel(e.target); }}
-            onSelect={(e) => reportSel(e.currentTarget)}
-            onMouseUp={(e) => reportSel(e.currentTarget)}
-            onKeyUp={(e) => reportSel(e.currentTarget)}
-            onBlur={() => { setEditing(false); onSelectChange?.(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { setEditing(false); onSelectChange?.(null); } }}
-            className={cn("absolute inset-0 h-full w-full min-w-0 border-0 bg-transparent p-0 pr-5 font-[inherit] text-[13px] leading-snug text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]", bold && "font-semibold")}
-            placeholder={placeholder}
-          />
-        </>
-      ) : (
-        <>
-          <div
-            tabIndex={0}
-            onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
-            onClick={(e) => { if (!(e.target as HTMLElement).closest("[data-copy-btn]")) setEditing(true); }}
-            onFocus={() => setEditing(true)}
-            className={cn(
-              "min-h-[20px] cursor-text whitespace-pre-wrap break-words pr-5 leading-snug [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
-              bold && "font-semibold",
-              !value && "text-[var(--noto-text-tertiary)]",
-            )}
-            dangerouslySetInnerHTML={{ __html: value ? renderInline(value) : placeholder }}
-          />
-          {cleanVal.trim() !== "" && !value.includes("<copy>") && (
-            <button
-              type="button"
-              title="Copy cell"
-              aria-label="Copy cell"
-              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void navigator.clipboard?.writeText(cleanVal);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1200);
-                toast("Copied");
-              }}
-              className="absolute right-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[var(--noto-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] group-hover/cell:opacity-100"
-            >
-              {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            </button>
-          )}
-        </>
+      <div
+        ref={cellRef}
+        contentEditable
+        suppressContentEditableWarning
+        data-tbl-cell="1"
+        data-placeholder={placeholder}
+        onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
+        onInput={(e) => onChange(htmlToMarkdown(e.currentTarget.innerHTML))}
+        onPaste={(e) => {
+          e.preventDefault();
+          const txt = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r?\n/g, " ");
+          document.execCommand("insertText", false, txt);
+          onChange(htmlToMarkdown(e.currentTarget.innerHTML));
+        }}
+        onMouseUp={reportSel}
+        onKeyUp={reportSel}
+        onBlur={(e) => {
+          onSelectChange?.(null);
+          onChange(htmlToMarkdown(e.currentTarget.innerHTML));
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" && !e.shiftKey) || e.key === "Escape") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+        className={cn(
+          "min-h-[20px] cursor-text whitespace-pre-wrap break-words pr-5 leading-snug outline-none [&_code]:rounded [&_code]:bg-[var(--noto-active)] [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.88em]",
+          bold && "font-semibold",
+        )}
+      />
+      {cleanVal.trim() !== "" && !value.includes("<copy>") && (
+        <button
+          type="button"
+          title="Copy cell"
+          aria-label="Copy cell"
+          onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void navigator.clipboard?.writeText(cleanVal);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1200);
+            toast("Copied");
+          }}
+          className="absolute right-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[var(--noto-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] group-hover/cell:opacity-100"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+        </button>
       )}
     </div>
   );
@@ -577,7 +585,7 @@ function TableBlock({
 }: {
   block: Block;
   onPatch: (p: Partial<Block>) => void;
-  onCellSelect?: (sel: { value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null) => void;
+  onCellSelect?: (sel: { el: HTMLDivElement; x: number; y: number; onSync: () => void } | null) => void;
 }) {
   const t = block.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
@@ -664,7 +672,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
-  const [cellSel, setCellSel] = useState<{ value: string; start: number; end: number; x: number; y: number; onChange: (v: string) => void } | null>(null);
+  const [cellSel, setCellSel] = useState<{ el: HTMLDivElement; x: number; y: number; onSync: () => void } | null>(null);
   // Multi-block selection range (inclusive indices). Covers both mouse drag
   // across blocks and layered ⌘A (whole page = { anchor: 0, focus: len - 1 }).
   const [blockSel, setBlockSel] = useState<{ anchor: number; focus: number } | null>(null);
@@ -2207,22 +2215,49 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         <FormatMenu
           x={cellSel.x} y={cellSel.y} blockType="paragraph"
           onAction={(kind, arg) => {
+            const s = window.getSelection();
+            if (!s || s.rangeCount === 0) return;
             if (kind === "clear") {
-              const res = clearInline(cellSel.value, cellSel.start, cellSel.end);
-              cellSel.onChange(res.text);
+              document.execCommand("removeFormat");
+              const anchorEl = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+              const existing = anchorEl?.closest?.("[data-copy='1']") as HTMLElement | null;
+              if (existing && cellSel.el.contains(existing)) {
+                const plain = existing.querySelector("[data-copy-val]")?.textContent ?? existing.textContent ?? "";
+                existing.replaceWith(document.createTextNode(plain));
+              }
+              cellSel.onSync();
               setCellSel(null);
               return;
             }
-            const wrap = inlineWrap(kind, arg);
-            if (!wrap) return;
-            const res = toggleWrap(cellSel.value, cellSel.start, cellSel.end, wrap[0], wrap[1]);
-            cellSel.onChange(res.text);
             if (kind === "copy") {
-              (document.activeElement as HTMLElement | null)?.blur?.();
+              const anchorEl = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+              const existing = anchorEl?.closest?.("[data-copy='1']") as HTMLElement | null;
+              if (existing && cellSel.el.contains(existing)) {
+                const plain = existing.querySelector("[data-copy-val]")?.textContent ?? existing.textContent ?? "";
+                existing.replaceWith(document.createTextNode(plain));
+              } else {
+                const t = s.toString();
+                if (!t) return;
+                const tag = `<span data-copy="1" class="noto-copy-chip"><span data-copy-val="1">${escapeHtml(t)}</span><button type="button" data-copy-btn="1" contenteditable="false" title="Copy" aria-label="Copy">${COPY_ICON_SVG}</button></span>`;
+                document.execCommand("insertHTML", false, tag);
+              }
+              cellSel.onSync();
               setCellSel(null);
-            } else {
-              setCellSel((prev) => prev ? { ...prev, value: res.text, start: res.start, end: res.end } : null);
+              return;
             }
+            if (kind === "bold") document.execCommand("bold");
+            else if (kind === "italic") document.execCommand("italic");
+            else if (kind === "underline") document.execCommand("underline");
+            else if (kind === "strike") document.execCommand("strikeThrough");
+            else if (kind === "code") {
+              const t = s.toString();
+              if (t) document.execCommand("insertHTML", false, `<code>${escapeHtml(t)}</code>`);
+            } else if ((kind === "color" || kind === "bg") && arg) {
+              const prop = kind === "color" ? `color:${arg}` : `background:${arg}`;
+              const t = s.toString();
+              if (t) document.execCommand("insertHTML", false, `<span style="${prop}">${escapeHtml(t)}</span>`);
+            }
+            cellSel.onSync();
           }}
           onTurnInto={() => {}}
         />
