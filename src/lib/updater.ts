@@ -37,7 +37,7 @@ export function useUpdater(): UpdaterState {
       if (!silent) setStatus("up-to-date");
       return null;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Update check failed";
+      const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "Update check failed";
       if (!silent) {
         setStatus("error");
         setError(msg);
@@ -73,7 +73,7 @@ export function useUpdater(): UpdaterState {
       await relaunch();
     } catch (e) {
       setStatus("error");
-      setError(e instanceof Error ? e.message : "Update install failed");
+      setError(e instanceof Error ? e.message : typeof e === "string" ? e : "Update install failed");
     }
   }, [updateObj, checkNow]);
 

@@ -193,13 +193,14 @@ function cellElementText(el: Element): string {
 export function extractHtmlTable(html: string): TableData | null {
   if (!html || typeof DOMParser === "undefined") return null;
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const table = doc.querySelector("table");
-  if (!table) return null;
+  const tables = doc.querySelectorAll("table");
+  if (tables.length !== 1) return null;
+  const table = tables[0];
   const tableText = (table.textContent ?? "").trim();
   if (!tableText) return null;
   const clone = doc.body.cloneNode(true) as HTMLElement;
   clone.querySelectorAll("table").forEach((t) => t.remove());
-  if ((clone.textContent ?? "").trim().length > tableText.length * 0.5) return null;
+  if ((clone.textContent ?? "").trim().length > 0) return null;
 
   const trs = Array.from(table.querySelectorAll("tr"));
   if (trs.length < 2) return null;

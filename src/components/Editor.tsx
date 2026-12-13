@@ -1937,6 +1937,29 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
         readOnly={locked}
         spellCheck={settings.spellcheck}
         onChange={(e) => commit(e.target.value, blocks)}
+        onPaste={(e) => {
+          if (locked) { e.preventDefault(); return; }
+          const raw = e.clipboardData?.getData("text/plain") ?? "";
+          const text = raw.replace(/\r\n?/g, "\n");
+          if (!text.includes("\n")) return;
+          e.preventDefault();
+          const lines = text.split("\n");
+          const firstIdx = lines.findIndex((l) => l.trim().length > 0);
+          let nextTitle = title;
+          let bodyText = text;
+          if (!title.trim() && firstIdx >= 0 && /^#\s+/.test(lines[firstIdx].trim())) {
+            nextTitle = lines[firstIdx].trim().replace(/^#\s+/, "").trim();
+            bodyText = lines.slice(firstIdx + 1).join("\n");
+          }
+          const htmlClip = e.clipboardData?.getData("text/html") ?? "";
+          const autoBm = settings.smartUrl === "bookmark" || settings.smartUrl === "link";
+          const parsed = enhancePastedBlocks(markdownToBlocks(bodyText), htmlClip, autoBm, domainOf);
+          const bodyEmpty = blocks.length === 1 && blocks[0].type === "paragraph" && !blocks[0].text.trim() && !blocks[0].table;
+          const nextBlocks = bodyEmpty ? parsed : [...parsed, ...blocks];
+          commit(nextTitle, nextBlocks);
+          const focusTarget = parsed[parsed.length - 1] ?? nextBlocks[0];
+          if (focusTarget) requestAnimationFrame(() => focusBlock(focusTarget.id, "end"));
+        }}
         onKeyDown={(e) => {
           if ((e.key === "Enter" || e.key === "ArrowDown") && blocks[0]) {
             e.preventDefault();

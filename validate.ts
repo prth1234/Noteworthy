@@ -293,30 +293,73 @@ eq("shortcuts-all", SHORTCUTS.length >= 15, true);
   // SQLite mock round-trip: survives restart
 // 15. Search ranking (exact word / prefix / acronym beats scattered fuzzy & body)
 {
-  const qa = { id: "qa", title: "QA Tracker (Backup)", bodyText: "cc account details", tagNames: [], updatedAt: 900 };
-  const cc = { id: "cc", title: "CREDIT CARD + CC+", bodyText: "card numbers", tagNames: [], updatedAt: 100 };
-  const patchPrompt = { id: "pp", title: "Prompt to avoid PATCH DRIVEN Development", bodyText: "matrix notes", tagNames: [], updatedAt: 900 };
-  const infraMatrix = { id: "im", title: "Multi Region Infrastructure Matrix", bodyText: "regions", tagNames: [], updatedAt: 100 };
-  const tataNote = { id: "tt", title: "Tata Employee Code", bodyText: "123", tagNames: [], updatedAt: 100 };
+  const tracker = { id: "a", title: "Release Tracker (Backup)", bodyText: "cc account details", tagNames: [], updatedAt: 900 };
+  const exactWord = { id: "b", title: "Credit Card + CC", bodyText: "card numbers", tagNames: [], updatedAt: 100 };
+  const scattered = { id: "c", title: "Make a Template for Reviews", bodyText: "matrix notes", tagNames: [], updatedAt: 900 };
+  const wordPrefix = { id: "d", title: "System Architecture Matrix", bodyText: "regions", tagNames: [], updatedAt: 100 };
+  const titlePrefix = { id: "e", title: "Alpha Access Code", bodyText: "123", tagNames: [], updatedAt: 100 };
 
-  const ccHits = [qa, cc]
+  const ccHits = [tracker, exactWord]
     .map((n) => ({ id: n.id, hit: scoreNoteSearch(n, "Cc") }))
     .filter((x) => x.hit)
     .sort((a, b) => a.hit!.score - b.hit!.score);
-  eq("search-cc-top", ccHits[0]?.id, "cc");
+  eq("search-word-top", ccHits[0]?.id, "b");
 
-  const matriHits = [patchPrompt, infraMatrix]
+  const prefixHits = [scattered, wordPrefix]
     .map((n) => ({ id: n.id, hit: scoreNoteSearch(n, "matri") }))
     .filter((x) => x.hit)
     .sort((a, b) => a.hit!.score - b.hit!.score);
-  eq("search-matri-top", matriHits[0]?.id, "im");
+  eq("search-word-prefix-top", prefixHits[0]?.id, "d");
 
-  const tataHits = [infraMatrix, tataNote]
-    .map((n) => ({ id: n.id, hit: scoreNoteSearch({ ...infraMatrix, bodyText: "tata" }, "tata") ? n : n }))
-    .map((n) => ({ id: n.id, hit: scoreNoteSearch(n.id === "im" ? { ...infraMatrix, bodyText: "tata" } : tataNote, "tata") }))
+  const titlePrefixHits = [{ ...wordPrefix, bodyText: "alpha" }, titlePrefix]
+    .map((n) => ({ id: n.id, hit: scoreNoteSearch(n, "alpha") }))
     .filter((x) => x.hit)
     .sort((a, b) => a.hit!.score - b.hit!.score);
-  eq("search-tata-top", tataHits[0]?.id, "tt");
+  eq("search-title-prefix-top", titlePrefixHits[0]?.id, "e");
+}
+
+// 16. Multi-section Markdown with multiple headings, dividers, and tables
+{
+  const multiMd = [
+    "## Section One",
+    "",
+    "| Key | Col A | Col B |",
+    "| --- | --- | --- |",
+    "| Row 1 | `val-a` | `val-b` |",
+    "",
+    "---",
+    "",
+    "## Section Two",
+    "",
+    "| Name | Col A | Col B |",
+    "| --- | --- | --- |",
+    "| Item 1 | `a` | `b` |",
+  ].join("\n");
+  const parsed = markdownToBlocks(multiMd);
+  eq("multi-table-detect-null", detectTable(multiMd), null);
+  eq("multi-table-types", parsed.map((b) => b.type), ["h2", "table", "divider", "h2", "table"]);
+}
+
+// 16. Multi-section Markdown with multiple headings, dividers, and tables
+{
+  const multiMd = [
+    "## Section One",
+    "",
+    "| Key | Col A | Col B |",
+    "| --- | --- | --- |",
+    "| Row 1 | `val-a` | `val-b` |",
+    "",
+    "---",
+    "",
+    "## Section Two",
+    "",
+    "| Name | Col A | Col B |",
+    "| --- | --- | --- |",
+    "| Item 1 | `a` | `b` |",
+  ].join("\n");
+  const parsed = markdownToBlocks(multiMd);
+  eq("multi-table-detect-null", detectTable(multiMd), null);
+  eq("multi-table-types", parsed.map((b) => b.type), ["h2", "table", "divider", "h2", "table"]);
 }
 
 async function main() {
