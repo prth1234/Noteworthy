@@ -77,6 +77,7 @@ async function openSharedDb() {
     "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE notes ADD COLUMN deleted_at INTEGER",
     "ALTER TABLE notes ADD COLUMN wide INTEGER",
+    "ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0",
   ]) {
     try { await db.execute(sql); } catch { /* already exists */ }
   }
@@ -100,8 +101,8 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
 
     const rows = await db.select<{
       id: string; title: string; body_md: string; tags: string;
-      favorite: number; pinned?: number; wide?: number | null; created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, created_at, updated_at, deleted_at FROM notes");
+      favorite: number; pinned?: number; wide?: number | null; locked?: number; created_at: number; updated_at: number; deleted_at?: number | null;
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, created_at, updated_at, deleted_at FROM notes");
     if (rows.length === 0) return null;
 
     const cutoff = Date.now() - TRASH_TTL_MS;
@@ -118,6 +119,7 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
           favorite: !!r.favorite,
           pinned: !!r.pinned,
           wide: r.wide === null || r.wide === undefined ? null : !!r.wide,
+          locked: !!r.locked,
           createdAt: r.created_at,
           updatedAt: r.updated_at,
           deletedAt: r.deleted_at ?? null,
@@ -159,8 +161,8 @@ async function mirrorSqlite(p: Persisted) {
     }
     for (const n of p.notes) {
       await db.execute(
-        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,created_at,updated_at,deleted_at,wide) VALUES(?,?,?,?,?,?,NULL,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide",
-        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.wide === undefined || n.wide === null ? null : n.wide ? 1 : 0],
+        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,created_at,updated_at,deleted_at,wide,locked) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked",
+        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.wide === undefined || n.wide === null ? null : n.wide ? 1 : 0, n.locked ? 1 : 0],
       );
     }
     const tagsWithIcons = p.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }));
@@ -200,6 +202,7 @@ export function useStore() {
     favorite: n.favorite,
     tags: n.tags,
     wide: n.wide ?? undefined,
+    locked: !!n.locked,
     hash: noteContentHash(n.title, n.body ?? ""),
   });
 
@@ -263,6 +266,7 @@ export function useStore() {
                   favorite: !!remote.favorite,
                   tags: remote.tags ?? [],
                   wide: remote.wide ?? remote.fullWidth ?? n.wide,
+                  locked: !!remote.locked,
                   pendingRemote: false,
                 }
               : n,
@@ -314,6 +318,7 @@ export function useStore() {
               favorite: !!r.favorite,
               pinned: !!r.pinned,
               wide: r.wide ?? r.fullWidth ?? null,
+              locked: !!r.locked,
               createdAt: r.createdAt,
               updatedAt: r.updatedAt,
               deletedAt: r.deletedAt ?? null,
@@ -530,6 +535,11 @@ export function useStore() {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)) }));
   }, []);
 
+  const toggleLock = useCallback((id: string) => {
+    setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, locked: !n.locked } : n)) }));
+    scheduleDrivePush([id]);
+  }, [scheduleDrivePush]);
+
   const setNoteWide = useCallback((id: string, wide: boolean | null) => {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, wide } : n)) }));
   }, []);
@@ -588,6 +598,7 @@ export function useStore() {
     duplicateNote,
     toggleFavorite,
     togglePin,
+    toggleLock,
     setNoteWide,
     addTag,
     deleteTag,

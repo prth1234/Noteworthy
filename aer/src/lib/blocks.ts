@@ -34,6 +34,7 @@ export interface Note {
   favorite: boolean;
   pinned: boolean;
   wide?: boolean | null;
+  locked?: boolean;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;

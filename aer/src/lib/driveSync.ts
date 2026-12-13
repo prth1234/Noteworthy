@@ -28,6 +28,7 @@ export interface DriveIndexEntry {
   tags?: string[];
   fullWidth?: boolean;
   wide?: boolean;
+  locked?: boolean;
   icon?: string | null;
   hash: string;
 }
