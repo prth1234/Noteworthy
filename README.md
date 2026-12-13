@@ -74,8 +74,8 @@ Most note apps trap your writing on their servers and charge you to sync across 
 
 Updated automatically on every push to `main` (Apple Silicon & Intel):
 
-- **[Noteworthy.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg)** (12.1 MB DMG / 17 MB `.app`) — Full app (16 themes, tabs, settings, configurable heading size, `Cmd+H` global quick search)
-- **[Noteworthy-Aer.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg)** (5.78 MB DMG / 4.5 MB `.app`) — Ultra-lightweight companion (**~73.5% smaller** `.app`, **~86.1% lighter** frontend bundle) sharing the same Google Drive sync & local cache
+- **[Noteworthy.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg)** (12.1 MB DMG / 35.2 MB universal `.app`) — Full app (16 themes, tabs, settings, configurable heading size, `Cmd+H` global quick search)
+- **[Noteworthy-Aer.dmg](https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg)** (5.78 MB DMG / 9.2 MB universal `.app`) — Ultra-lightweight companion (**73.74% smaller** `.app` — **25.95 MB saved**, **3.81x** smaller, **~86.1% lighter** frontend bundle) sharing the same Google Drive sync & local cache
 
 <sub>All builds are published under the <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest" title="View latest GitHub Release assets">latest release</a>.</sub>
 
@@ -84,11 +84,11 @@ Updated automatically on every push to `main` (Apple Silicon & Intel):
 
 <br/>
 
-| Metric | Noteworthy | Noteworthy Aer | Lighter by |
+| Metric | Noteworthy | Noteworthy Aer | Difference |
 | :--- | :---: | :---: | :---: |
-| Installed `.app` | 17 MB | 4.5 MB | ~73.5% |
-| Universal `.dmg` | 12.1 MB | 5.78 MB | ~52.2% |
-| Frontend bundle (`dist/`) | 924 KB | 128 KB | ~86.1% |
+| Installed universal `.app` | 35.2 MB | 9.2 MB | 73.74% smaller (25.95 MB saved, 3.81x) |
+| Universal `.dmg` | 12.1 MB | 5.78 MB | ~52.2% smaller |
+| Frontend bundle (`dist/`) | 924 KB | 128 KB | ~86.1% lighter |
 
 </details>
 
@@ -98,8 +98,8 @@ Updated automatically on every push to `main` (Apple Silicon & Intel):
   <img src="docs/assets/modes-carousel.svg" alt="Cycling through Noteworthy full workspace, Noteworthy Aer companion, and Google Drive offline-first sync" width="100%" />
 </p>
 
-- **Mode 01 — Noteworthy (full workspace):** 16 curated themes, optional tab strip, configurable heading and font sizes, link icon picker, and `Cmd+H` global quick search (`17 MB` `.app`).
-- **Mode 02 — Noteworthy Aer (lightweight companion):** Preact-based `4.5 MB` `.app` (`128 KB` frontend bundle) with resizable sidebar, `Cmd+`/`Cmd-` zoom, and full editor parity.
+- **Mode 01 — Noteworthy (full workspace):** 16 curated themes, optional tab strip, configurable heading and font sizes, link icon picker, and `Cmd+H` global quick search (`35.2 MB` universal `.app`).
+- **Mode 02 — Noteworthy Aer (lightweight companion):** Preact-based `9.2 MB` universal `.app` (`128 KB` frontend bundle, `3.81x` smaller) with resizable sidebar, `Cmd+`/`Cmd-` zoom, and full editor parity.
 - **Mode 03 — Google Drive + offline SQLite cache:** Both apps share `~/Library/Application Support/com.noto.notes/google_auth.json` and `noto.db`, so edits stay synced across apps and Macs.
 
 ## Highlights
