@@ -6,7 +6,7 @@
   <meta name="description" content="Noteworthy is a free Markdown workspace for macOS. Write offline, find notes instantly, and sync through your own Google Drive.">
   <meta name="theme-color" content="#f9f4eb">
   <link rel="canonical" href="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/">
-  <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/screenshot-editor.png">
+  <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/studio-editor.webp">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Noteworthy — Your notes. Your Drive.">
   <meta property="og:description" content="A free local-first Markdown workspace for macOS. Your notes sync through your own Google Drive.">
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="vendor/squiggle-ui.css">
   <link rel="stylesheet" href="vendor/squiggle-fonts.css">
   <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="studio.css">
   <script src="site.js" defer></script>
 </head>
 <body id="top" class="sq-theme-light">
@@ -52,15 +53,34 @@
           <p class="hero-spec">macOS 11+ <span aria-hidden="true">/</span> Apple Silicon &amp; Intel</p>
         </div>
       </div>
-      <figure class="hero-figure">
-        <div class="hero-stage">
-          <div class="stage-bar">
-            <span class="sq-landscape-card__model">Noteworthy for macOS</span>
-            <span class="sq-landscape-card__bars" aria-hidden="true"><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i></span>
+      <figure class="hero-figure studio">
+        <div class="studio-stage">
+          <div class="studio-header">
+            <span class="studio-brand"><img src="assets/logo.png" width="22" height="22" alt=""> Workspace preview</span>
+            <span class="studio-mode">macOS</span>
           </div>
-          <img src="assets/screenshot-editor.png" width="1024" height="670" fetchpriority="high" alt="Noteworthy in Dark Graphite with a notes sidebar, Markdown table, code block and checklist">
+          <div class="studio-viewport" id="studio-viewport">
+            <div class="studio-fallback">
+              <div class="poster-back" aria-hidden="true"></div>
+              <img src="assets/studio-editor.webp" width="1000" height="600" fetchpriority="high" alt="Illustrated Noteworthy workspace with a notes sidebar and a project checklist">
+              <span class="poster-key" aria-hidden="true">⌘ K</span>
+            </div>
+            <p class="studio-instructions" id="studio-instructions" hidden>Drag to rotate</p>
+          </div>
+          <div class="studio-footer" id="studio-controls" hidden>
+            <div class="studio-views" role="group" aria-label="Workspace preview">
+              <button type="button" data-studio-view="editor" aria-pressed="true">Editor</button>
+              <button type="button" data-studio-view="search" aria-pressed="false">Search</button>
+              <button type="button" data-studio-view="themes" aria-pressed="false">Themes</button>
+            </div>
+            <div class="studio-orbit" role="group" aria-label="Rotate the workspace">
+              <button type="button" data-orbit="-1" aria-label="Rotate left" title="Rotate left">↶</button>
+              <button type="button" data-orbit="0" aria-label="Reset rotation" title="Reset rotation">⊙</button>
+              <button type="button" data-orbit="1" aria-label="Rotate right" title="Rotate right">↷</button>
+            </div>
+          </div>
         </div>
-        <figcaption><span>The block editor</span><span>Dark Graphite theme</span></figcaption>
+        <figcaption id="studio-caption" aria-live="polite">Block editor • Example workspace</figcaption>
       </figure>
     </section>
 
@@ -124,6 +144,12 @@
           <h2 class="sq-h2" id="sync-title">On your Mac.<br>In your Drive.</h2>
           <p>Open, edit, and search cached notes offline. Your changes sync to Google Drive when you’re back online.</p>
         </div>
+        <div class="sync-art" aria-hidden="true">
+          <div class="sync-art__orbit"></div>
+          <div class="sync-art__layer sync-art__layer--drive"><span>△</span></div>
+          <div class="sync-art__layer sync-art__layer--cache"><span>▤</span></div>
+          <div class="sync-art__layer sync-art__layer--note"><span>≡</span></div>
+        </div>
         <ol class="sync-flow">
           <li><span class="flow-icon" aria-hidden="true">⌘</span><div><h3 class="sq-h3">Write on your Mac</h3><p>Work in the native desktop editor.</p></div></li>
           <li><span class="flow-icon" aria-hidden="true">▤</span><div><h3 class="sq-h3">Cached for speed</h3><p>Noteworthy keeps notes on your Mac so they’re quick to open and search, even offline.</p></div></li>
@@ -147,14 +173,14 @@
       </div>
       <div class="download-grid">
         <article class="download-card">
-          <img src="assets/logo.png" width="58" height="58" loading="lazy" alt="">
+          <div class="app-object"><img src="assets/logo.png" width="72" height="72" loading="lazy" alt=""></div>
           <h3 class="sq-h3">Noteworthy</h3>
           <p>The full workspace, with tabs, 16 themes, adjustable typography, and system-wide quick search.</p>
           <a class="sq-button sq-button--primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg">Download Noteworthy</a>
           <small class="sq-tag">Universal DMG</small>
         </article>
         <article class="download-card">
-          <img src="assets/logo-aer.png" width="58" height="58" loading="lazy" alt="">
+          <div class="app-object"><img src="assets/logo-aer.png" width="72" height="72" loading="lazy" alt=""></div>
           <h3 class="sq-h3">Noteworthy Aer</h3>
           <p>The lightweight companion, with the same block editor and synced notes in a smaller app.</p>
           <a class="sq-button sq-button--outline" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg">Download Aer</a>

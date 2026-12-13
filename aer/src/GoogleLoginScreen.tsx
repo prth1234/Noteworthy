@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import loginBg from "./assets/login-bg.jpg";
+import loginBg from "./assets/login-bg.svg";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
@@ -102,14 +102,22 @@ export function GoogleLoginScreen({
             type="button"
             disabled={busy}
             onClick={() => { void handleSignIn(); }}
+            onMouseEnter={(e) => {
+              const el = e.currentTarget as HTMLButtonElement;
+              el.style.borderColor = "rgba(255, 255, 255, 0.26)";
+              el.style.background = "rgba(255, 255, 255, 0.04)";
+            }}
+            onMouseLeave={(e) => {
+              const el = e.currentTarget as HTMLButtonElement;
+              el.style.borderColor = "rgba(255, 255, 255, 0.16)";
+              el.style.background = "transparent";
+            }}
             style={{
               height: 44,
               width: "100%",
               borderRadius: 12,
-              background: "rgba(255, 255, 255, 0.10)",
-              border: "none",
-              backdropFilter: "blur(20px)",
-              WebkitBackdropFilter: "blur(20px)",
+              background: "transparent",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
               color: "#ffffff",
               fontSize: 13.5,
               fontWeight: 500,
@@ -117,7 +125,7 @@ export function GoogleLoginScreen({
               alignItems: "center",
               justifyContent: "center",
               gap: 10,
-              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18)",
+              transition: "border-color 150ms ease, background 150ms ease",
               opacity: busy ? 0.5 : 1,
             }}
           >
@@ -135,7 +143,7 @@ export function GoogleLoginScreen({
             onClick={onContinueOffline}
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "underline"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "none"; }}
-            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)", textUnderlineOffset: 4 }}
+            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)", textUnderlineOffset: 2 }}
           >
             Continue offline
           </button>

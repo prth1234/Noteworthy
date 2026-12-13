@@ -1,5 +1,5 @@
 import { useState } from "react";
-import loginBg from "../assets/login-bg.jpg";
+import loginBg from "../assets/login-bg.svg";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
@@ -75,7 +75,7 @@ export function GoogleLoginScreen({
             type="button"
             disabled={busy}
             onClick={() => { void handleSignIn(); }}
-            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-white/[0.10] px-4 text-[13.5px] font-medium text-white shadow-[0_8px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl transition-all hover:bg-white/[0.16] active:scale-[0.985] disabled:opacity-50"
+            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-transparent px-4 text-[13.5px] font-medium text-white transition-colors hover:border-white/25 hover:bg-white/[0.04] active:scale-[0.985] disabled:opacity-50"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
@@ -89,7 +89,7 @@ export function GoogleLoginScreen({
           <button
             type="button"
             onClick={onContinueOffline}
-            className="self-center text-[12px] text-white/55 underline-offset-4 hover:underline"
+            className="self-center text-[12px] text-white/55 underline-offset-2 hover:underline"
           >
             Continue offline
           </button>
