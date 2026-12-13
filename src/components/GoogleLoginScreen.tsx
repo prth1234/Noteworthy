@@ -86,7 +86,7 @@ export function GoogleLoginScreen({
             type="button"
             disabled={busy}
             onClick={() => { void handleSignIn(); }}
-            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-none border border-dashed border-white/25 bg-transparent px-4 text-[13.5px] font-medium text-white transition-colors hover:border-white/45 hover:bg-white/[0.04] active:scale-[0.985] disabled:opacity-50"
+            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-dashed border-white/25 bg-transparent px-4 text-[13.5px] font-medium text-white transition-colors hover:border-white/45 hover:bg-white/[0.04] active:scale-[0.985] disabled:opacity-50"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />

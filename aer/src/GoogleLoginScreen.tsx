@@ -126,7 +126,7 @@ export function GoogleLoginScreen({
             style={{
               height: 44,
               width: "100%",
-              borderRadius: 0,
+              borderRadius: 12,
               background: "transparent",
               border: "1px dashed rgba(255, 255, 255, 0.25)",
               color: "#ffffff",
