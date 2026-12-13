@@ -27,7 +27,9 @@ use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    app.path().app_data_dir().ok().map(|d| d.join("window-state.json"))
+    google_auth::resolve_data_dir(app)
+        .ok()
+        .map(|d| d.join("window-state.json"))
 }
 
 fn save_window_state(window: &tauri::Window) {
@@ -408,19 +410,7 @@ fn set_global_shortcut(app: tauri::AppHandle, accelerator: String) -> Result<(),
 fn main() {
     tauri::Builder::default()
         .manage(CurrentShortcut(Mutex::new(None)))
-        .plugin(
-            tauri_plugin_sql::Builder::default()
-                .add_migrations(
-                    "sqlite:noto.db",
-                    vec![tauri_plugin_sql::Migration {
-                        version: 1,
-                        description: "noto initial schema",
-                        sql: include_str!("../migrations/001_init.sql"),
-                        kind: tauri_plugin_sql::MigrationKind::Up,
-                    }],
-                )
-                .build(),
-        )
+        .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {

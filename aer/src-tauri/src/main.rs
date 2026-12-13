@@ -7,7 +7,9 @@ use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    app.path().app_data_dir().ok().map(|d| d.join("window-state.json"))
+    google_auth::resolve_data_dir(app)
+        .ok()
+        .map(|d| d.join("window-state.json"))
 }
 
 fn save_window_state(window: &tauri::Window) {
