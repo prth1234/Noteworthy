@@ -503,13 +503,11 @@ export function Sidebar(p: Props) {
               <SettingsCog className="h-4 w-4" />
             </Button>
           </Tooltip>
-          {p.onCheckUpdates && (
-            <Tooltip content={p.updateAvailable ? "Update available" : "Check for updates"} side="top" compact>
-              <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onCheckUpdates} aria-label="Check for updates" className="relative">
+          {p.onCheckUpdates && p.updateAvailable && (
+            <Tooltip content="Update available" side="top" compact>
+              <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onCheckUpdates} aria-label="Update available" className="relative">
                 <ArrowUpCircle className="h-4 w-4" />
-                {p.updateAvailable && (
-                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                )}
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </Button>
             </Tooltip>
           )}

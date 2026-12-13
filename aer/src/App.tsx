@@ -434,28 +434,18 @@ export function App() {
           >
             {store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
           </button>
-          <button
-            type="button"
-            title={updater.status === "available" ? `Install v${updater.version} & relaunch` : "Check for updates"}
-            onClick={() => {
-              if (updater.status === "available") {
-                void updater.installNow();
-              } else {
-                void updater.checkNow(false).then((u) => {
-                  showToast(u ? `Update v${u.version} ready — click again to install` : "Up to date");
-                });
-              }
-            }}
-            style={{ color: updater.status === "available" ? "#4ade80" : "inherit", opacity: updater.status === "available" ? 1 : 0.65 }}
-          >
-            {updater.status === "downloading"
-              ? `Updating${updater.progress !== null ? ` ${updater.progress}%` : "…"}`
-              : updater.status === "available"
-                ? `Update v${updater.version}`
-                : updater.status === "checking"
-                  ? "Checking…"
-                  : "Updates"}
-          </button>
+          {(updater.status === "available" || updater.status === "downloading") && (
+            <button
+              type="button"
+              title={`Install v${updater.version} & relaunch`}
+              onClick={() => { void updater.installNow(); }}
+              style={{ color: "#4ade80", opacity: 1 }}
+            >
+              {updater.status === "downloading"
+                ? `Updating${updater.progress !== null ? ` ${updater.progress}%` : "…"}`
+                : `Update v${updater.version}`}
+            </button>
+          )}
           <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
         </div>
         <div
