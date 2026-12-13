@@ -10,6 +10,7 @@ import { Select } from "@openai/apps-sdk-ui/components/Select";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
 import { Slider } from "@openai/apps-sdk-ui/components/Slider";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
@@ -919,7 +920,7 @@ export function SettingsDialog(p: Props) {
                             ? "You are on the latest version."
                             : p.updater.status === "error"
                               ? p.updater.error || "Update check failed."
-                              : "Check GitHub Releases for newer builds."
+                              : "Check for newer app updates."
                     }
                   >
                     {p.updater.status === "available" ? (
@@ -927,20 +928,23 @@ export function SettingsDialog(p: Props) {
                         Install v{p.updater.version} & relaunch
                       </Button>
                     ) : (
-                      <Button
-                        color="secondary"
-                        variant="soft"
-                        size="xs"
-                        pill={false}
-                        disabled={p.updater.status === "checking" || p.updater.status === "downloading"}
-                        onClick={() => { void p.updater?.checkNow(false); }}
-                      >
-                        {p.updater.status === "checking"
-                          ? "Checking…"
-                          : p.updater.status === "downloading"
+                      <div className="flex items-center gap-2">
+                        {p.updater.status === "checking" && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
+                        )}
+                        <Button
+                          color="secondary"
+                          variant="soft"
+                          size="xs"
+                          pill={false}
+                          disabled={p.updater.status === "checking" || p.updater.status === "downloading"}
+                          onClick={() => { void p.updater?.checkNow(false); }}
+                        >
+                          {p.updater.status === "downloading"
                             ? `Installing${p.updater.progress !== null ? ` ${p.updater.progress}%` : "…"}`
                             : "Check for updates"}
-                      </Button>
+                        </Button>
+                      </div>
                     )}
                   </Row>
                 )}

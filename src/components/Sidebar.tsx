@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, ComposeEditSquare, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
+  Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ArrowUpCircle, Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
+import { Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -506,7 +506,7 @@ export function Sidebar(p: Props) {
           {p.onCheckUpdates && p.updateAvailable && (
             <Tooltip content="Update available" side="top" compact>
               <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onCheckUpdates} aria-label="Update available" className="relative">
-                <ArrowUpCircle className="h-4 w-4" />
+                <ConnectApps className="h-4 w-4" />
                 <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </Button>
             </Tooltip>
