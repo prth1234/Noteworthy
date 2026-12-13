@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { Lock, RotateCcw, Unlock } from "lucide-react";
+import { ArrowUpCircle, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -56,6 +56,8 @@ interface Props {
   onRefresh: () => void;
   onAddTag: (name: string) => string | null;
   onToggleNoteTag: (noteId: string, tagId: string) => void;
+  onCheckUpdates?: () => void;
+  updateAvailable?: boolean;
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
@@ -485,11 +487,23 @@ export function Sidebar(p: Props) {
 
       {/* Quiet ChatGPT-style footer */}
       <div className="flex items-center justify-between border-t noto-border px-2.5 py-2">
-        <Tooltip content={tip("Settings", "⌘,")} side="top" compact>
-          <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onSettings} aria-label="Settings">
-            <SettingsCog className="h-4 w-4" />
-          </Button>
-        </Tooltip>
+        <div className="flex items-center gap-0.5">
+          <Tooltip content={tip("Settings", "⌘,")} side="top" compact>
+            <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onSettings} aria-label="Settings">
+              <SettingsCog className="h-4 w-4" />
+            </Button>
+          </Tooltip>
+          {p.onCheckUpdates && (
+            <Tooltip content={p.updateAvailable ? "Update available" : "Check for updates"} side="top" compact>
+              <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onCheckUpdates} aria-label="Check for updates" className="relative">
+                <ArrowUpCircle className="h-4 w-4" />
+                {p.updateAvailable && (
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                )}
+              </Button>
+            </Tooltip>
+          )}
+        </div>
         <span className="pr-1.5 text-[11px] text-[var(--noto-text-tertiary)]">
           {p.notes.length} {p.notes.length === 1 ? "note" : "notes"}
         </span>

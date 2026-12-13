@@ -2,7 +2,7 @@
 
 mod google_auth;
 
-use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -103,6 +103,8 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             google_auth::shared_db_url,
             google_auth::data_dir_get,
@@ -134,11 +136,14 @@ fn main() {
             }
         })
         .menu(|app| {
+            let check_updates = MenuItem::with_id(app, "check_updates", "Check for Updates...", true, None::<&str>)?;
             let app_menu = Submenu::with_items(
                 app,
                 app.package_info().name.clone(),
                 true,
                 &[
+                    &check_updates,
+                    &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::hide(app, None)?,
                     &PredefinedMenuItem::hide_others(app, None)?,
                     &PredefinedMenuItem::show_all(app, None)?,
@@ -169,6 +174,16 @@ fn main() {
                 ],
             )?;
             Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])
+        })
+        .on_menu_event(|app, event| {
+            if event.id() == "check_updates" {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit("noto:check-updates", ());
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building noteworthy-lite")

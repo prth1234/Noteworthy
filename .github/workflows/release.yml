@@ -41,22 +41,51 @@ jobs:
       - name: Run validation & typecheck
         run: npm run validate && npx tsc --noEmit
 
-      - name: Build universal macOS DMG
+      - name: Stamp CI version & build universal macOS DMG + Updater
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
-        run: npx tauri build --target universal-apple-darwin --bundles dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(p, "utf8"));
+            c.version = "0.1.${{ github.run_number }}";
+            fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
+          '
+          npx tauri build --target universal-apple-darwin --bundles app,dmg
 
-      - name: Prepare DMG filename
+      - name: Prepare DMG & updater manifest
         run: |
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy.dmg
+          TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
+          SIG_FILE="${TAR_GZ}.sig"
+          cp "$TAR_GZ" out/Noteworthy.app.tar.gz
+          SIG=$(cat "$SIG_FILE")
+          node -e '
+            const fs = require("fs");
+            const sig = fs.readFileSync(process.argv[1], "utf8").trim();
+            const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy.app.tar.gz";
+            const manifest = {
+              version: "0.1.${{ github.run_number }}",
+              notes: "Latest build from main (${{ github.sha }})",
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "darwin-universal": { signature: sig, url },
+                "darwin-aarch64": { signature: sig, url },
+                "darwin-x86_64": { signature: sig, url }
+              }
+            };
+            fs.writeFileSync("out/latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "$SIG_FILE"
 
-      - name: Upload DMG artifact
+      - name: Upload DMG & updater artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Noteworthy-macOS-DMG
-          path: out/Noteworthy.dmg
+          path: out/*
 
   build-aer:
     runs-on: macos-latest
@@ -90,24 +119,52 @@ jobs:
         working-directory: aer
         run: npx tsc --noEmit
 
-      - name: Build universal macOS DMG
+      - name: Stamp CI version & build universal macOS DMG + Updater
         working-directory: aer
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
-        run: npx tauri build --target universal-apple-darwin --bundles dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(p, "utf8"));
+            c.version = "0.1.${{ github.run_number }}";
+            fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
+          '
+          npx tauri build --target universal-apple-darwin --bundles app,dmg
 
-      - name: Prepare DMG filename
+      - name: Prepare DMG & updater manifest
         working-directory: aer
         run: |
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy-Aer.dmg
+          TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
+          SIG_FILE="${TAR_GZ}.sig"
+          cp "$TAR_GZ" out/Noteworthy-Aer.app.tar.gz
+          node -e '
+            const fs = require("fs");
+            const sig = fs.readFileSync(process.argv[1], "utf8").trim();
+            const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy-Aer.app.tar.gz";
+            const manifest = {
+              version: "0.1.${{ github.run_number }}",
+              notes: "Latest Aer build from main (${{ github.sha }})",
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "darwin-universal": { signature: sig, url },
+                "darwin-aarch64": { signature: sig, url },
+                "darwin-x86_64": { signature: sig, url }
+              }
+            };
+            fs.writeFileSync("out/latest-aer.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "$SIG_FILE"
 
-      - name: Upload DMG artifact
+      - name: Upload DMG & updater artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Noteworthy-Aer-macOS-DMG
-          path: aer/out/Noteworthy-Aer.dmg
+          path: aer/out/*
 
   release:
     needs: [build-noteworthy, build-aer]
@@ -124,7 +181,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dmgs/*.dmg
+          files: dmgs/*
           generate_release_notes: true
 
       - name: Update 'latest' GitHub Release (main)
@@ -133,5 +190,5 @@ jobs:
         with:
           tag_name: latest
           name: Noteworthy
-          files: dmgs/*.dmg
+          files: dmgs/*
           make_latest: "true"

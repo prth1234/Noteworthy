@@ -12,6 +12,7 @@ import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedContro
 import { Slider } from "@openai/apps-sdk-ui/components/Slider";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
+import type { UpdaterState } from "@/lib/updater";
 import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
@@ -45,6 +46,8 @@ interface Props {
   onSignOutGoogle?: () => void;
   onChooseDataDir?: () => void;
   onResetDataDir?: () => void;
+  updater?: UpdaterState;
+  initialSection?: SectionId;
 }
 
 type SectionId = "Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About";
@@ -129,9 +132,10 @@ export function SettingsDialog(p: Props) {
 
   useEffect(() => {
     if (!p.open) return;
+    if (p.initialSection) setSection(p.initialSection);
     const id = requestAnimationFrame(() => searchRef.current?.focus());
     return () => cancelAnimationFrame(id);
-  }, [p.open]);
+  }, [p.open, p.initialSection]);
 
   useEffect(() => {
     if (!p.open || recording) return;
@@ -903,6 +907,43 @@ export function SettingsDialog(p: Props) {
                 <Row label="Desktop app version" description="Local-first Markdown notes for macOS.">
                   <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
                 </Row>
+                {p.updater && (
+                  <Row
+                    label="Software updates"
+                    description={
+                      p.updater.status === "available"
+                        ? `Version ${p.updater.version} is ready to install.`
+                        : p.updater.status === "downloading"
+                          ? `Downloading update${p.updater.progress !== null ? ` (${p.updater.progress}%)` : "…"}`
+                          : p.updater.status === "up-to-date"
+                            ? "You are on the latest version."
+                            : p.updater.status === "error"
+                              ? p.updater.error || "Update check failed."
+                              : "Check GitHub Releases for newer builds."
+                    }
+                  >
+                    {p.updater.status === "available" ? (
+                      <Button color="primary" variant="solid" size="xs" pill={false} onClick={() => { void p.updater?.installNow(); }}>
+                        Install v{p.updater.version} & relaunch
+                      </Button>
+                    ) : (
+                      <Button
+                        color="secondary"
+                        variant="soft"
+                        size="xs"
+                        pill={false}
+                        disabled={p.updater.status === "checking" || p.updater.status === "downloading"}
+                        onClick={() => { void p.updater?.checkNow(false); }}
+                      >
+                        {p.updater.status === "checking"
+                          ? "Checking…"
+                          : p.updater.status === "downloading"
+                            ? `Installing${p.updater.progress !== null ? ` ${p.updater.progress}%` : "…"}`
+                            : "Check for updates"}
+                      </Button>
+                    )}
+                  </Row>
+                )}
                 <Row label="Storage" description="Notes cache locally for instant speed and sync via Google Drive when signed in.">
                   <span className="text-xs text-[var(--noto-text-secondary)]">Local cache + Drive</span>
                 </Row>

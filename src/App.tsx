@@ -16,6 +16,7 @@ import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
 import { tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
+import { useUpdater } from "@/lib/updater";
 import { Editor } from "@/components/Editor";
 import { QuickSearch } from "@/components/QuickSearch";
 import { Sidebar } from "@/components/Sidebar";
@@ -62,6 +63,26 @@ export default function App() {
     })();
   }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
+  const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | undefined>(undefined);
+  const updater = useUpdater();
+
+  const openCheckUpdates = useCallback(() => {
+    setSettingsSection("About");
+    setSettingsOpen(true);
+    void updater.checkNow(false);
+  }, [updater]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        unlisten = await listen("noto:check-updates", () => openCheckUpdates());
+      } catch { /* noop */ }
+    })();
+    return () => { unlisten?.(); };
+  }, [openCheckUpdates]);
 
   // Follow macOS light/dark when appearance is "system".
   const [systemDark, setSystemDark] = useState(
@@ -468,7 +489,9 @@ export default function App() {
             onEmptyTrash={store.emptyTrash}
             onFavorite={store.toggleFavorite}
             onSearch={() => setPalette(true)}
-            onSettings={() => setSettingsOpen(true)}
+            onSettings={() => { setSettingsSection(undefined); setSettingsOpen(true); }}
+            onCheckUpdates={openCheckUpdates}
+            updateAvailable={updater.status === "available"}
             width={sidebarWidth}
             onWidth={setSidebarWidth}
             density={settings.sidebarDensity}
@@ -756,6 +779,8 @@ export default function App() {
             toast.error(e instanceof Error ? e.message : "Could not change data folder");
           });
         }}
+        updater={updater}
+        initialSection={settingsSection}
         onResetDataDir={() => {
           void store.resetDataDir().then((next) => {
             if (next) toast.success("Data folder reset to default");

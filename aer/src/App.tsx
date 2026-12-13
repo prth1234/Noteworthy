@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
+import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
@@ -9,6 +10,7 @@ import {
 
 export function App() {
   const store = useStore();
+  const updater = useUpdater();
   const [sbOpen, setSbOpen] = useState(true);
   const [sbWidth, setSbWidth] = useState(() => {
     const v = Number(localStorage.getItem("noto.lite.sbWidth"));
@@ -30,6 +32,22 @@ export function App() {
     document.documentElement.style.zoom = String(zoom);
     try { localStorage.setItem("noto.lite.zoom", String(zoom)); } catch { /* quota */ }
   }, [zoom]);
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(async ({ listen }) => {
+      unlisten = await listen("noto:check-updates", async () => {
+        showToast("Checking for updates…");
+        const upd = await updater.checkNow(false);
+        if (upd) {
+          showToast(`Update v${upd.version} ready — click Update in sidebar`);
+        } else {
+          showToast("You are on the latest version");
+        }
+      });
+    }).catch(() => {});
+    return () => { unlisten?.(); };
+  }, [updater]);
   const [wide, setWide] = useState(() => localStorage.getItem("noto.lite.wide") === "1");
   const toggleWide = () => setWide((w) => {
     const next = !w;
@@ -413,6 +431,28 @@ export function App() {
           >
             {store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
           </button>
+          <button
+            type="button"
+            title={updater.status === "available" ? `Install v${updater.version} & relaunch` : "Check for updates"}
+            onClick={() => {
+              if (updater.status === "available") {
+                void updater.installNow();
+              } else {
+                void updater.checkNow(false).then((u) => {
+                  showToast(u ? `Update v${u.version} ready — click again to install` : "Up to date");
+                });
+              }
+            }}
+            style={{ color: updater.status === "available" ? "#4ade80" : "inherit", opacity: updater.status === "available" ? 1 : 0.65 }}
+          >
+            {updater.status === "downloading"
+              ? `Updating${updater.progress !== null ? ` ${updater.progress}%` : "…"}`
+              : updater.status === "available"
+                ? `Update v${updater.version}`
+                : updater.status === "checking"
+                  ? "Checking…"
+                  : "Updates"}
+          </button>
           <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
         </div>
         <div
@@ -546,6 +586,18 @@ export function App() {
           <div class="menu-sep" />
           <button type="button" class="menu-item" onClick={() => { setMenu(null); void store.refreshNotes().then(() => showToast("Refreshed")); }}>
             <IconRestore size={12} /><span class="m-lbl">Refresh</span><span class="m-key">R</span>
+          </button>
+          <button type="button" class="menu-item" onClick={() => {
+            setMenu(null);
+            if (updater.status === "available") {
+              void updater.installNow();
+            } else {
+              void updater.checkNow(false).then((u) => {
+                showToast(u ? `Update v${u.version} ready — click Update in sidebar` : "Up to date");
+              });
+            }
+          }}>
+            <IconRestore size={12} /><span class="m-lbl">{updater.status === "available" ? `Install v${updater.version}` : "Check for updates"}</span>
           </button>
           <div class="menu-sep" />
           <button type="button" class="menu-item danger" onClick={() => {

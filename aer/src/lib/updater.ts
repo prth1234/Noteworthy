@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useState } from "preact/hooks";
+import type { Update } from "@tauri-apps/plugin-updater";
+
+const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
+
+export function useUpdater() {
+  const [status, setStatus] = useState<UpdateStatus>("idle");
+  const [updateObj, setUpdateObj] = useState<Update | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const checkNow = useCallback(async (silent = false): Promise<Update | null> => {
+    if (!isTauri()) return null;
+    if (!silent) {
+      setStatus("checking");
+      setError(null);
+    }
+    try {
+      const { check } = await import("@tauri-apps/plugin-updater");
+      const update = await check();
+      if (update) {
+        setUpdateObj(update);
+        setStatus("available");
+        return update;
+      }
+      setUpdateObj(null);
+      if (!silent) setStatus("up-to-date");
+      return null;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Update check failed";
+      if (!silent) {
+        setStatus("error");
+        setError(msg);
+      }
+      return null;
+    }
+  }, []);
+
+  const installNow = useCallback(async () => {
+    if (!isTauri()) return;
+    let target = updateObj;
+    if (!target) target = await checkNow(false);
+    if (!target) return;
+    setStatus("downloading");
+    setProgress(0);
+    setError(null);
+    try {
+      let downloaded = 0;
+      let total = 0;
+      await target.downloadAndInstall((ev) => {
+        if (ev.event === "Started") {
+          total = ev.data.contentLength ?? 0;
+        } else if (ev.event === "Progress") {
+          downloaded += ev.data.chunkLength;
+          if (total > 0) setProgress(Math.min(100, Math.round((downloaded / total) * 100)));
+        } else if (ev.event === "Finished") {
+          setProgress(100);
+        }
+      });
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+    } catch (e) {
+      setStatus("error");
+      setError(e instanceof Error ? e.message : "Update install failed");
+    }
+  }, [updateObj, checkNow]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const t = window.setTimeout(() => { void checkNow(true); }, 4000);
+    return () => window.clearTimeout(t);
+  }, [checkNow]);
+
+  return {
+    status,
+    version: updateObj?.version ?? null,
+    progress,
+    error,
+    checkNow,
+    installNow,
+  };
+}

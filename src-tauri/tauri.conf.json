@@ -42,6 +42,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["dmg", "app"],
     "category": "Productivity",
     "shortDescription": "Lightweight local-first Markdown notes",
@@ -51,5 +52,13 @@
       "signingIdentity": null
     },
     "icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1Rjc0MTA1RTYxM0NBMUMKUldRY3loUG1CVUgzaGJOZXlPZk43ZG4wTCtWTFptYmthSDlOQ0dnN01USmlYTXg0SmpMeWlPaU0K",
+      "endpoints": [
+        "https://github.com/prth1234/Noteworthy/releases/download/latest/latest.json"
+      ]
+    }
   }
 }
