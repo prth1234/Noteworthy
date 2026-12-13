@@ -72,17 +72,6 @@ export function GoogleLoginScreen({
           objectPosition: "center",
         }}
       />
-      <div
-        aria-hidden="true"
-        data-tauri-drag-region
-        style={{
-          pointerEvents: "none",
-          position: "absolute",
-          inset: 0,
-          background:
-            "radial-gradient(ellipse 68% 66% at 50% 50%, rgba(10, 18, 42, 0.18) 0%, rgba(7, 9, 15, 0.72) 78%, #07090f 100%)",
-        }}
-      />
 
       <div
         data-tauri-drag-region
@@ -117,15 +106,18 @@ export function GoogleLoginScreen({
               height: 44,
               width: "100%",
               borderRadius: 12,
-              background: "#ffffff",
-              color: "#0b0d13",
+              background: "rgba(255, 255, 255, 0.10)",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+              color: "#ffffff",
               fontSize: 13.5,
-              fontWeight: 600,
+              fontWeight: 500,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               gap: 10,
-              boxShadow: "0 8px 28px rgba(0,0,0,0.45)",
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18)",
               opacity: busy ? 0.5 : 1,
             }}
           >
