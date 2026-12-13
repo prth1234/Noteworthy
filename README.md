@@ -1,14 +1,24 @@
 <div align="center">
   <img src="docs/assets/logo.png" alt="Noteworthy" width="88" />
   <h1>Noteworthy</h1>
-  <p>A fast, minimal, local-first Markdown notes app for macOS.</p>
+  <p><b>Your notes. Your Google Drive. Instant on every Mac.</b></p>
+  <p>A fast, minimal Markdown workspace for macOS — backed by your own Google Drive, cached locally for zero-latency speed.</p>
   <br/>
   <img src="docs/assets/screenshot-editor.png" alt="Noteworthy — local-first Markdown workspace on macOS" width="100%" />
 </div>
 
 <br/>
 
-Notion-style `/` blocks, Markdown shortcuts, spreadsheet-style tables, cross-block selection, and minimal hover-only code blocks — without the heaviness. Built with **Tauri 2**, **React 19**, **@openai/apps-sdk-ui**, **Tailwind CSS v4**, and **SQLite FTS5**. Offline-first.
+Notion-style `/` blocks, Markdown shortcuts, spreadsheet-style tables, cross-block selection, and minimal hover-only code blocks — without the bloat or cloud lock-in. Sign in once with Google and pick up where you left off on any Mac, online or offline. Built with **Tauri 2**, **React 19**, **@openai/apps-sdk-ui**, **Tailwind CSS v4**, and **SQLite FTS5**.
+
+## Your Google Drive. Zero Lock-In.
+
+Most note apps trap your writing on their servers and charge you to sync across devices. Noteworthy flips that:
+
+- **1-click Google sign-in** — Open Noteworthy on a new Mac, sign in with Google, and your entire workspace is right there. No extra accounts, no third-party servers, no sync subscriptions.
+- **Google Drive as ground truth, SQLite for speed** — Your notes live safely in your own Google Drive (`appDataFolder`), while a local SQLite cache makes every page switch, search, and edit instantaneous — even offline.
+- **Instant navigation, zero blocking** — Switching notes never waits on the network. Cached notes open in `<1ms`, and new remote notes stream in seamlessly in the background.
+- **Two apps, one synced library** — Switch effortlessly between **Noteworthy** (the full workspace) and **Noteworthy Aer** (the ultra-lightweight companion) — both share the same Google session and local cache.
 
 ## Download (macOS Universal)
 
@@ -87,16 +97,12 @@ Install the same `.app` or `.dmg` on every Mac — one build, all machines.
 </details>
 
 <details>
-<summary><b>Sync roadmap (Phase 6)</b></summary>
+<summary><b>How Google Drive sync works</b></summary>
 
 <br/>
 
-Goal: same build on all Macs, one centralized note library, local-first.
-
-- Each Mac keeps its local SQLite copy (already the source of truth here).
-- Additive schema change only: `notes.rev` (Lamport clock), `notes.updated_by` (device id), `notes.deleted` (tombstone), plus an `outbox` op-log table.
-- Sync layer: `Local SQLite -> Sync Layer -> Central DB -> other Macs`.
-- Offline edits queue in `outbox`, flush on reconnect (last-writer-wins per field with tombstones; conflicts surface side-by-side in the editor for manual merge).
-- Notes stay Markdown-portable throughout; sync transports Markdown plus metadata.
+- **Ground truth:** Your Google Drive `appDataFolder` stores a lightweight `noteworthy-index.json` manifest plus individual `note-<id>.json` files — keeping your regular Drive UI completely clutter-free.
+- **Local cache & offline outbox:** `noto.db` (SQLite + FTS5) caches notes locally so switching pages and `⌘K` search stay instantaneous. Edits while offline queue locally and sync automatically when you're back online.
+- **Shared across apps:** Both **Noteworthy** and **Noteworthy Aer** read and write the same shared Google auth session and local SQLite cache.
 
 </details>
