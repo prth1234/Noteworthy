@@ -233,27 +233,25 @@ export function SettingsDialog(p: Props) {
       onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
     >
       <div
-        className="flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl border noto-border noto-elevated shadow-2xl"
+        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
       >
         {/* Unified left sidebar — H1 Settings heading + Search + nav in one clean panel */}
-        <aside className="noto-sidebar flex w-[204px] shrink-0 flex-col border-r noto-border px-3 pb-3 pt-4 select-none">
+        <aside className="noto-sidebar flex w-[204px] shrink-0 flex-col px-3 pb-3 pt-4 select-none">
           <h1 className="px-2 pb-3 text-[22px] font-semibold tracking-tight text-[var(--noto-text)]">
             Settings
           </h1>
 
-          <div className="mb-3">
-            <Input
+          <div className="mb-3 flex h-7 items-center gap-1.5 rounded-lg bg-[var(--noto-hover)] px-2.5">
+            <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-tertiary)]" />
+            <input
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search"
-              size="sm"
-              pill
-              variant="outline"
-              startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+              className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
             />
           </div>
 
@@ -289,14 +287,14 @@ export function SettingsDialog(p: Props) {
             ))}
           </nav>
 
-          <div className="mt-2 border-t noto-border px-2.5 pt-2 text-[11px] text-[var(--noto-text-tertiary)]">
+          <div className="mt-2 px-2.5 pt-2 text-[11px] text-[var(--noto-text-tertiary)]">
             Noteworthy 0.1.0
           </div>
         </aside>
 
         {/* Content pane with quiet top-right close button */}
         <SettingsSearchCtx.Provider value={section.toLowerCase().includes(q) ? "" : q}>
-        <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-7 py-5">
+        <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-l-[14px] px-7 py-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
             <Button color="secondary" variant="ghost" size="xs" pill={false} uniform onClick={p.onClose} aria-label="Close settings">
@@ -305,7 +303,7 @@ export function SettingsDialog(p: Props) {
           </div>
 
             {section === "Appearance" && (
-              <div className="divide-y divide-[var(--noto-border)]">
+              <div>
                 <Row
                   label="Show tabs"
                   description="Display open notes as tabs in the top bar. Turn off to open one note at a time."
@@ -732,7 +730,7 @@ export function SettingsDialog(p: Props) {
             )}
 
             {section === "Editor" && (
-              <div className="divide-y divide-[var(--noto-border)]">
+              <div>
                 <Row label="Smart URL handling" description="What happens when you paste a bare URL on its own line.">
                   <div className="w-48">
                     <Select
@@ -765,7 +763,7 @@ export function SettingsDialog(p: Props) {
             )}
 
             {section === "Organize" && (
-              <div className="divide-y divide-[var(--noto-border)]">
+              <div>
                 <Row label="Favorite notes" description="Where favorited notes appear in the sidebar.">
                   <SegmentedControl
                     aria-label="Favorite notes position"
@@ -893,7 +891,7 @@ export function SettingsDialog(p: Props) {
             )}
 
             {section === "Data" && (
-              <div className="divide-y divide-[var(--noto-border)]">
+              <div>
                 <Row
                   label="Google Drive Sync"
                   description={
@@ -984,7 +982,7 @@ export function SettingsDialog(p: Props) {
             )}
 
             {section === "About" && (
-              <div className="divide-y divide-[var(--noto-border)]">
+              <div>
                 <Row label="Desktop app version" description="Local-first Markdown notes for macOS.">
                   <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
                 </Row>
