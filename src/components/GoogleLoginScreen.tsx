@@ -71,9 +71,6 @@ export function GoogleLoginScreen({
         <h1 className="text-[56px] font-bold leading-[1.04] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]">
           {appName}
         </h1>
-        <p className="mt-3 text-[15px] text-white/75 drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
-          Sign in with Google to keep your notes synced.
-        </p>
 
         {error && (
           <p className="mt-4 rounded-lg bg-red-500/15 px-3 py-1.5 text-[12.5px] text-red-300 backdrop-blur-sm">

@@ -100,9 +100,6 @@ export function GoogleLoginScreen({
         <h1 style={{ fontSize: 56, fontWeight: 700, lineHeight: 1.04, letterSpacing: "-0.03em", margin: 0, color: "#ffffff", textShadow: "0 4px 24px rgba(0,0,0,0.65)" }}>
           {appName}
         </h1>
-        <p style={{ marginTop: 12, fontSize: 15, color: "rgba(255,255,255,0.75)", textShadow: "0 2px 12px rgba(0,0,0,0.5)" }}>
-          Sign in with Google to keep your notes synced.
-        </p>
 
         {error && (
           <p style={{ marginTop: 14, fontSize: 12.5, color: "#fca5a5", background: "rgba(239,68,68,0.15)", padding: "6px 12px", borderRadius: 8 }}>{error}</p>
