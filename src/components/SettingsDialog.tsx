@@ -1026,11 +1026,8 @@ export function SettingsDialog(p: Props) {
                     )}
                   </Row>
                 )}
-                <Row label="Storage" description="Notes cache locally for instant speed and sync via Google Drive when signed in.">
-                  <span className="text-xs text-[var(--noto-text-secondary)]">Local cache + Drive</span>
-                </Row>
-                <Row label="Design system" description="Built with OpenAI Apps SDK UI.">
-                  <span className="text-xs text-[var(--noto-text-secondary)]">@openai/apps-sdk-ui</span>
+                <Row label="Storage" description="Notes sync automatically with your Google Drive.">
+                  <span className="text-xs text-[var(--noto-text-secondary)]">Google Drive</span>
                 </Row>
               </div>
             )}
