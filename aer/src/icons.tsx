@@ -64,6 +64,12 @@ export const IconTrash = ({ size = 12, class: c }: P) => (
 export const IconRestore = ({ size = 12, class: c }: P) => (
   <svg {...base(size, c)}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
 );
+export const IconLock = ({ size = 13, locked, class: c }: P & { locked?: boolean }) =>
+  locked ? (
+    <svg {...base(size, c)}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+  ) : (
+    <svg {...base(size, c)}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.6-1.7" /></svg>
+  );
 export const IconCommand = ({ size = 128, class: c }: P) => (
   <svg {...base(size, c)} strokeWidth={1.6}>
     <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z" />
