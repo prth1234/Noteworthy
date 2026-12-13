@@ -363,11 +363,11 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
                 <TableCell value={h} placeholder={`Col ${c + 1}`} bold locked={locked} onChange={(v) => set(t.headers.map((x, i) => (i === c ? v : x)), t.rows)} onSelectChange={onCellSelect} />
               </th>
             ))}
-            {!locked && (
-              <th class="tbl-act" style={{ textAlign: "right" }}>
+            <th class="tbl-act" style={{ textAlign: "right" }}>
+              {!locked && (
                 <button type="button" style={{ color: "var(--text-3)" }} title="Add column" onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}>+</button>
-              </th>
-            )}
+              )}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -378,13 +378,11 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
                   <TableCell value={cell} placeholder="…" locked={locked} onChange={(v) => set(t.headers, t.rows.map((rw, ri) => rw.map((cl, ci) => (ri === r && ci === c ? v : cl))))} onSelectChange={onCellSelect} />
                 </td>
               ))}
-              {!locked && (
-                <td class="tbl-act" style={{ textAlign: "right" }}>
-                  {t.rows.length > 1 && (
-                    <button type="button" style={{ color: "var(--text-3)" }} title="Delete row" onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
-                  )}
-                </td>
-              )}
+              <td class="tbl-act" style={{ textAlign: "right" }}>
+                {!locked && t.rows.length > 1 && (
+                  <button type="button" style={{ color: "var(--text-3)" }} title="Delete row" onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
