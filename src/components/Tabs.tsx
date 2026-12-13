@@ -70,7 +70,7 @@ export function Tabs(p: Props) {
             )}
           >
             <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 opacity-75" />
-            <span className="min-w-0 flex-1 truncate">{t.title || "Untitled"}</span>
+            <span className="min-w-0 flex-1 truncate">{t.title.trim() || "Untitled"}</span>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); p.onClose(t.id); }}

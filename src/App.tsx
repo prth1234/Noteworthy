@@ -248,7 +248,7 @@ export default function App() {
   const deleteNote = useCallback((id: string) => {
     const note = store.notes.find((n) => n.id === id);
     store.removeNote(id);
-    toast(`Moved “${note?.title || "Untitled"}” to Trash`, {
+    toast(`Moved “${note?.title.trim() || "Untitled"}” to Trash`, {
       action: { label: "Restore", onClick: () => store.restoreNote(id) },
     });
   }, [store]);
@@ -324,7 +324,7 @@ export default function App() {
 
   const exportMd = useCallback(() => {
     if (!activeNote) return;
-    const md = blocksToMarkdown(activeNote.title || "Untitled", activeNote.blocks);
+    const md = blocksToMarkdown(activeNote.title.trim() || "Untitled", activeNote.blocks);
     const blob = new Blob([md], { type: "text/markdown" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -665,7 +665,7 @@ export default function App() {
             (activeNote.pendingRemote || store.hydratingId === activeNote.id) ? (
               <div className="mx-auto w-full max-w-[680px] px-10 pb-24 pt-12">
                 <div className="mb-4 text-[2rem] font-bold tracking-tight text-[var(--noto-text)]">
-                  {activeNote.title || "Untitled"}
+                  {activeNote.title.trim() || "Untitled"}
                 </div>
                 <div className="text-[13.5px] text-[var(--noto-text-tertiary)]">Loading…</div>
               </div>

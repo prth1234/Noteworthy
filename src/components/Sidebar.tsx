@@ -96,7 +96,7 @@ export function Sidebar(p: Props) {
     let ns = [...p.notes].sort((a, b) => {
       if (mode === "created-asc") return a.createdAt - b.createdAt;
       if (mode === "updated-desc") return b.updatedAt - a.updatedAt;
-      if (mode === "title-asc") return (a.title || "Untitled").localeCompare(b.title || "Untitled");
+      if (mode === "title-asc") return (a.title.trim() || "Untitled").localeCompare(b.title.trim() || "Untitled");
       return b.createdAt - a.createdAt;
     });
     if (section === "favs") ns = ns.filter((n) => n.favorite);
@@ -276,7 +276,7 @@ export function Sidebar(p: Props) {
                       DENSITY_ROW[p.density],
                     )}
                   >
-                    <span className="min-w-0 flex-1 truncate">{t.title || "Untitled"}</span>
+                    <span className="min-w-0 flex-1 truncate">{t.title.trim() || "Untitled"}</span>
                     <span className="shrink-0 font-mono text-[10px] text-[var(--noto-text-tertiary)] group-hover:hidden">{hrs}h</span>
                     <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
                       <button
@@ -346,7 +346,7 @@ export function Sidebar(p: Props) {
                     <NoteIcon id={iconId} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
                   ) : null}
 
-                  <span className="min-w-0 flex-1 truncate">{n.title || "Untitled"}</span>
+                  <span className="min-w-0 flex-1 truncate">{n.title.trim() || "Untitled"}</span>
 
                   {modHeld && i < 9 ? (
                     <span className="ml-auto flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-[var(--noto-hover)] px-1 font-mono text-[10.5px] font-medium text-[var(--noto-text-secondary)] tabular-nums">

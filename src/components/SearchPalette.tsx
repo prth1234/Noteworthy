@@ -151,7 +151,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
               <NoteIcon id={tabIconId(note.icon, noteIconDefault, iconPlacement)} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[13.5px]">{note.title || "Untitled"}</span>
+                  <span className="truncate text-[13.5px]">{note.title.trim() || "Untitled"}</span>
                   {note.favorite && <StarFilled className="h-3 w-3 shrink-0 text-amber-400" />}
                 </span>
                 {snippet && <span className="block truncate text-xs text-[var(--noto-text-secondary)]">{snippet}</span>}

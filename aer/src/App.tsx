@@ -166,7 +166,7 @@ export function App() {
         if (e.shiftKey || !editing) {
           e.preventDefault();
           const id = store.activeId;
-          const title = store.notes.find((n) => n.id === id)?.title || "Untitled";
+          const title = store.notes.find((n) => n.id === id)?.title.trim() || "Untitled";
           store.deleteNote(id);
           showToast(`Moved “${title}” to Trash`, "Restore", () => {
             store.restoreNote(id);
@@ -348,7 +348,7 @@ export function App() {
               const hrs = Math.max(1, Math.ceil(((n.deletedAt ?? 0) + TRASH_TTL_MS - Date.now()) / 3_600_000));
               return (
                 <div key={n.id} class="note-row">
-                  <span class="title">{n.title || "Untitled"}</span>
+                  <span class="title">{n.title.trim() || "Untitled"}</span>
                   <span class="trash-ttl">{hrs}h</span>
                   <span class="trash-acts">
                     <button type="button" class="dots" style={{ opacity: 1 }} title="Restore" onClick={() => { store.restoreNote(n.id); showToast("Restored note"); }}>
@@ -386,7 +386,7 @@ export function App() {
                     }
                   }}
                 >
-                  <span class="title">{n.title || "Untitled"}</span>
+                  <span class="title">{n.title.trim() || "Untitled"}</span>
                   {modHeld && i < 9 ? (
                     <span class="num-badge">{i + 1}</span>
                   ) : (
@@ -474,7 +474,7 @@ export function App() {
           {store.activeNote ? (
             (store.activeNote.pendingRemote || store.hydratingId === store.activeNote.id) ? (
               <div class={`ed${wide || store.activeNote.wide ? " wide" : ""}`}>
-                <div class="title-in" style={{ marginBottom: 14 }}>{store.activeNote.title || "Untitled"}</div>
+                <div class="title-in" style={{ marginBottom: 14 }}>{store.activeNote.title.trim() || "Untitled"}</div>
                 <div style={{ fontSize: 13.5, color: "var(--text-3)" }}>Loading…</div>
               </div>
             ) : (
@@ -525,7 +525,7 @@ export function App() {
             <IconCopy size={12} /><span class="m-lbl">Duplicate</span><span class="m-key">D</span>
           </button>
           <button type="button" class="menu-item" onClick={async () => {
-            try { await navigator.clipboard.writeText(`# ${menuNote.title || "Untitled"}\n\n${menuNote.body}`); } catch { /* noop */ }
+            try { await navigator.clipboard.writeText(`# ${menuNote.title.trim() || "Untitled"}\n\n${menuNote.body}`); } catch { /* noop */ }
             setMenu(null);
           }}>
             <IconCopy size={12} /><span class="m-lbl">Copy Markdown</span><span class="m-key">C</span>
@@ -550,7 +550,7 @@ export function App() {
           <div class="menu-sep" />
           <button type="button" class="menu-item danger" onClick={() => {
             const id = menuNote.id;
-            const title = menuNote.title || "Untitled";
+            const title = menuNote.title.trim() || "Untitled";
             store.deleteNote(id);
             setMenu(null);
             showToast(`Moved “${title}” to Trash`, "Restore", () => {
@@ -594,7 +594,7 @@ export function App() {
                     onClick={() => { store.setActive(n.id); setPalette(false); }}
                   >
                     <div class="palette-row-top">
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.title || "Untitled"}</span>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.title.trim() || "Untitled"}</span>
                       {n.tags.length > 0 && (
                         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                           {n.tags.slice(0, 2).map((tid) => {
