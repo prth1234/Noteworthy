@@ -854,7 +854,7 @@ export function SettingsDialog(p: Props) {
                   </Button>
                 </Row>
 
-                <Row label="Reset all local data" description="Permanently delete local SQLite notes and restore defaults." danger>
+                <Row label="Reset all local data" description="Permanently delete local cached notes and restore defaults." danger>
                   <Button color="danger" variant="soft" size="xs" pill={false} onClick={p.onReset}>
                     Reset
                   </Button>
@@ -867,8 +867,8 @@ export function SettingsDialog(p: Props) {
                 <Row label="Desktop app version" description="Local-first Markdown notes for macOS.">
                   <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
                 </Row>
-                <Row label="Storage" description="Notes persist locally in SQLite (FTS5). Nothing leaves this Mac.">
-                  <span className="text-xs text-[var(--noto-text-secondary)]">Local SQLite</span>
+                <Row label="Storage" description="Notes cache locally for instant speed and sync via Google Drive when signed in.">
+                  <span className="text-xs text-[var(--noto-text-secondary)]">Local cache + Drive</span>
                 </Row>
                 <Row label="Design system" description="Built with OpenAI Apps SDK UI.">
                   <span className="text-xs text-[var(--noto-text-secondary)]">@openai/apps-sdk-ui</span>
