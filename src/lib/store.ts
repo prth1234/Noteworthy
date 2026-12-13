@@ -130,6 +130,14 @@ export function useStore() {
   const authRef = useRef<GoogleAuthState | null>(null);
   authRef.current = auth;
   const syncQueueRef = useRef<SyncQueueMap>(readSyncQueueLocal());
+  const [pendingSyncIds, setPendingSyncIds] = useState<Set<string>>(
+    () => new Set(Array.from(syncQueueRef.current.values()).filter((e) => e.op === "upsert").map((e) => e.noteId)),
+  );
+  const refreshPendingSyncIds = useCallback(() => {
+    setPendingSyncIds(
+      new Set(Array.from(syncQueueRef.current.values()).filter((e) => e.op === "upsert").map((e) => e.noteId)),
+    );
+  }, []);
   const driveIndexFileIdRef = useRef<string | null>(null);
   const drivePushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncingRef = useRef(false);
@@ -275,6 +283,7 @@ export function useStore() {
         .filter((e) => syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
         .map((e) => e.noteId);
       clearSyncEntries(syncQueueRef.current, confirmedIds);
+      refreshPendingSyncIds();
       persistQueueDelete(confirmedIds);
       setSyncStatus("idle");
       setSyncError(null);
@@ -287,16 +296,17 @@ export function useStore() {
     } finally {
       pushingRef.current = false;
     }
-  }, [persistQueueDelete, persistQueueUpsert]);
+  }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
 
   const markDirty = useCallback((ids: string[], op: SyncOp = "upsert") => {
     const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
     if (entries.length === 0) return;
+    refreshPendingSyncIds();
     persistQueueUpsert(entries);
     if (!authRef.current?.accessToken) return;
     if (drivePushTimerRef.current) clearTimeout(drivePushTimerRef.current);
     drivePushTimerRef.current = setTimeout(() => { void pushDirtyNotes(); }, 1500);
-  }, [persistQueueUpsert, pushDirtyNotes]);
+  }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
@@ -388,6 +398,7 @@ export function useStore() {
             nextNotes.push(local);
             if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
               const entries = enqueueSyncEntries(syncQueueRef.current, [r.id], "upsert");
+              refreshPendingSyncIds();
               persistQueueUpsert(entries);
             }
           }
@@ -512,7 +523,7 @@ export function useStore() {
     } finally {
       syncingRef.current = false;
     }
-  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes]);
+  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   useEffect(() => {
     let alive = true;
@@ -522,6 +533,7 @@ export function useStore() {
           const { default: Database } = await import("@tauri-apps/plugin-sql");
           const db = await Database.load(await getSharedDbUrl());
           await loadSyncQueueSqlite(db, syncQueueRef.current);
+          refreshPendingSyncIds();
           writeSyncQueueLocal(syncQueueRef.current);
         } catch { /* fallback to localStorage queue */ }
         void getDataDir().then((d) => { if (alive) setDataDirState(d); });
@@ -569,7 +581,7 @@ export function useStore() {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [pushDirtyNotes, syncDriveNow]);
+  }, [pushDirtyNotes, refreshPendingSyncIds, syncDriveNow]);
 
   useEffect(() => {
     const active = stateRef.current.notes.find((n) => n.id === persisted.activeId);
@@ -887,6 +899,18 @@ export function useStore() {
 
   const resetDataDir = useCallback(async () => applyDataDir(null), [applyDataDir]);
 
+  const updatingNoteIds = useMemo(() => {
+    const out = new Set<string>();
+    if (hydratingId) out.add(hydratingId);
+    for (const n of persisted.notes) {
+      if (n.pendingRemote) out.add(n.id);
+    }
+    if (auth?.accessToken) {
+      for (const id of pendingSyncIds) out.add(id);
+    }
+    return out;
+  }, [hydratingId, persisted.notes, auth?.accessToken, pendingSyncIds]);
+
   return {
     notes, trashedNotes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
@@ -895,7 +919,7 @@ export function useStore() {
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
-    auth, authLoaded, syncStatus, syncError, hydratingId, dataDir,
+    auth, authLoaded, syncStatus, syncError, hydratingId, updatingNoteIds, dataDir,
     signInGoogle, signOutGoogle, continueOffline, syncDriveNow, chooseDataDir, resetDataDir,
   };
 }

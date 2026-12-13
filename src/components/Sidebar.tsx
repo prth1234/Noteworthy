@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ArrowUpCircle, Lock, RotateCcw, Unlock } from "lucide-react";
+import { ArrowUpCircle, Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -58,6 +58,7 @@ interface Props {
   onToggleNoteTag: (noteId: string, tagId: string) => void;
   onCheckUpdates?: () => void;
   updateAvailable?: boolean;
+  updatingNoteIds?: ReadonlySet<string>;
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
@@ -356,6 +357,15 @@ export function Sidebar(p: Props) {
                     </span>
                   ) : (
                     <>
+                      {p.updatingNoteIds?.has(n.id) && (
+                        <span
+                          title="Updating…"
+                          aria-label="Updating"
+                          className={cn("inline-flex shrink-0 items-center text-[var(--noto-text-tertiary)] group-hover:hidden", menuOpen && "hidden")}
+                        >
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        </span>
+                      )}
                       {n.favorite && (
                         <HeartFilled className={cn("h-3 w-3 shrink-0 text-amber-400/80 group-hover:hidden", menuOpen && "hidden")} />
                       )}

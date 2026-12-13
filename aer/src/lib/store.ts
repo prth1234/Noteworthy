@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
   clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
@@ -190,6 +190,14 @@ export function useStore() {
   const authRef = useRef<GoogleAuthState | null>(null);
   authRef.current = auth;
   const syncQueueRef = useRef<SyncQueueMap>(readSyncQueueLocal());
+  const [pendingSyncIds, setPendingSyncIds] = useState<Set<string>>(
+    () => new Set(Array.from(syncQueueRef.current.values()).filter((e) => e.op === "upsert").map((e) => e.noteId)),
+  );
+  const refreshPendingSyncIds = useCallback(() => {
+    setPendingSyncIds(
+      new Set(Array.from(syncQueueRef.current.values()).filter((e) => e.op === "upsert").map((e) => e.noteId)),
+    );
+  }, []);
   const driveIndexFileIdRef = useRef<string | null>(null);
   const drivePushTimerRef = useRef<number | null>(null);
   const syncingRef = useRef(false);
@@ -260,6 +268,7 @@ export function useStore() {
         .filter((e) => syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
         .map((e) => e.noteId);
       clearSyncEntries(syncQueueRef.current, confirmedIds);
+      refreshPendingSyncIds();
       persistQueueDelete(confirmedIds);
       setSyncStatus("idle");
       setSyncError(null);
@@ -272,16 +281,17 @@ export function useStore() {
     } finally {
       pushingRef.current = false;
     }
-  }, [persistQueueDelete, persistQueueUpsert]);
+  }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
 
   const markDirty = useCallback((ids: string[], op: SyncOp = "upsert") => {
     const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
     if (entries.length === 0) return;
+    refreshPendingSyncIds();
     persistQueueUpsert(entries);
     if (!authRef.current?.accessToken) return;
     if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
     drivePushTimerRef.current = window.setTimeout(() => { void pushDirtyNotes(); }, 1500);
-  }, [persistQueueUpsert, pushDirtyNotes]);
+  }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
@@ -370,6 +380,7 @@ export function useStore() {
             nextNotes.push(local);
             if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
               const entries = enqueueSyncEntries(syncQueueRef.current, [r.id], "upsert");
+              refreshPendingSyncIds();
               persistQueueUpsert(entries);
             }
           }
@@ -479,7 +490,7 @@ export function useStore() {
     } finally {
       syncingRef.current = false;
     }
-  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes]);
+  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   useEffect(() => {
     let alive = true;
@@ -488,6 +499,7 @@ export function useStore() {
         try {
           const db = await openSharedDb();
           await loadSyncQueueSqlite(db, syncQueueRef.current);
+          refreshPendingSyncIds();
           writeSyncQueueLocal(syncQueueRef.current);
         } catch { /* fallback to localStorage */ }
         const fromDb = await loadSharedSqlite(stateRef.current, false);
@@ -543,7 +555,7 @@ export function useStore() {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [pushDirtyNotes, syncDriveNow]);
+  }, [pushDirtyNotes, refreshPendingSyncIds, syncDriveNow]);
 
   useEffect(() => {
     const active = stateRef.current.notes.find((n) => n.id === data.activeId);
@@ -749,6 +761,18 @@ export function useStore() {
     .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
   const activeNote = activeNotes.find((n) => n.id === data.activeId) ?? null;
 
+  const updatingNoteIds = useMemo(() => {
+    const out = new Set<string>();
+    if (hydratingId) out.add(hydratingId);
+    for (const n of data.notes) {
+      if (n.pendingRemote) out.add(n.id);
+    }
+    if (auth?.accessToken) {
+      for (const id of pendingSyncIds) out.add(id);
+    }
+    return out;
+  }, [hydratingId, data.notes, auth?.accessToken, pendingSyncIds]);
+
   return {
     notes: activeNotes,
     trashedNotes,
@@ -777,6 +801,7 @@ export function useStore() {
     syncStatus,
     syncError,
     hydratingId,
+    updatingNoteIds,
     signInGoogle,
     signOutGoogle,
     continueOffline,

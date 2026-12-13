@@ -513,6 +513,7 @@ export default function App() {
             onRefresh={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}
             onAddTag={store.addTag}
             onToggleNoteTag={store.toggleNoteTag}
+            updatingNoteIds={store.updatingNoteIds}
           />
         </div>
       </div>
