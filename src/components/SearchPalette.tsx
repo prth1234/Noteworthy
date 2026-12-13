@@ -191,7 +191,7 @@ export function SearchPalette({ open, onClose, ...panel }: Props) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-[16vh] fade-enter"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 fade-enter"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div

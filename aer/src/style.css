@@ -641,9 +641,9 @@ b, strong { font-weight: 700; }
   z-index: 150;
   background: rgba(0, 0, 0, 0.55);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: 14vh;
+  padding: 16px;
 }
 .palette {
   width: 480px;
