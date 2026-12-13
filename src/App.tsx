@@ -308,7 +308,7 @@ export default function App() {
         e.preventDefault();
         setSidebarOpen((v) => !v);
       }
-      else if (mod && e.key === ",") { e.preventDefault(); setSettingsOpen((v) => !v); }
+      else if (mod && (e.key === "," || e.key === "/")) { e.preventDefault(); setSettingsOpen((v) => !v); }
       else if (mod && (e.key === "Backspace" || e.key === "Delete")) {
         // ⌘+Delete deletes the active note (⌘+Shift+Delete works even while typing).
         const t = e.target as HTMLElement | null;
