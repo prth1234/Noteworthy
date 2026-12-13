@@ -272,66 +272,77 @@ function TableCell({
   onChange: (v: string) => void;
   onSelectChange?: (sel: { x: number; y: number } | null) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const cellRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const cleanVal = value.replace(/<\/?copy>/g, "");
-  const reportSel = (inp: HTMLInputElement) => {
-    const s = inp.selectionStart ?? 0;
-    const e = inp.selectionEnd ?? 0;
-    if (s === e) { onSelectChange?.(null); return; }
-    const r = inp.getBoundingClientRect();
-    onSelectChange?.({ x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)), y: Math.max(46, r.top - 34) });
+
+  useEffect(() => {
+    const el = cellRef.current;
+    if (!el || document.activeElement === el) return;
+    const html = value ? inlineToHtml(value) : "";
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }, [value]);
+
+  const reportSel = () => {
+    const el = cellRef.current;
+    const s = window.getSelection();
+    if (!el || !s || s.isCollapsed || s.rangeCount === 0 || !el.contains(s.anchorNode)) {
+      onSelectChange?.(null);
+      return;
+    }
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    onSelectChange?.({
+      x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)),
+      y: Math.max(46, r.top - 34),
+    });
   };
+
   return (
     <div class="tbl-cell-wrap">
-      {editing ? (
-        <>
-          <div class="tbl-cell tbl-mirror" style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}>
-            {value || placeholder}
-          </div>
-          <input
-            autoFocus
-            class="tbl-input"
-            value={value}
-            style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
-            onInput={(e) => { onChange((e.currentTarget as HTMLInputElement).value); reportSel(e.currentTarget); }}
-            onSelect={(e) => reportSel(e.currentTarget)}
-            onMouseUp={(e) => reportSel(e.currentTarget)}
-            onKeyUp={(e) => reportSel(e.currentTarget)}
-            onBlur={() => { setEditing(false); onSelectChange?.(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { setEditing(false); onSelectChange?.(null); } }}
-            placeholder={placeholder}
-          />
-        </>
-      ) : (
-        <>
-          <div
-            tabIndex={0}
-            onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
-            onClick={(e) => { if (!(e.target as HTMLElement).closest("[data-copy-btn]")) setEditing(true); }}
-            onFocus={() => setEditing(true)}
-            class="tbl-cell"
-            style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
-            dangerouslySetInnerHTML={{ __html: value ? inlineToHtml(value) : `<span style="color:var(--text-3)">${placeholder}</span>` }}
-          />
-          {cleanVal.trim() !== "" && !value.includes("<copy>") && (
-            <button
-              type="button"
-              class="tbl-copy-btn"
-              title="Copy cell"
-              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void navigator.clipboard?.writeText(cleanVal);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1200);
-              }}
-            >
-              {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
-            </button>
-          )}
-        </>
+      <div
+        ref={cellRef}
+        contentEditable
+        data-tbl-cell="1"
+        data-ph={placeholder}
+        class="tbl-cell"
+        style={{ ...(bold ? { fontWeight: 600 } : {}), paddingRight: cleanVal.trim() ? 20 : 0 }}
+        onMouseDown={(e) => { if ((e.target as HTMLElement).closest("[data-copy-btn]")) e.preventDefault(); }}
+        onInput={(e) => onChange(htmlToInline(e.currentTarget.innerHTML))}
+        onPaste={(e) => {
+          e.preventDefault();
+          const txt = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r?\n/g, " ");
+          document.execCommand("insertText", false, txt);
+          onChange(htmlToInline(e.currentTarget.innerHTML));
+        }}
+        onMouseUp={reportSel}
+        onKeyUp={reportSel}
+        onBlur={(e) => {
+          onSelectChange?.(null);
+          onChange(htmlToInline(e.currentTarget.innerHTML));
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" && !e.shiftKey) || e.key === "Escape") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      {cleanVal.trim() !== "" && !value.includes("<copy>") && (
+        <button
+          type="button"
+          class="tbl-copy-btn"
+          title="Copy cell"
+          onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void navigator.clipboard?.writeText(cleanVal);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1200);
+          }}
+        >
+          {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
+        </button>
       )}
     </div>
   );
@@ -656,35 +667,6 @@ export function Editor({
 
   const execFmt = (cmd: string) => {
     const active = document.activeElement as HTMLElement | null;
-    if (active instanceof HTMLInputElement && active.classList.contains("tbl-input")) {
-      const s = active.selectionStart ?? 0;
-      const e = active.selectionEnd ?? 0;
-      if (s === e) return;
-      const val = active.value;
-      const sel = val.slice(s, e);
-      const markers: Record<string, [string, string]> = {
-        bold: ["**", "**"],
-        italic: ["*", "*"],
-        underline: ["<u>", "</u>"],
-        strikeThrough: ["~~", "~~"],
-        copy: ["<copy>", "</copy>"],
-      };
-      const [before, after] = markers[cmd] ?? ["", ""];
-      if (!before) return;
-      const unwrapped = sel.startsWith(before) && sel.endsWith(after);
-      const inner = unwrapped ? sel.slice(before.length, sel.length - after.length) : `${before}${sel}${after}`;
-      const next = val.slice(0, s) + inner + val.slice(e);
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(active, next);
-      active.dispatchEvent(new Event("input", { bubbles: true }));
-      if (cmd === "copy") {
-        active.blur();
-        setFmtBar(null);
-      } else {
-        active.setSelectionRange(s, s + inner.length);
-      }
-      return;
-    }
     if (cmd === "copy") {
       const s = window.getSelection();
       if (!s || s.rangeCount === 0) return;
@@ -700,13 +682,22 @@ export function Editor({
         const chip = `<span data-copy="1" class="noto-copy-chip"><span data-copy-val="1">${escT}</span><button type="button" data-copy-btn="1" contenteditable="false" title="Copy" aria-label="Copy">${COPY_ICON_SVG}</button></span>`;
         document.execCommand("insertHTML", false, chip);
       }
-      const bid = active?.getAttribute("data-rich");
-      if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+      if (active?.hasAttribute("data-tbl-cell")) {
+        active.dispatchEvent(new Event("input", { bubbles: true }));
+        setFmtBar(null);
+      } else {
+        const bid = active?.getAttribute("data-rich");
+        if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+      }
       return;
     }
     document.execCommand(cmd);
-    const bid = active?.getAttribute("data-rich");
-    if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+    if (active?.hasAttribute("data-tbl-cell")) {
+      active.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      const bid = active?.getAttribute("data-rich");
+      if (bid && active) patchBlock(bid, { text: htmlToInline(active.innerHTML) });
+    }
   };
 
   const applySlash = (id: string, type: BlockType) => {

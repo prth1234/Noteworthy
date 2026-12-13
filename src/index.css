@@ -181,6 +181,7 @@
 }
 [data-copy-btn]:hover { opacity: 1; color: var(--noto-text); }
 [data-copy-btn][data-copied="1"] { opacity: 1; color: var(--noto-text); }
+[data-tbl-cell]:empty::before { content: attr(data-placeholder); color: var(--noto-text-tertiary); pointer-events: none; }
 
 html.quick,
 html.quick body,
