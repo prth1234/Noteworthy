@@ -569,9 +569,8 @@ function TableCell({
             void navigator.clipboard?.writeText(cleanVal);
             setCopied(true);
             setTimeout(() => setCopied(false), 1200);
-            toast("Copied");
           }}
-          className="absolute right-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[var(--noto-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] group-hover/cell:opacity-100"
+          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-[var(--noto-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] group-hover/cell:opacity-100"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
         </button>
@@ -628,7 +627,7 @@ function TableBlock({
                   <TableCell value={cell} placeholder="—" locked={locked} onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
                 </td>
               ))}
-              <td className="w-7 text-right">
+              <td className="w-7 px-1.5 py-2 text-right align-top">
                 {!locked && (
                   <button
                     type="button"
@@ -1800,7 +1799,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       if (mod && !e.shiftKey && !e.altKey && key === "c") {
         e.preventDefault();
         void writeClipboard(selectedMd());
-        toast.success(`Copied ${count} ${count === 1 ? "block" : "blocks"}`);
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && key === "x") {
@@ -1893,7 +1891,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             btn.removeAttribute("data-copied");
             btn.innerHTML = COPY_ICON_SVG;
           }, 1500);
-          toast("Copied");
         }
       }}
       onKeyDown={(e) => {
