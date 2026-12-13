@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import loginBg from "./assets/login-bg.jpg";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
@@ -43,52 +44,104 @@ export function GoogleLoginScreen({
     <div
       data-tauri-drag-region
       style={{
+        position: "relative",
         display: "flex",
         height: "100vh",
         width: "100vw",
         alignItems: "center",
         justifyContent: "center",
-        background: "var(--bg-canvas)",
-        color: "var(--text)",
+        overflow: "hidden",
+        background: "#07090f",
+        color: "#ffffff",
         padding: "0 24px",
         userSelect: "none",
       }}
     >
-      <div style={{ width: "100%", maxWidth: 360 }}>
-        <h1 style={{ fontSize: 42, fontWeight: 700, lineHeight: 1.08, letterSpacing: "-0.03em", margin: 0 }}>
+      <img
+        src={loginBg}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        style={{
+          pointerEvents: "none",
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          objectPosition: "center",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        data-tauri-drag-region
+        style={{
+          pointerEvents: "none",
+          position: "absolute",
+          inset: 0,
+          background:
+            "radial-gradient(ellipse 68% 66% at 50% 50%, rgba(10, 18, 42, 0.18) 0%, rgba(7, 9, 15, 0.72) 78%, #07090f 100%)",
+        }}
+      />
+
+      <div
+        data-tauri-drag-region
+        style={{
+          position: "relative",
+          zIndex: 10,
+          width: "100%",
+          maxWidth: 360,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          textAlign: "center",
+        }}
+      >
+        <h1 style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.06, letterSpacing: "-0.03em", margin: 0, color: "#ffffff", textShadow: "0 4px 24px rgba(0,0,0,0.55)" }}>
           {appName}
         </h1>
-        <p style={{ marginTop: 12, fontSize: 15, color: "var(--text-2)" }}>
+        <p style={{ marginTop: 12, fontSize: 15, color: "rgba(255,255,255,0.75)", textShadow: "0 2px 12px rgba(0,0,0,0.5)" }}>
           Sign in with Google to keep your notes synced.
         </p>
 
         {error && (
-          <p style={{ marginTop: 14, fontSize: 12.5, color: "var(--danger)" }}>{error}</p>
+          <p style={{ marginTop: 14, fontSize: 12.5, color: "#fca5a5", background: "rgba(239,68,68,0.15)", padding: "6px 12px", borderRadius: 8 }}>{error}</p>
         )}
 
-        <div style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ marginTop: 28, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
           <button
             type="button"
             disabled={busy}
             onClick={() => { void handleSignIn(); }}
             style={{
-              height: 40,
+              height: 44,
               width: "100%",
-              borderRadius: 8,
-              background: "var(--text)",
-              color: "var(--bg-canvas)",
+              borderRadius: 12,
+              background: "#ffffff",
+              color: "#0b0d13",
               fontSize: 13.5,
               fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              boxShadow: "0 8px 28px rgba(0,0,0,0.45)",
               opacity: busy ? 0.5 : 1,
             }}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
             {busy ? "Waiting for Google…" : "Continue with Google"}
           </button>
 
           <button
             type="button"
             onClick={onContinueOffline}
-            style={{ alignSelf: "flex-end", fontSize: 12, color: "var(--text-3)" }}
+            style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.55)" }}
           >
             Continue offline
           </button>
