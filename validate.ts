@@ -6,6 +6,10 @@ import { THEMES } from "./src/lib/themes";
 import { FONTS } from "./src/lib/fonts";
 import { SHORTCUTS } from "./src/lib/shortcuts";
 import type { Block } from "./src/lib/types";
+import {
+  clearSyncEntries, enqueueSyncEntries, loadSyncQueueSqlite, markSyncEntriesFailed,
+  upsertSyncQueueSqlite, type SyncQueueEntry, type SyncQueueMap,
+} from "./src/lib/syncQueue";
 
 let pass = 0, fail = 0;
 function eq(name: string, a: unknown, b: unknown) {
@@ -266,5 +270,49 @@ eq("shortcuts-all", SHORTCUTS.length >= 15, true);
   eq("new-rapid-same-id", new Set(ids).size, 1);
 }
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+// 14. Durable sync queue (auto-queue, retry/error tracking, SQLite persistence, clear on success)
+{
+  const q: SyncQueueMap = new Map();
+  enqueueSyncEntries(q, ["n1", "n2"], "upsert", 100);
+  enqueueSyncEntries(q, ["__index__"], "index", 110);
+  eq("syncq-enqueue-size", q.size, 3);
+  eq("syncq-n1-op", q.get("n1")?.op, "upsert");
+
+  // Failure increments retryCount and records lastError without dropping entries
+  markSyncEntriesFailed(q, ["n1", "n2", "__index__"], "Drive update failed (503)");
+  eq("syncq-retry-count", q.get("n1")?.retryCount, 1);
+  eq("syncq-last-error", q.get("n1")?.lastError, "Drive update failed (503)");
+  eq("syncq-keep-on-fail", q.size, 3);
+
+  // Purge overrides upsert to delete
+  enqueueSyncEntries(q, ["n2"], "delete", 120);
+  eq("syncq-delete-op", q.get("n2")?.op, "delete");
+  eq("syncq-delete-resets-retry", q.get("n2")?.retryCount, 0);
+
+  // SQLite mock round-trip: survives restart
+async function main() {
+  const sqliteRows = new Map<string, { note_id: string; op: string; updated_at: number; retry_count: number; last_error: string | null }>();
+  const mockDb = {
+    execute: async (sql: string, bind: unknown[] = []) => {
+      if (sql.startsWith("INSERT INTO sync_queue")) {
+        const [note_id, op, updated_at, retry_count, last_error] = bind as [string, string, number, number, string | null];
+        sqliteRows.set(note_id, { note_id, op, updated_at, retry_count, last_error });
+      } else if (sql.startsWith("DELETE FROM sync_queue")) {
+        sqliteRows.delete(bind[0] as string);
+      }
+    },
+    select: async <T,>() => Array.from(sqliteRows.values()) as unknown as T,
+  };
+  await upsertSyncQueueSqlite(mockDb, Array.from(q.values()) as SyncQueueEntry[]);
+  const restarted: SyncQueueMap = new Map();
+  await loadSyncQueueSqlite(mockDb, restarted);
+  eq("syncq-restart-size", restarted.size, 3);
+  eq("syncq-restart-n2-op", restarted.get("n2")?.op, "delete");
+  clearSyncEntries(restarted, ["n1", "n2", "__index__"]);
+  eq("syncq-clear-empty", restarted.size, 0);
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
+void main();
+}

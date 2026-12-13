@@ -41,7 +41,6 @@ interface Props {
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
   onSyncNow?: () => void;
-  onPushLocalToDrive?: () => void;
   onSignOutGoogle?: () => void;
 }
 
@@ -819,11 +818,6 @@ export function SettingsDialog(p: Props) {
                     {p.googleAuth?.accessToken && p.onSyncNow && (
                       <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onSyncNow}>
                         {p.syncStatus === "syncing" ? "Syncing…" : "Sync now"}
-                      </Button>
-                    )}
-                    {p.googleAuth?.accessToken && p.onPushLocalToDrive && (
-                      <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onPushLocalToDrive}>
-                        Push local
                       </Button>
                     )}
                     {p.onSignOutGoogle && (

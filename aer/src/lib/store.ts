@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
-  clearGoogleAuth, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash, pullDriveIndex, pullDriveNote,
-  pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
+  clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
+  pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
+import {
+  clearSyncEntries, deleteSyncQueueSqlite, enqueueSyncEntries, loadSyncQueueSqlite, markSyncEntriesFailed,
+  readSyncQueueLocal, SYNC_QUEUE_SQL, upsertSyncQueueSqlite, writeSyncQueueLocal,
+  type SyncOp, type SyncQueueEntry, type SyncQueueMap,
+} from "./syncQueue";
 
 const LS_KEY = "noto.lite.v1";
 const MIGRATED_KEY = "noto.lite.shared_migrated";
@@ -65,7 +70,7 @@ CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAUL
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(title, body_md, tags, content='notes', content_rowid='rowid');
 CREATE TABLE IF NOT EXISTS folders(id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-`;
+` + SYNC_QUEUE_SQL;
 
 async function openSharedDb() {
   const { invoke } = await import("@tauri-apps/api/core");
@@ -184,10 +189,11 @@ export function useStore() {
   const [hydratingId, setHydratingId] = useState<string | null>(null);
   const authRef = useRef<GoogleAuthState | null>(null);
   authRef.current = auth;
-  const dirtyIdsRef = useRef(new Set<string>());
+  const syncQueueRef = useRef<SyncQueueMap>(readSyncQueueLocal());
   const driveIndexFileIdRef = useRef<string | null>(null);
   const drivePushTimerRef = useRef<number | null>(null);
   const syncingRef = useRef(false);
+  const pushingRef = useRef(false);
 
   const stateRef = useRef<Persisted>(data);
   stateRef.current = data;
@@ -206,23 +212,41 @@ export function useStore() {
     hash: noteContentHash(n.title, n.body ?? ""),
   });
 
+  const persistQueueUpsert = useCallback((entries: SyncQueueEntry[]) => {
+    writeSyncQueueLocal(syncQueueRef.current);
+    if (!isTauri() || entries.length === 0) return;
+    void openSharedDb().then((db) => upsertSyncQueueSqlite(db, entries)).catch(() => {});
+  }, []);
+
+  const persistQueueDelete = useCallback((ids: string[]) => {
+    writeSyncQueueLocal(syncQueueRef.current);
+    if (!isTauri() || ids.length === 0) return;
+    void openSharedDb().then((db) => deleteSyncQueueSqlite(db, ids)).catch(() => {});
+  }, []);
+
   const pushDirtyNotes = useCallback(async () => {
     const curAuth = authRef.current;
-    if (!curAuth?.accessToken || dirtyIdsRef.current.size === 0) return;
-    const ids = Array.from(dirtyIdsRef.current);
-    dirtyIdsRef.current.clear();
+    if (!curAuth?.accessToken || syncQueueRef.current.size === 0 || pushingRef.current) return;
+    pushingRef.current = true;
+    const pending = Array.from(syncQueueRef.current.values());
+    const ids = pending.map((e) => e.noteId);
     setSyncStatus("syncing");
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
       const fileMap = await listAppDataFileMap(token);
-      for (let i = 0; i < ids.length; i += 4) {
+      const noteOps = pending.filter((e) => e.op !== "index");
+      for (let i = 0; i < noteOps.length; i += 4) {
         await Promise.all(
-          ids.slice(i, i + 4).map(async (id) => {
-            const n = stateRef.current.notes.find((x) => x.id === id);
+          noteOps.slice(i, i + 4).map(async (entry) => {
+            const knownId = fileMap.get(`note-${entry.noteId}.json`) ?? null;
+            if (entry.op === "delete") {
+              await deleteDriveNote(token, entry.noteId, knownId);
+              return;
+            }
+            const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
             if (!n) return;
-            const entry = toDriveEntry(n);
-            await pushDriveNote(token, { ...entry, body: n.body ?? "" }, fileMap.get(`note-${id}.json`) ?? null);
+            await pushDriveNote(token, { ...toDriveEntry(n), body: n.body ?? "" }, knownId);
           }),
         );
       }
@@ -232,21 +256,32 @@ export function useStore() {
         tags: stateRef.current.tags ?? [],
       };
       driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current ?? fileMap.get("noteworthy-index.json") ?? null);
+      const confirmedIds = pending
+        .filter((e) => syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
+        .map((e) => e.noteId);
+      clearSyncEntries(syncQueueRef.current, confirmedIds);
+      persistQueueDelete(confirmedIds);
       setSyncStatus("idle");
       setSyncError(null);
     } catch (e) {
-      for (const id of ids) dirtyIdsRef.current.add(id);
+      const msg = e instanceof Error ? e.message : "Sync failed";
+      const failed = markSyncEntriesFailed(syncQueueRef.current, ids, msg);
+      persistQueueUpsert(failed);
       setSyncStatus("error");
-      setSyncError(e instanceof Error ? e.message : "Sync failed");
+      setSyncError(msg);
+    } finally {
+      pushingRef.current = false;
     }
-  }, []);
+  }, [persistQueueDelete, persistQueueUpsert]);
 
-  const scheduleDrivePush = useCallback((ids?: string[]) => {
-    if (ids) for (const id of ids) dirtyIdsRef.current.add(id);
+  const markDirty = useCallback((ids: string[], op: SyncOp = "upsert") => {
+    const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
+    if (entries.length === 0) return;
+    persistQueueUpsert(entries);
     if (!authRef.current?.accessToken) return;
     if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
     drivePushTimerRef.current = window.setTimeout(() => { void pushDirtyNotes(); }, 1500);
-  }, [pushDirtyNotes]);
+  }, [persistQueueUpsert, pushDirtyNotes]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
@@ -303,8 +338,12 @@ export function useStore() {
 
       if (fileId && index.notes.length > 0) {
         for (const r of index.notes) {
+          const queued = syncQueueRef.current.get(r.id);
+          if (queued?.op === "delete") {
+            continue;
+          }
           const local = localMap.get(r.id);
-          if (local && dirtyIdsRef.current.has(r.id)) {
+          if (local && queued) {
             nextNotes.push(local);
             continue;
           }
@@ -330,14 +369,15 @@ export function useStore() {
           } else {
             nextNotes.push(local);
             if (r.hash !== localHash && local.updatedAt > r.updatedAt) {
-              dirtyIdsRef.current.add(r.id);
+              const entries = enqueueSyncEntries(syncQueueRef.current, [r.id], "upsert");
+              persistQueueUpsert(entries);
             }
           }
         }
         // Recover any orphaned note-<id>.json files if index was clobbered to a tiny list
         if (index.notes.length <= 2) {
           const allDriveIds = await listAppDataNoteIds(token);
-          const missingIds = allDriveIds.filter((id) => !remoteIds.has(id));
+          const missingIds = allDriveIds.filter((id) => !remoteIds.has(id) && syncQueueRef.current.get(id)?.op !== "delete");
           if (missingIds.length > 0) {
             const fMap = await listAppDataFileMap(token);
             for (let i = 0; i < missingIds.length; i += 4) {
@@ -370,12 +410,12 @@ export function useStore() {
           }
         }
         for (const local of stateRef.current.notes) {
-          if (!remoteIds.has(local.id) && dirtyIdsRef.current.has(local.id)) {
+          if (!remoteIds.has(local.id) && syncQueueRef.current.get(local.id)?.op === "upsert") {
             nextNotes.push(local);
           }
         }
         setData((p) => {
-          const nextTags = index.tags ? index.tags : p.tags;
+          const nextTags = index.tags && !syncQueueRef.current.has("__index__") ? index.tags : p.tags;
           const activeValid = p.activeId && nextNotes.some((n) => n.id === p.activeId && !n.deletedAt);
           const nextActive = activeValid ? p.activeId : (nextNotes.find((n) => !n.deletedAt)?.id ?? null);
           return { ...p, notes: nextNotes, tags: nextTags, activeId: nextActive };
@@ -387,7 +427,7 @@ export function useStore() {
           for (let i = 0; i < orphanIds.length; i += 6) {
             const batch = await Promise.all(orphanIds.slice(i, i + 6).map((id) => pullDriveNote(token, id)));
             for (const remote of batch) {
-              if (!remote) continue;
+              if (!remote || syncQueueRef.current.get(remote.id)?.op === "delete") continue;
               recovered.push({
                 id: remote.id,
                 title: remote.title,
@@ -403,10 +443,15 @@ export function useStore() {
               });
             }
           }
+          for (const local of stateRef.current.notes) {
+            if (syncQueueRef.current.get(local.id)?.op === "upsert" && !recovered.some((r) => r.id === local.id)) {
+              recovered.push(local);
+            }
+          }
           const nextActive = recovered.find((n) => !n.deletedAt)?.id ?? null;
           setData((p) => ({ ...p, notes: recovered, activeId: nextActive }));
           driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: recovered.map(toDriveEntry), tags: stateRef.current.tags ?? [] }, null);
-        } else if (!fileId && stateRef.current.notes.length <= 1) {
+        } else if (!fileId && stateRef.current.notes.length <= 1 && syncQueueRef.current.size === 0) {
           setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));
           driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
         }
@@ -423,7 +468,7 @@ export function useStore() {
         await Promise.all(rest.slice(i, i + 3).map((id) => hydrateRemoteNote(id, fileMap?.get(`note-${id}.json`) ?? null)));
       }
 
-      if (dirtyIdsRef.current.size > 0) {
+      if (syncQueueRef.current.size > 0) {
         await pushDirtyNotes();
       }
       setSyncStatus("idle");
@@ -434,18 +479,71 @@ export function useStore() {
     } finally {
       syncingRef.current = false;
     }
-  }, [hydrateRemoteNote, pushDirtyNotes]);
+  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes]);
 
   useEffect(() => {
     let alive = true;
-    void readGoogleAuth().then((a) => {
+    const init = async () => {
+      if (isTauri()) {
+        try {
+          const db = await openSharedDb();
+          await loadSyncQueueSqlite(db, syncQueueRef.current);
+          writeSyncQueueLocal(syncQueueRef.current);
+        } catch { /* fallback to localStorage */ }
+        const fromDb = await loadSharedSqlite(stateRef.current, false);
+        if (alive && fromDb) {
+          skipNextWrite.current = true;
+          try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+          stateRef.current = fromDb;
+          setData(fromDb);
+        }
+      }
+      const a = await readGoogleAuth();
       if (!alive) return;
       setAuth(a);
       setAuthLoaded(true);
       if (a?.accessToken) void syncDriveNow();
-    });
-    return () => { alive = false; };
-  }, [syncDriveNow]);
+    };
+    void init();
+
+    const flushAndSync = () => {
+      if (isTauri()) {
+        void loadSharedSqlite(stateRef.current, true).then((fromDb) => {
+          if (!alive || !fromDb) return;
+          skipNextWrite.current = true;
+          try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+          stateRef.current = fromDb;
+          setData(fromDb);
+        });
+      }
+      if (!authRef.current?.accessToken) return;
+      if (syncQueueRef.current.size > 0) {
+        void pushDirtyNotes().then(() => syncDriveNow());
+      } else {
+        void syncDriveNow();
+      }
+    };
+    const onFocus = () => flushAndSync();
+    const onVisibility = () => { if (document.visibilityState === "visible") flushAndSync(); };
+    const onOnline = () => flushAndSync();
+    const onBeforeUnload = () => {
+      if (authRef.current?.accessToken && syncQueueRef.current.size > 0) {
+        if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
+        void pushDirtyNotes();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [pushDirtyNotes, syncDriveNow]);
 
   useEffect(() => {
     const active = stateRef.current.notes.find((n) => n.id === data.activeId);
@@ -483,13 +581,6 @@ export function useStore() {
     setSyncError(null);
   }, []);
 
-  const pushAllLocalToDrive = useCallback(async () => {
-    for (const n of stateRef.current.notes) {
-      dirtyIdsRef.current.add(n.id);
-    }
-    await pushDirtyNotes();
-  }, [pushDirtyNotes]);
-
   useEffect(() => {
     if (skipNextWrite.current) {
       skipNextWrite.current = false;
@@ -501,24 +592,6 @@ export function useStore() {
       void mirrorSqlite(data);
     }, 220);
   }, [data]);
-
-  // Hydrate from shared noto.db on startup and window focus so Noteworthy & Noteworthy Aer stay in sync.
-  useEffect(() => {
-    if (!isTauri()) return;
-    let alive = true;
-    const syncIn = async (preserveSelection = false) => {
-      const fromDb = await loadSharedSqlite(stateRef.current, preserveSelection);
-      if (!alive || !fromDb) return;
-      skipNextWrite.current = true;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
-      stateRef.current = fromDb;
-      setData(fromDb);
-    };
-    void syncIn(false);
-    const onFocus = () => { void syncIn(true); };
-    window.addEventListener("focus", onFocus);
-    return () => { alive = false; window.removeEventListener("focus", onFocus); };
-  }, []);
 
   const refreshNotes = useCallback(async () => {
     if (isTauri()) {
@@ -546,21 +619,24 @@ export function useStore() {
     const next: Persisted = { ...stateRef.current, notes: res.notes, activeId: res.targetId };
     stateRef.current = next;
     setData(next);
-    scheduleDrivePush([res.targetId]);
+    markDirty([res.targetId]);
     return res.targetId;
-  }, [scheduleDrivePush]);
+  }, [markDirty]);
 
   const updateNote = useCallback((id: string, title: string, body: string) => {
     setData((d) => ({
       ...d,
       notes: d.notes.map((n) => (n.id === id ? { ...n, title, body, pendingRemote: false, updatedAt: Date.now() } : n)),
     }));
-    scheduleDrivePush([id]);
-  }, [scheduleDrivePush]);
+    markDirty([id]);
+  }, [markDirty]);
 
   const deleteNote = useCallback((id: string) => {
     const now = Date.now();
     const cutoff = now - TRASH_TTL_MS;
+    const expiredIds = stateRef.current.notes
+      .filter((n) => n.id !== id && !!n.deletedAt && n.deletedAt <= cutoff)
+      .map((n) => n.id);
     setData((d) => {
       const notes = d.notes
         .filter((n) => !n.deletedAt || n.deletedAt > cutoff)
@@ -568,7 +644,9 @@ export function useStore() {
       const activeId = d.activeId === id ? (notes.find((n) => !n.deletedAt)?.id ?? null) : d.activeId;
       return { ...d, notes, activeId };
     });
-  }, []);
+    markDirty([id]);
+    if (expiredIds.length > 0) markDirty(expiredIds, "delete");
+  }, [markDirty]);
 
   const restoreNote = useCallback((id: string) => {
     setData((d) => ({
@@ -576,17 +654,22 @@ export function useStore() {
       notes: d.notes.map((n) => (n.id === id ? { ...n, deletedAt: null } : n)),
       activeId: id,
     }));
-  }, []);
+    markDirty([id]);
+  }, [markDirty]);
 
   const purgeNote = useCallback((id: string) => {
     setData((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== id) }));
-  }, []);
+    markDirty([id], "delete");
+  }, [markDirty]);
 
   const emptyTrash = useCallback(() => {
+    const trashedIds = stateRef.current.notes.filter((n) => !!n.deletedAt).map((n) => n.id);
     setData((d) => ({ ...d, notes: d.notes.filter((n) => !n.deletedAt) }));
-  }, []);
+    if (trashedIds.length > 0) markDirty(trashedIds, "delete");
+  }, [markDirty]);
 
   const duplicateNote = useCallback((id: string) => {
+    if (!stateRef.current.notes.some((n) => n.id === id)) return;
     const nid = uid();
     const now = Date.now();
     setData((d) => {
@@ -595,44 +678,51 @@ export function useStore() {
       const copy: Note = { ...src, id: nid, title: src.title ? `${src.title} copy` : "Untitled copy", pinned: false, createdAt: now, updatedAt: now };
       return { ...d, notes: [copy, ...d.notes], activeId: nid };
     });
-  }, []);
+    markDirty([nid]);
+  }, [markDirty]);
 
   const toggleFavorite = useCallback((id: string) => {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, favorite: !n.favorite } : n)) }));
-  }, []);
+    markDirty([id]);
+  }, [markDirty]);
 
   const togglePin = useCallback((id: string) => {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)) }));
-  }, []);
+    markDirty([id]);
+  }, [markDirty]);
 
   const toggleLock = useCallback((id: string) => {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, locked: !n.locked } : n)) }));
-    scheduleDrivePush([id]);
-  }, [scheduleDrivePush]);
+    markDirty([id]);
+  }, [markDirty]);
 
   const setNoteWide = useCallback((id: string, wide: boolean | null) => {
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, wide } : n)) }));
-  }, []);
+    markDirty([id]);
+  }, [markDirty]);
 
   const addTag = useCallback((raw: string) => {
     const name = raw.trim();
     if (!name) return false;
-    let added = false;
+    if (stateRef.current.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) return false;
     setData((d) => {
       if (d.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) return d;
-      added = true;
       return { ...d, tags: [...d.tags, { id: uid(), name, icon: "dot" }] };
     });
-    return added;
-  }, []);
+    markDirty(["__index__"], "index");
+    return true;
+  }, [markDirty]);
 
   const deleteTag = useCallback((tagId: string) => {
+    const affectedIds = stateRef.current.notes.filter((n) => n.tags.includes(tagId)).map((n) => n.id);
     setData((d) => ({
       ...d,
       tags: d.tags.filter((t) => t.id !== tagId),
       notes: d.notes.map((n) => ({ ...n, tags: n.tags.filter((x) => x !== tagId) })),
     }));
-  }, []);
+    markDirty(["__index__"], "index");
+    if (affectedIds.length > 0) markDirty(affectedIds);
+  }, [markDirty]);
 
   const toggleNoteTag = useCallback((noteId: string, tagId: string) => {
     setData((d) => ({
@@ -643,7 +733,8 @@ export function useStore() {
           : n,
       ),
     }));
-  }, []);
+    markDirty([noteId]);
+  }, [markDirty]);
 
   const cutoff = Date.now() - TRASH_TTL_MS;
   const activeNotes = data.notes.filter((n) => !n.deletedAt);
@@ -684,6 +775,5 @@ export function useStore() {
     signOutGoogle,
     continueOffline,
     syncDriveNow,
-    pushAllLocalToDrive,
   };
 }

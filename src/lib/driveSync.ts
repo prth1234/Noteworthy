@@ -367,6 +367,22 @@ export async function pushDriveNote(
   await upsertAppDataJson(token, noteFileName, payload, existingNoteId);
 }
 
+export async function deleteDriveNote(
+  token: string,
+  noteId: string,
+  knownFileId?: string | null,
+): Promise<void> {
+  const fileId = knownFileId === undefined ? await findAppDataFile(token, `note-${noteId}.json`) : knownFileId;
+  if (!fileId) return;
+  const res = await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Drive delete failed (${res.status})`);
+  }
+}
+
 export async function pushDriveIndex(
   token: string,
   index: DriveIndex,

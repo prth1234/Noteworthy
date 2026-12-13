@@ -747,7 +747,6 @@ export default function App() {
         syncStatus={store.syncStatus}
         syncError={store.syncError}
         onSyncNow={() => { void store.syncDriveNow(); }}
-        onPushLocalToDrive={() => { void store.pushAllLocalToDrive().then(() => toast.success("Pushed local notes to Drive")); }}
         onSignOutGoogle={() => { void store.signOutGoogle(); }}
       />
       {linkMenu && (
