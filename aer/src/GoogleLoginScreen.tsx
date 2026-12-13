@@ -63,7 +63,6 @@ export function GoogleLoginScreen({
         colors={["#09163a", "#1d4ed8", "#3b82f6", "#60a5fa"]}
         dotSize={2}
         intensity={0.72}
-        interactive
         style={{
           maskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
           WebkitMaskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
@@ -116,20 +115,20 @@ export function GoogleLoginScreen({
             onClick={() => { void handleSignIn(); }}
             onMouseEnter={(e) => {
               const el = e.currentTarget as HTMLButtonElement;
-              el.style.borderColor = "rgba(255, 255, 255, 0.26)";
+              el.style.borderColor = "rgba(255, 255, 255, 0.45)";
               el.style.background = "rgba(255, 255, 255, 0.04)";
             }}
             onMouseLeave={(e) => {
               const el = e.currentTarget as HTMLButtonElement;
-              el.style.borderColor = "rgba(255, 255, 255, 0.16)";
+              el.style.borderColor = "rgba(255, 255, 255, 0.25)";
               el.style.background = "transparent";
             }}
             style={{
               height: 44,
               width: "100%",
-              borderRadius: 12,
+              borderRadius: 0,
               background: "transparent",
-              border: "1px solid rgba(255, 255, 255, 0.16)",
+              border: "1px dashed rgba(255, 255, 255, 0.25)",
               color: "#ffffff",
               fontSize: 13.5,
               fontWeight: 500,

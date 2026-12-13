@@ -43,16 +43,3 @@ function filterExampleNotes() {
 
 search.addEventListener("input", filterExampleNotes);
 filterExampleNotes();
-
-const studioViewport = document.querySelector("#studio-viewport");
-const studioVisibility = new IntersectionObserver(([entry], observer) => {
-  if (!entry.isIntersecting) return;
-  observer.disconnect();
-  import("./studio.js")
-    .then(({ mountStudio }) => mountStudio(studioViewport))
-    .catch((error) => {
-      console.warn("Noteworthy is showing the static workspace preview.", error);
-    });
-}, { rootMargin: "160px" });
-
-studioVisibility.observe(studioViewport);
