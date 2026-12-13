@@ -606,8 +606,8 @@ function TableBlock({
                 <TableCell value={h} placeholder={`Column ${c + 1}`} bold locked={locked} onChange={(v) => setHeader(c, v)} onSelectChange={onCellSelect} />
               </th>
             ))}
-            {!locked && (
-              <th className="w-7 px-1.5 py-2 text-right align-top">
+            <th className="w-7 px-1.5 py-2 text-right align-top">
+              {!locked && (
                 <button
                   type="button"
                   className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-[var(--noto-text)] group-hover/tbl:opacity-100"
@@ -616,8 +616,8 @@ function TableBlock({
                 >
                   +
                 </button>
-              </th>
-            )}
+              )}
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--noto-border)]">
@@ -628,8 +628,8 @@ function TableBlock({
                   <TableCell value={cell} placeholder="—" locked={locked} onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
                 </td>
               ))}
-              {!locked && (
-                <td className="w-7 text-right">
+              <td className="w-7 text-right">
+                {!locked && (
                   <button
                     type="button"
                     className="text-xs text-[var(--noto-text-tertiary)] opacity-0 transition-opacity hover:text-red-500 group-hover/row:opacity-100"
@@ -638,8 +638,8 @@ function TableBlock({
                   >
                     ×
                   </button>
-                </td>
-              )}
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
