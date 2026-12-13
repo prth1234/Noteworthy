@@ -8,6 +8,7 @@ interface Props {
   className?: string;
   hint?: string;
   spellcheck?: boolean;
+  readOnly?: boolean;
   registerRef: (el: HTMLDivElement | null) => void;
   onInput: () => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -50,7 +51,7 @@ export function RichText(p: Props) {
       }}
       data-rich-block={p.blockId}
       className={cn("w-full bg-transparent outline-none", p.className)}
-      contentEditable
+      contentEditable={!p.readOnly}
       suppressContentEditableWarning
       spellCheck={p.spellcheck}
       data-ph={p.hint || undefined}

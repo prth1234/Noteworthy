@@ -27,12 +27,13 @@ const SLASH: { id: BlockType; label: string; hint: string; kw?: string }[] = [
 ];
 
 function Rich({
-  blockId, text, hint, cls, regRef, onInput, onKeyDown, onPaste,
+  blockId, text, hint, cls, readOnly, regRef, onInput, onKeyDown, onPaste,
 }: {
   blockId: string;
   text: string;
   hint?: string;
   cls?: string;
+  readOnly?: boolean;
   regRef: (el: HTMLDivElement | null) => void;
   onInput: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
@@ -55,7 +56,7 @@ function Rich({
       ref={(el) => { ref.current = el; regRef(el); }}
       data-rich={blockId}
       data-ph={hint}
-      contentEditable
+      contentEditable={!readOnly}
       class={`rich ${cls ?? ""}`}
       onInput={() => {
         const el = ref.current;
@@ -156,9 +157,8 @@ function CodeBlock({
         </div>
         <span class="sep" />
         <button type="button" onClick={() => onPatch({ wrap: !wrapped })}>{wrapped ? "Unwrap" : "Wrap"}</button>
-        <button type="button" onClick={copy}>
+        <button type="button" onClick={copy} title="Copy code">
           {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
-          {copied ? "Copied" : "Copy"}
         </button>
         <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>
       </div>
@@ -264,11 +264,12 @@ function ImageBlock({ block, onPatch, onDelete }: { block: Block; onPatch: (p: P
 }
 
 function TableCell({
-  value, placeholder, bold, onChange, onSelectChange,
+  value, placeholder, bold, locked, onChange, onSelectChange,
 }: {
   value: string;
   placeholder: string;
   bold?: boolean;
+  locked?: boolean;
   onChange: (v: string) => void;
   onSelectChange?: (sel: { x: number; y: number } | null) => void;
 }) {
@@ -301,7 +302,7 @@ function TableCell({
     <div class="tbl-cell-wrap">
       <div
         ref={cellRef}
-        contentEditable
+        contentEditable={!locked}
         data-tbl-cell="1"
         data-ph={placeholder}
         class="tbl-cell"
@@ -348,7 +349,7 @@ function TableCell({
   );
 }
 
-function TableBlock({ block, onPatch, onCellSelect }: { block: Block; onPatch: (p: Partial<Block>) => void; onCellSelect?: (sel: { x: number; y: number } | null) => void }) {
+function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; locked?: boolean; onPatch: (p: Partial<Block>) => void; onCellSelect?: (sel: { x: number; y: number } | null) => void }) {
   const t = block.table ?? { headers: ["Column 1", "Column 2"], rows: [["", ""]] };
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
   return (
@@ -359,12 +360,14 @@ function TableBlock({ block, onPatch, onCellSelect }: { block: Block; onPatch: (
           <tr>
             {t.headers.map((h, c) => (
               <th key={c}>
-                <TableCell value={h} placeholder={`Col ${c + 1}`} bold onChange={(v) => set(t.headers.map((x, i) => (i === c ? v : x)), t.rows)} onSelectChange={onCellSelect} />
+                <TableCell value={h} placeholder={`Col ${c + 1}`} bold locked={locked} onChange={(v) => set(t.headers.map((x, i) => (i === c ? v : x)), t.rows)} onSelectChange={onCellSelect} />
               </th>
             ))}
-            <th style={{ width: 22, textAlign: "right" }}>
-              <button type="button" style={{ color: "var(--text-3)" }} title="Add column" onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}>+</button>
-            </th>
+            {!locked && (
+              <th class="tbl-act" style={{ textAlign: "right" }}>
+                <button type="button" style={{ color: "var(--text-3)" }} title="Add column" onClick={() => set([...t.headers, `Col ${t.headers.length + 1}`], t.rows.map((r) => [...r, ""]))}>+</button>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -372,22 +375,26 @@ function TableBlock({ block, onPatch, onCellSelect }: { block: Block; onPatch: (
             <tr key={r}>
               {row.map((cell, c) => (
                 <td key={c}>
-                  <TableCell value={cell} placeholder="…" onChange={(v) => set(t.headers, t.rows.map((rw, ri) => rw.map((cl, ci) => (ri === r && ci === c ? v : cl))))} onSelectChange={onCellSelect} />
+                  <TableCell value={cell} placeholder="…" locked={locked} onChange={(v) => set(t.headers, t.rows.map((rw, ri) => rw.map((cl, ci) => (ri === r && ci === c ? v : cl))))} onSelectChange={onCellSelect} />
                 </td>
               ))}
-              <td style={{ textAlign: "right" }}>
-                {t.rows.length > 1 && (
-                  <button type="button" style={{ color: "var(--text-3)" }} title="Delete row" onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
-                )}
-              </td>
+              {!locked && (
+                <td class="tbl-act" style={{ textAlign: "right" }}>
+                  {t.rows.length > 1 && (
+                    <button type="button" style={{ color: "var(--text-3)" }} title="Delete row" onClick={() => set(t.headers, t.rows.filter((_, i) => i !== r))}>×</button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
         </table>
       </div>
-      <button type="button" class="tbl-add-out" title="Add row" onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
-        +
-      </button>
+      {!locked && (
+        <button type="button" class="tbl-add-out" title="Add row" onClick={() => set(t.headers, [...t.rows, t.headers.map(() => "")])}>
+          +
+        </button>
+      )}
     </div>
   );
 }
@@ -399,6 +406,7 @@ export function Editor({
   autoFocusTitle: number;
   onChange: (title: string, body: string) => void;
 }) {
+  const locked = !!note.locked;
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
   const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
@@ -459,6 +467,7 @@ export function Editor({
   }, []);
 
   const commit = useCallback((t: string, bs: Block[]) => {
+    if (locked) return;
     recordHistory(snapRef.current.title, snapRef.current.blocks, t, bs);
     snapRef.current = { title: t, blocks: bs };
     setTitle(t);
@@ -833,6 +842,7 @@ export function Editor({
         class="doc-title"
         value={title}
         placeholder="Untitled"
+        readOnly={locked}
         onInput={(e) => commit((e.currentTarget as HTMLInputElement).value, blocks)}
         onKeyDown={(e) => {
           if ((e.key === "Enter" || e.key === "ArrowDown") && blocks[0]) {
@@ -926,30 +936,33 @@ export function Editor({
 
         return (
           <div key={b.id} data-bidx={idx} class={`blk ${selCls}`} style={b.level ? { paddingLeft: 8 + b.level * 22 } : undefined}>
-            <div class={`blk-gutter${blockMenu?.id === b.id ? " open" : ""}`}>
-              <button type="button" class="gutter-btn" title="Add block" onClick={() => insertAfter(b.id, () => emptyBlock())}><IconPlus size={12} /></button>
-              <button
-                type="button"
-                class="gutter-btn"
-                title="Block menu"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setBlockMenu((cur) => cur?.id === b.id ? null : {
-                    id: b.id,
-                    x: Math.max(8, Math.min(rect.left, window.innerWidth - 180)),
-                    y: Math.min(rect.bottom + 4, window.innerHeight - 210),
-                  });
-                }}
-              >
-                <IconDotsSixVertical size={13} />
-              </button>
-            </div>
+            {!locked && (
+              <div class={`blk-gutter${blockMenu?.id === b.id ? " open" : ""}`}>
+                <button type="button" class="gutter-btn" title="Add block" onClick={() => insertAfter(b.id, () => emptyBlock())}><IconPlus size={12} /></button>
+                <button
+                  type="button"
+                  class="gutter-btn"
+                  title="Block menu"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setBlockMenu((cur) => cur?.id === b.id ? null : {
+                      id: b.id,
+                      x: Math.max(8, Math.min(rect.left, window.innerWidth - 180)),
+                      y: Math.min(rect.bottom + 4, window.innerHeight - 210),
+                    });
+                  }}
+                >
+                  <IconDotsSixVertical size={13} />
+                </button>
+              </div>
+            )}
 
             {(b.type === "paragraph" || b.type === "h1" || b.type === "h2" || b.type === "h3" || b.type === "h4") && (
               <Rich
                 blockId={b.id} text={b.text} hint={hint}
+                readOnly={locked}
                 cls={b.type === "paragraph" ? "" : `b-${b.type}`}
                 regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                 onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
@@ -978,7 +991,7 @@ export function Editor({
                     {b.type === "bullet" ? bulletChar : `${num}.`}
                   </span>
                   <Rich
-                    blockId={b.id} text={b.text} cls="flex-1"
+                    blockId={b.id} text={b.text} cls="flex-1" readOnly={locked}
                     regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                     onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
                   />
@@ -987,9 +1000,9 @@ export function Editor({
             })()}
             {b.type === "todo" && (
               <div class={`b-todo ${b.checked ? "done" : ""}`}>
-                <input type="checkbox" checked={!!b.checked} onChange={(e) => patchBlock(b.id, { checked: (e.currentTarget as HTMLInputElement).checked })} />
+                <input type="checkbox" disabled={locked} checked={!!b.checked} onChange={(e) => patchBlock(b.id, { checked: (e.currentTarget as HTMLInputElement).checked })} />
                 <Rich
-                  blockId={b.id} text={b.text}
+                  blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
                 />
@@ -998,7 +1011,7 @@ export function Editor({
             {b.type === "quote" && (
               <div class="b-quote">
                 <Rich
-                  blockId={b.id} text={b.text}
+                  blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
                 />
@@ -1007,7 +1020,7 @@ export function Editor({
             {b.type === "callout" && (
               <div class="b-callout">
                 <Rich
-                  blockId={b.id} text={b.text}
+                  blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
                   onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
                 />
@@ -1022,7 +1035,7 @@ export function Editor({
                 regRef={(el) => { if (el) taRefs.current.set(b.id, el); else taRefs.current.delete(b.id); }}
               />
             )}
-            {b.type === "table" && <TableBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setFmtBar} />}
+            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={locked ? undefined : setFmtBar} />}
             {b.type === "image" && <ImageBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onDelete={() => deleteBlock(b.id)} />}
             {b.type === "bookmark" && <BookmarkCard block={b} onDelete={() => deleteBlock(b.id)} />}
 
@@ -1046,7 +1059,7 @@ export function Editor({
         );
       })}
 
-      {blockMenu && (() => {
+      {!locked && blockMenu && (() => {
         const b = blocks.find((x) => x.id === blockMenu.id);
         const idx = b ? blocks.findIndex((x) => x.id === b.id) : -1;
         if (!b || idx < 0) return null;
@@ -1125,7 +1138,7 @@ export function Editor({
         );
       })()}
 
-      {fmtBar && (
+      {!locked && fmtBar && (
         <div class="fmt-bar" style={{ left: fmtBar.x, top: fmtBar.y }} onMouseDown={(e) => e.preventDefault()}>
           <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
           <button type="button" onClick={() => execFmt("italic")}><i>I</i></button>
@@ -1136,6 +1149,7 @@ export function Editor({
       )}
 
       <div class="dead-zone" onClick={() => {
+        if (locked) return;
         const last = blocks[blocks.length - 1];
         if (last && last.type === "paragraph" && !last.text) focusBlock(last.id, "end");
         else insertAfter(last?.id ?? "", () => emptyBlock());
