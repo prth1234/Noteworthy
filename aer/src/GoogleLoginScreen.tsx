@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import loginBg from "./assets/login-bg.svg";
+import { Dither } from "./Dither";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
@@ -70,6 +71,17 @@ export function GoogleLoginScreen({
           height: "100%",
           objectFit: "cover",
           objectPosition: "center",
+        }}
+      />
+      <Dither
+        pattern="horizon"
+        colors={["#09163a", "#1d4ed8", "#3b82f6", "#60a5fa"]}
+        dotSize={2}
+        intensity={0.72}
+        interactive
+        style={{
+          maskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
+          WebkitMaskImage: "radial-gradient(ellipse 68% 75% at 50% 80%, black 25%, transparent 92%)",
         }}
       />
 
