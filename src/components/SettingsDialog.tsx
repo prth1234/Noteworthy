@@ -41,6 +41,7 @@ interface Props {
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
   onSyncNow?: () => void;
+  onPushLocalToDrive?: () => void;
   onSignOutGoogle?: () => void;
 }
 
@@ -115,7 +116,14 @@ export function SettingsDialog(p: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const iconFileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const s = p.settings;
+
+  useEffect(() => {
+    if (!p.open) return;
+    const id = requestAnimationFrame(() => searchRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [p.open]);
 
   useEffect(() => {
     if (!p.open || recording) return;
@@ -225,6 +233,7 @@ export function SettingsDialog(p: Props) {
 
           <div className="mb-3">
             <Input
+              ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search"
@@ -803,6 +812,11 @@ export function SettingsDialog(p: Props) {
                     {p.googleAuth?.accessToken && p.onSyncNow && (
                       <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onSyncNow}>
                         {p.syncStatus === "syncing" ? "Syncing…" : "Sync now"}
+                      </Button>
+                    )}
+                    {p.googleAuth?.accessToken && p.onPushLocalToDrive && (
+                      <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onPushLocalToDrive}>
+                        Push local
                       </Button>
                     )}
                     {p.onSignOutGoogle && (

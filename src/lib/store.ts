@@ -22,7 +22,7 @@ import { isTauri, uid } from "./utils";
 import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
 import {
-  clearGoogleAuth, getValidAccessToken, noteContentHash, pullDriveIndex, pullDriveNote,
+  clearGoogleAuth, getValidAccessToken, listAppDataNoteIds, noteContentHash, pullDriveIndex, pullDriveNote,
   pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
@@ -216,11 +216,15 @@ export function useStore() {
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
-      for (const id of ids) {
-        const n = stateRef.current.notes.find((x) => x.id === id);
-        if (!n) continue;
-        const entry = toDriveEntry(n);
-        await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+      for (let i = 0; i < ids.length; i += 6) {
+        await Promise.all(
+          ids.slice(i, i + 6).map(async (id) => {
+            const n = stateRef.current.notes.find((x) => x.id === id);
+            if (!n) return;
+            const entry = toDriveEntry(n);
+            await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+          }),
+        );
       }
       const nextIndex: DriveIndex = {
         rev: Date.now(),
@@ -303,7 +307,7 @@ export function useStore() {
       const toFetch: string[] = [];
       const nextNotes: Persisted["notes"] = [];
 
-      if (fileId) {
+      if (fileId && index.notes.length > 0) {
         for (const r of index.notes) {
           const local = localMap.get(r.id);
           if (local && dirtyIdsRef.current.has(r.id)) {
@@ -357,9 +361,39 @@ export function useStore() {
           };
         });
       } else {
-        // Brand-new Google Drive user: Drive starts empty as ground truth (do not upload local seed notes)
-        setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));
-        driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
+        // Check if orphaned note-<id>.json files already exist on Drive before assuming empty
+        const orphanIds = await listAppDataNoteIds(token);
+        if (orphanIds.length > 0) {
+          const recovered: Persisted["notes"] = [];
+          for (let i = 0; i < orphanIds.length; i += 6) {
+            const batch = await Promise.all(orphanIds.slice(i, i + 6).map((id) => pullDriveNote(token, id)));
+            for (const remote of batch) {
+              if (!remote) continue;
+              recovered.push({
+                id: remote.id,
+                title: remote.title,
+                body: remote.body,
+                tags: remote.tags ?? [],
+                favorite: !!remote.favorite,
+                pinned: !!remote.pinned,
+                icon: remote.icon ?? null,
+                fullWidth: remote.fullWidth,
+                locked: !!remote.locked,
+                folderId: "quick",
+                createdAt: remote.createdAt,
+                updatedAt: remote.updatedAt,
+                deletedAt: remote.deletedAt ?? null,
+              });
+            }
+          }
+          const nextActive = recovered.find((n) => !n.deletedAt)?.id ?? null;
+          setPersisted((p) => ({ ...p, notes: recovered, activeId: nextActive, openTabs: nextActive ? [nextActive] : [] }));
+          driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: recovered.map(toDriveEntry), tags: stateRef.current.tags ?? [] }, null);
+        } else if (!fileId && stateRef.current.notes.length <= 1) {
+          // Brand-new Google Drive user: Drive starts empty as ground truth
+          setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));
+          driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
+        }
       }
 
       const active = stateRef.current.activeId;
@@ -431,6 +465,13 @@ export function useStore() {
     setSyncStatus("idle");
     setSyncError(null);
   }, []);
+
+  const pushAllLocalToDrive = useCallback(async () => {
+    for (const n of stateRef.current.notes) {
+      dirtyIdsRef.current.add(n.id);
+    }
+    await pushDirtyNotes();
+  }, [pushDirtyNotes]);
 
   const createNote = useCallback((folderId: string | null = null): string => {
     const now = Date.now();
@@ -660,7 +701,7 @@ export function useStore() {
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
     auth, authLoaded, syncStatus, syncError, hydratingId,
-    signInGoogle, signOutGoogle, continueOffline, syncDriveNow,
+    signInGoogle, signOutGoogle, continueOffline, syncDriveNow, pushAllLocalToDrive,
   };
 }
 
