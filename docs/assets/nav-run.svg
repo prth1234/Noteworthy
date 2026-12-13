@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 38" width="132" height="38" role="img" aria-label="Run locally">
+  <style>
+  .stroke { stroke: #3a3a3a; }
+  .stroke-strong { stroke: #6e6e6e; }
+  .stroke-accent { stroke: #f59e0b; }
+  .txt-1 { fill: #ececec; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-2 { fill: #9b9b9b; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-3 { fill: #6e6e6e; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .txt-accent { fill: #fbbf24; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .dot-accent { fill: #fbbf24; }
+  .dot-muted { fill: #6e6e6e; }
+  .bar-track { stroke: #3a3a3a; fill: none; }
+  .bar-fill { fill: #ececec; }
+  @media (prefers-color-scheme: light) {
+    .stroke { stroke: #d4d4d4; }
+    .stroke-strong { stroke: #a3a3a3; }
+    .stroke-accent { stroke: #d97706; }
+    .txt-1 { fill: #0d0d0d; }
+    .txt-2 { fill: #5d5d5d; }
+    .txt-3 { fill: #8f8f8f; }
+    .txt-accent { fill: #b45309; }
+    .dot-accent { fill: #d97706; }
+    .dot-muted { fill: #8f8f8f; }
+    .bar-track { stroke: #d4d4d4; }
+    .bar-fill { fill: #0d0d0d; }
+  }
+</style>
+  <rect x="1.5" y="1.5" width="129" height="35" rx="17.5" fill="none" class="stroke-strong" stroke-width="1.2"/>
+  <text x="66.0" y="23.5" text-anchor="middle" font-size="13" font-weight="600" class="txt-1">Run locally</text>
+</svg>

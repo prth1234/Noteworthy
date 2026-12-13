@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 200" width="900" height="200" role="img" aria-label="Google Drive ground truth and local SQLite cache sync flow">
+  <style>
+    
+  .stroke { stroke: #3a3a3a; }
+  .stroke-strong { stroke: #6e6e6e; }
+  .stroke-accent { stroke: #f59e0b; }
+  .txt-1 { fill: #ececec; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-2 { fill: #9b9b9b; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-3 { fill: #6e6e6e; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .txt-accent { fill: #fbbf24; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .dot-accent { fill: #fbbf24; }
+  .dot-muted { fill: #6e6e6e; }
+  .bar-track { stroke: #3a3a3a; fill: none; }
+  .bar-fill { fill: #ececec; }
+  @media (prefers-color-scheme: light) {
+    .stroke { stroke: #d4d4d4; }
+    .stroke-strong { stroke: #a3a3a3; }
+    .stroke-accent { stroke: #d97706; }
+    .txt-1 { fill: #0d0d0d; }
+    .txt-2 { fill: #5d5d5d; }
+    .txt-3 { fill: #8f8f8f; }
+    .txt-accent { fill: #b45309; }
+    .dot-accent { fill: #d97706; }
+    .dot-muted { fill: #8f8f8f; }
+    .bar-track { stroke: #d4d4d4; }
+    .bar-fill { fill: #0d0d0d; }
+  }
+
+    .flow-line { stroke-dasharray: 6 5; animation: notoFlow 1.6s linear infinite; }
+    .pulse-dot { animation: notoPulse 2s ease-in-out infinite; }
+    @keyframes notoFlow { to { stroke-dashoffset: -22; } }
+    @keyframes notoPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-line, .pulse-dot { animation: none; }
+    }
+  </style>
+  <defs>
+    <filter id="noto-sync-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect x="12" y="36" width="184" height="116" rx="12" fill="none" class="stroke-strong" stroke-width="1.2"/>
+  <text x="32" y="68" font-size="16" font-weight="700" class="txt-1">Editor UI</text>
+  <text x="32" y="92" font-size="12.5" class="txt-2">Noteworthy &amp; Aer</text>
+  <text x="32" y="114" font-size="12.5" class="txt-3">instant switch</text>
+  <text x="32" y="134" font-size="12.5" class="txt-3">Cmd+E lock / edit</text>
+
+  <rect x="244" y="36" width="188" height="116" rx="12" fill="none" class="stroke-strong" stroke-width="1.2"/>
+  <text x="264" y="68" font-size="16" font-weight="700" class="txt-1">Local Cache</text>
+  <text x="264" y="92" font-size="12.5" class="txt-2">SQLite noto.db</text>
+  <text x="264" y="114" font-size="12.5" class="txt-3">FTS5 search index</text>
+  <text x="264" y="134" font-size="12.5" class="txt-3">220ms write mirror</text>
+
+  <rect x="480" y="36" width="184" height="116" rx="12" fill="none" class="stroke-strong" stroke-width="1.2"/>
+  <text x="500" y="68" font-size="16" font-weight="700" class="txt-1">driveSync.ts</text>
+  <text x="500" y="92" font-size="12.5" class="txt-2">PKCE OAuth 2.0</text>
+  <text x="500" y="114" font-size="12.5" class="txt-3">FNV-1a hash diff</text>
+  <text x="500" y="134" font-size="12.5" class="txt-3">1.5s push debounce</text>
+
+  <rect x="712" y="36" width="176" height="116" rx="12" fill="none" class="stroke-accent" stroke-width="1.4"/>
+  <circle cx="866" cy="54" r="4" class="dot-accent pulse-dot" filter="url(#noto-sync-glow)"/>
+  <text x="732" y="68" font-size="16" font-weight="700" class="txt-1">Google Drive</text>
+  <text x="732" y="92" font-size="12.5" class="txt-accent">Ground truth</text>
+  <text x="732" y="114" font-size="12.5" class="txt-3">noteworthy-index</text>
+  <text x="732" y="134" font-size="12.5" class="txt-3">note-&lt;id&gt;.json</text>
+
+  <line x1="196" y1="94" x2="244" y2="94" fill="none" class="stroke-strong flow-line" stroke-width="1.4"/>
+  <line x1="432" y1="94" x2="480" y2="94" fill="none" class="stroke-strong flow-line" stroke-width="1.4"/>
+  <line x1="664" y1="94" x2="712" y2="94" fill="none" class="stroke-accent flow-line" stroke-width="1.5"/>
+
+  <circle r="3.5" class="dot-accent" filter="url(#noto-sync-glow)">
+    <animateMotion dur="3.6s" repeatCount="indefinite" path="M 196 94 L 712 94"/>
+  </circle>
+
+  <text x="450" y="182" text-anchor="middle" font-size="12.5" class="txt-3">Pulls noteworthy-index.json on start and focus; hydrates uncached note bodies on demand</text>
+</svg>

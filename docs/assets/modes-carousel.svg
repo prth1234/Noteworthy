@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 184" width="900" height="184" role="img" aria-label="Noteworthy usage modes carousel">
+  <style>
+    
+  .stroke { stroke: #3a3a3a; }
+  .stroke-strong { stroke: #6e6e6e; }
+  .stroke-accent { stroke: #f59e0b; }
+  .txt-1 { fill: #ececec; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-2 { fill: #9b9b9b; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .txt-3 { fill: #6e6e6e; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .txt-accent { fill: #fbbf24; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .dot-accent { fill: #fbbf24; }
+  .dot-muted { fill: #6e6e6e; }
+  .bar-track { stroke: #3a3a3a; fill: none; }
+  .bar-fill { fill: #ececec; }
+  @media (prefers-color-scheme: light) {
+    .stroke { stroke: #d4d4d4; }
+    .stroke-strong { stroke: #a3a3a3; }
+    .stroke-accent { stroke: #d97706; }
+    .txt-1 { fill: #0d0d0d; }
+    .txt-2 { fill: #5d5d5d; }
+    .txt-3 { fill: #8f8f8f; }
+    .txt-accent { fill: #b45309; }
+    .dot-accent { fill: #d97706; }
+    .dot-muted { fill: #8f8f8f; }
+    .bar-track { stroke: #d4d4d4; }
+    .bar-fill { fill: #0d0d0d; }
+  }
+
+    .panel { opacity: 0; animation: notoCycle 12s infinite; }
+    .p1 { animation-delay: 0s; }
+    .p2 { animation-delay: 4s; }
+    .p3 { animation-delay: 8s; }
+    .prog { transform-origin: 24px 158px; animation: notoProg 12s linear infinite; }
+    @keyframes notoCycle {
+      0%, 28% { opacity: 1; }
+      33%, 100% { opacity: 0; }
+    }
+    @keyframes notoProg {
+      0% { width: 0px; }
+      33% { width: 280px; }
+      66% { width: 560px; }
+      100% { width: 852px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .p1 { opacity: 1; animation: none; }
+      .p2, .p3 { opacity: 0; animation: none; }
+      .prog { animation: none; width: 280px; }
+    }
+  </style>
+  <rect x="4" y="4" width="892" height="176" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+
+  <g class="panel p1">
+    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 01 / 03</text>
+    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Noteworthy — Full Workspace</text>
+    <text x="28" y="96" font-size="13.5" class="txt-2">16 curated themes, optional tab strip, configurable heading and font sizes,</text>
+    <text x="28" y="118" font-size="13.5" class="txt-2">link icon picker, Cmd+H global quick search, and 17 MB universal macOS bundle.</text>
+    <text x="28" y="142" font-size="12.5" class="txt-3">make install REBUILD=1 OPEN=1  -&gt;  /Applications/Noteworthy.app</text>
+  </g>
+
+  <g class="panel p2">
+    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 02 / 03</text>
+    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Noteworthy Aer — Ultra-Lightweight Companion</text>
+    <text x="28" y="96" font-size="13.5" class="txt-2">4.5 MB .app (73.5% smaller) with a 128 KB Preact bundle. Shares the exact</text>
+    <text x="28" y="118" font-size="13.5" class="txt-2">same noto.db SQLite cache, Google session, lock mode, and block shortcuts.</text>
+    <text x="28" y="142" font-size="12.5" class="txt-3">cd aer &amp;&amp; make install REBUILD=1 OPEN=1  -&gt;  /Applications/Noteworthy Aer.app</text>
+  </g>
+
+  <g class="panel p3">
+    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 03 / 03</text>
+    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Google Drive Ground Truth + Offline Cache</text>
+    <text x="28" y="96" font-size="13.5" class="txt-2">Sign in once with Google to store notes in private appDataFolder. New Macs</text>
+    <text x="28" y="118" font-size="13.5" class="txt-2">start straight from Drive; cached pages open in under 1 ms even offline.</text>
+    <text x="28" y="142" font-size="12.5" class="txt-3">~/Library/Application Support/com.noto.notes/google_auth.json</text>
+  </g>
+
+  <rect x="24" y="158" width="852" height="3" rx="1.5" class="bar-track" stroke-width="1"/>
+  <rect x="24" y="158" width="0" height="3" rx="1.5" class="bar-fill prog"/>
+</svg>
