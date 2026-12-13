@@ -684,12 +684,20 @@ export function useStore() {
       .filter((n) => n.id !== id && !!n.deletedAt && n.deletedAt <= cutoff)
       .map((n) => n.id);
     patch((p) => {
+      const ordered = p.notes
+        .filter((n) => !n.deletedAt)
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt);
+      const idx = ordered.findIndex((n) => n.id === id);
       const notes = p.notes
         .filter((n) => !n.deletedAt || n.deletedAt > cutoff)
         .map((n) => (n.id === id ? { ...n, deletedAt: now, pinned: false } : n));
       const openTabs = p.openTabs.filter((t) => t !== id);
-      const nextActive = openTabs[openTabs.length - 1] ?? notes.find((n) => !n.deletedAt)?.id ?? null;
-      return { ...p, notes, openTabs, activeId: p.activeId === id ? nextActive : p.activeId };
+      const neighbor = idx >= 0 ? (ordered[idx + 1] ?? ordered[idx - 1]) : null;
+      const nextActive = neighbor?.id ?? notes.find((n) => !n.deletedAt)?.id ?? null;
+      const nextTabs = p.activeId === id && nextActive && !openTabs.includes(nextActive)
+        ? [...openTabs, nextActive]
+        : openTabs;
+      return { ...p, notes, openTabs: nextTabs, activeId: p.activeId === id ? nextActive : p.activeId };
     });
     markDirty([id]);
     if (expiredIds.length > 0) markDirty(expiredIds, "delete");

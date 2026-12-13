@@ -638,10 +638,16 @@ export function useStore() {
       .filter((n) => n.id !== id && !!n.deletedAt && n.deletedAt <= cutoff)
       .map((n) => n.id);
     setData((d) => {
+      const ordered = d.notes
+        .filter((n) => !n.deletedAt)
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+      const idx = ordered.findIndex((n) => n.id === id);
       const notes = d.notes
         .filter((n) => !n.deletedAt || n.deletedAt > cutoff)
         .map((n) => (n.id === id ? { ...n, deletedAt: now, pinned: false } : n));
-      const activeId = d.activeId === id ? (notes.find((n) => !n.deletedAt)?.id ?? null) : d.activeId;
+      const neighbor = idx >= 0 ? (ordered[idx + 1] ?? ordered[idx - 1]) : null;
+      const nextActive = neighbor?.id ?? notes.find((n) => !n.deletedAt)?.id ?? null;
+      const activeId = d.activeId === id ? nextActive : d.activeId;
       return { ...d, notes, activeId };
     });
     markDirty([id]);

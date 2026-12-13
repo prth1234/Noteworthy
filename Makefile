@@ -67,7 +67,7 @@ CLEAN_FLAGS := \
 	$(if $(DEPS),--deps) \
 	$(if $(ALL),--all)
 
-.PHONY: help start dev web open build build-universal install uninstall preview validate check setup doctor db stop clean
+.PHONY: help start dev web open build build-all build-universal install install-all uninstall preview validate check setup doctor db stop clean
 
 help: ## Show all make targets and flag examples
 	@echo ""
@@ -103,11 +103,25 @@ open: ## Open built Noteworthy.app (BUILD=1 INSTALLED=1 LOCAL=1 DMG=1 WEB=1 NEW=
 build: ## Build app bundle (UNIVERSAL=1 WEB=1 APP=1 DMG=1 DEBUG=1 OPEN=1 INSTALL=1)
 	@$(SCRIPT) build $(BUILD_FLAGS) $(ARGS)
 
+build-all: ## Build Noteworthy and Noteworthy Aer in parallel (UNIVERSAL=1 DMG=1)
+	@$(SCRIPT) build $(BUILD_FLAGS) $(ARGS) & \
+	p1=$$!; \
+	(cd aer && npx tauri build $(if $(UNIVERSAL),--target universal-apple-darwin) $(if $(DMG),--bundles dmg)) & \
+	p2=$$!; \
+	wait $$p1 && wait $$p2
+
 build-universal: ## Build universal macOS .app + .dmg (Apple Silicon + Intel)
 	@$(SCRIPT) build --universal $(ARGS)
 
 install: ## Install Noteworthy.app to /Applications (REBUILD=1 UNIVERSAL=1 OPEN=1)
 	@$(SCRIPT) install $(INSTALL_FLAGS) $(ARGS)
+
+install-all: ## Build and install both Noteworthy.app and Noteworthy Aer.app in parallel
+	@$(MAKE) build-all UNIVERSAL=$(UNIVERSAL) && \
+	rm -rf "/Applications/Noteworthy.app" "/Applications/Noteworthy Aer.app" && \
+	cp -R "src-tauri/target/$(if $(UNIVERSAL),universal-apple-darwin/)release/bundle/macos/Noteworthy.app" "/Applications/Noteworthy.app" & \
+	cp -R "aer/src-tauri/target/$(if $(UNIVERSAL),universal-apple-darwin/)release/bundle/macos/Noteworthy Aer.app" "/Applications/Noteworthy Aer.app" & \
+	wait
 
 uninstall: ## Remove Noteworthy.app from /Applications
 	@$(SCRIPT) uninstall
