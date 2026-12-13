@@ -40,8 +40,11 @@ interface Props {
   googleAuth?: GoogleAuthState | null;
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
+  dataDir?: string | null;
   onSyncNow?: () => void;
   onSignOutGoogle?: () => void;
+  onChooseDataDir?: () => void;
+  onResetDataDir?: () => void;
 }
 
 type SectionId = "Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About";
@@ -827,6 +830,24 @@ export function SettingsDialog(p: Props) {
                     )}
                   </div>
                 </Row>
+
+                {p.onChooseDataDir && (
+                  <Row
+                    label="Data folder"
+                    description={p.dataDir || "Default system folder"}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onChooseDataDir}>
+                        Choose folder
+                      </Button>
+                      {p.onResetDataDir && (
+                        <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onResetDataDir}>
+                          Reset
+                        </Button>
+                      )}
+                    </div>
+                  </Row>
+                )}
 
                 <Row label="Export current note" description="Save the active note as Markdown (.md).">
                   <Button color="secondary" variant="soft" size="xs" pill={false} onClick={p.onExportMd}>

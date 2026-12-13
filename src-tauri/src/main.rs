@@ -512,7 +512,11 @@ fn main() {
             google_auth::google_auth_read,
             google_auth::google_auth_write,
             google_auth::google_auth_clear,
-            google_auth::google_oauth_listen
+            google_auth::google_oauth_listen,
+            google_auth::shared_db_url,
+            google_auth::data_dir_get,
+            google_auth::data_dir_pick,
+            google_auth::data_dir_set
         ])
         .build(tauri::generate_context!())
         .expect("error while building Noteworthy")

@@ -746,8 +746,21 @@ export default function App() {
         googleAuth={store.auth}
         syncStatus={store.syncStatus}
         syncError={store.syncError}
+        dataDir={store.dataDir}
         onSyncNow={() => { void store.syncDriveNow(); }}
         onSignOutGoogle={() => { void store.signOutGoogle(); }}
+        onChooseDataDir={() => {
+          void store.chooseDataDir().then((next) => {
+            if (next) toast.success("Data folder updated");
+          }).catch((e) => {
+            toast.error(e instanceof Error ? e.message : "Could not change data folder");
+          });
+        }}
+        onResetDataDir={() => {
+          void store.resetDataDir().then((next) => {
+            if (next) toast.success("Data folder reset to default");
+          });
+        }}
       />
       {linkMenu && (
         <div

@@ -5,13 +5,132 @@ use std::time::{Duration, Instant};
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
+fn home_config_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".noteworthy"))
+}
+
+fn pointer_file_path() -> Option<PathBuf> {
+    home_config_dir().map(|d| d.join("data_dir.txt"))
+}
+
+fn is_dir_writable(dir: &PathBuf) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".noto_write_probe");
+    if std::fs::write(&probe, b"ok").is_ok() {
+        let _ = std::fs::remove_file(&probe);
+        true
+    } else {
+        false
+    }
+}
+
+fn default_shared_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Ok(base) = app.path().data_dir() {
+        let candidate = base.join("com.noto.notes");
+        if is_dir_writable(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    if let Ok(dir) = app.path().app_data_dir() {
+        let candidate = dir.parent().map(|p| p.join("com.noto.notes")).unwrap_or(dir);
+        if is_dir_writable(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    if let Some(home) = home_config_dir() {
+        let fallback = home.join("data");
+        if is_dir_writable(&fallback) {
+            return Ok(fallback);
+        }
+    }
+    Err("No writable data directory found".to_string())
+}
+
+pub fn resolve_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Some(ptr) = pointer_file_path() {
+        if let Ok(raw) = std::fs::read_to_string(&ptr) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                let custom = PathBuf::from(trimmed);
+                if is_dir_writable(&custom) {
+                    return Ok(custom);
+                }
+            }
+        }
+    }
+    default_shared_dir(app)
+}
+
 fn shared_auth_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let shared_dir = dir
-        .parent()
-        .map(|p| p.join("com.noto.notes"))
-        .unwrap_or(dir);
-    Ok(shared_dir.join("google_auth.json"))
+    Ok(resolve_data_dir(app)?.join("google_auth.json"))
+}
+
+#[tauri::command]
+pub fn data_dir_get(app: tauri::AppHandle) -> Result<String, String> {
+    Ok(resolve_data_dir(&app)?.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn shared_db_url(app: tauri::AppHandle) -> Result<String, String> {
+    let db_path = resolve_data_dir(&app)?.join("noto.db");
+    Ok(format!("sqlite:{}", db_path.to_string_lossy()))
+}
+
+#[tauri::command]
+pub async fn data_dir_pick() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let out = std::process::Command::new("osascript")
+            .args([
+                "-e",
+                r#"POSIX path of (choose folder with prompt "Choose Noteworthy data folder")"#,
+            ])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Ok(None);
+        }
+        let chosen = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
+        if chosen.is_empty() { Ok(None) } else { Ok(Some(chosen)) }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn data_dir_set(app: tauri::AppHandle, path: Option<String>) -> Result<String, String> {
+    let old_dir = resolve_data_dir(&app).ok();
+    let ptr = pointer_file_path().ok_or_else(|| "HOME directory unavailable".to_string())?;
+    let next_dir = match path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(p) => {
+            let custom = PathBuf::from(p);
+            if !is_dir_writable(&custom) {
+                return Err(format!("Folder is not writable: {}", custom.display()));
+            }
+            if let Some(parent) = ptr.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(&ptr, custom.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+            custom
+        }
+        None => {
+            let _ = std::fs::remove_file(&ptr);
+            default_shared_dir(&app)?
+        }
+    };
+    if let Some(old) = old_dir {
+        if old != next_dir {
+            for name in ["google_auth.json", "noto.db"] {
+                let src = old.join(name);
+                let dst = next_dir.join(name);
+                if src.exists() && !dst.exists() {
+                    let _ = std::fs::copy(&src, &dst);
+                }
+            }
+        }
+    }
+    Ok(next_dir.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

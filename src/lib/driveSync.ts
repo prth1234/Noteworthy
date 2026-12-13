@@ -64,6 +64,30 @@ async function invokeCmd<T>(cmd: string, args?: Record<string, unknown>): Promis
   return invoke<T>(cmd, args);
 }
 
+export async function getSharedDbUrl(): Promise<string> {
+  if (!isTauri()) return "sqlite:noto.db";
+  try {
+    return await invokeCmd<string>("shared_db_url");
+  } catch {
+    return "sqlite:noto.db";
+  }
+}
+
+export async function getDataDir(): Promise<string | null> {
+  if (!isTauri()) return null;
+  try { return await invokeCmd<string>("data_dir_get"); } catch { return null; }
+}
+
+export async function pickDataDir(): Promise<string | null> {
+  if (!isTauri()) return null;
+  return invokeCmd<string | null>("data_dir_pick");
+}
+
+export async function setDataDir(path: string | null): Promise<string | null> {
+  if (!isTauri()) return null;
+  return invokeCmd<string>("data_dir_set", { path });
+}
+
 export async function readGoogleAuth(): Promise<GoogleAuthState | null> {
   try {
     if (isTauri()) {

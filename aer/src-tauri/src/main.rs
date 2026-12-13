@@ -81,14 +81,7 @@ CREATE TABLE IF NOT EXISTS app_state(
 );
 "#;
 
-#[tauri::command]
-fn shared_db_url(app: tauri::AppHandle) -> Result<String, String> {
-    let base = app.path().data_dir().map_err(|e| e.to_string())?;
-    let dir = base.join("com.noto.notes");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let db_path = dir.join("noto.db");
-    Ok(format!("sqlite:{}", db_path.to_string_lossy()))
-}
+// shared_db_url is provided by google_auth::shared_db_url
 
 fn main() {
     tauri::Builder::default()
@@ -109,7 +102,10 @@ fn main() {
         )
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
-            shared_db_url,
+            google_auth::shared_db_url,
+            google_auth::data_dir_get,
+            google_auth::data_dir_pick,
+            google_auth::data_dir_set,
             google_auth::google_auth_read,
             google_auth::google_auth_write,
             google_auth::google_auth_clear,

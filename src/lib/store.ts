@@ -22,8 +22,9 @@ import { isTauri, uid } from "./utils";
 import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
 import {
-  clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
-  pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
+  clearGoogleAuth, deleteDriveNote, getDataDir, getSharedDbUrl, getValidAccessToken, listAppDataFileMap,
+  listAppDataNoteIds, noteContentHash, pickDataDir, pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote,
+  readGoogleAuth, setDataDir, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
 import {
@@ -125,6 +126,7 @@ export function useStore() {
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
   const [syncError, setSyncError] = useState<string | null>(null);
   const [hydratingId, setHydratingId] = useState<string | null>(null);
+  const [dataDir, setDataDirState] = useState<string | null>(null);
   const authRef = useRef<GoogleAuthState | null>(null);
   authRef.current = auth;
   const syncQueueRef = useRef<SyncQueueMap>(readSyncQueueLocal());
@@ -219,7 +221,7 @@ export function useStore() {
     void (async () => {
       try {
         const { default: Database } = await import("@tauri-apps/plugin-sql");
-        const db = await Database.load("sqlite:noto.db");
+        const db = await Database.load(await getSharedDbUrl());
         await upsertSyncQueueSqlite(db, entries);
       } catch { /* fallback to localStorage */ }
     })();
@@ -231,7 +233,7 @@ export function useStore() {
     void (async () => {
       try {
         const { default: Database } = await import("@tauri-apps/plugin-sql");
-        const db = await Database.load("sqlite:noto.db");
+        const db = await Database.load(await getSharedDbUrl());
         await deleteSyncQueueSqlite(db, ids);
       } catch { /* fallback to localStorage */ }
     })();
@@ -518,10 +520,11 @@ export function useStore() {
       if (isTauri()) {
         try {
           const { default: Database } = await import("@tauri-apps/plugin-sql");
-          const db = await Database.load("sqlite:noto.db");
+          const db = await Database.load(await getSharedDbUrl());
           await loadSyncQueueSqlite(db, syncQueueRef.current);
           writeSyncQueueLocal(syncQueueRef.current);
         } catch { /* fallback to localStorage queue */ }
+        void getDataDir().then((d) => { if (alive) setDataDirState(d); });
         const fromDb = await loadFromSqlite(stateRef.current, false);
         if (alive && fromDb) {
           skipNextWrite.current = true;
@@ -849,6 +852,33 @@ export function useStore() {
     patch((p) => ({ ...p, settings: { ...p.settings, ...s } }));
   }, [patch]);
 
+  const applyDataDir = useCallback(async (path: string | null) => {
+    const next = await setDataDir(path);
+    if (next) setDataDirState(next);
+    if (isTauri()) {
+      const fromDb = await loadFromSqlite(stateRef.current, true);
+      if (fromDb) {
+        skipNextWrite.current = true;
+        try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
+        stateRef.current = fromDb;
+        setPersisted(fromDb);
+      }
+      const a = await readGoogleAuth();
+      setAuth(a);
+      authRef.current = a;
+      if (a?.accessToken) void syncDriveNow();
+    }
+    return next;
+  }, [syncDriveNow]);
+
+  const chooseDataDir = useCallback(async () => {
+    const picked = await pickDataDir();
+    if (!picked) return null;
+    return applyDataDir(picked);
+  }, [applyDataDir]);
+
+  const resetDataDir = useCallback(async () => applyDataDir(null), [applyDataDir]);
+
   return {
     notes, trashedNotes, folders: persisted.folders, tags: persisted.tags ?? [], openTabs: persisted.openTabs,
     activeId: persisted.activeId, activeNote, settings: persisted.settings,
@@ -857,8 +887,8 @@ export function useStore() {
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
-    auth, authLoaded, syncStatus, syncError, hydratingId,
-    signInGoogle, signOutGoogle, continueOffline, syncDriveNow,
+    auth, authLoaded, syncStatus, syncError, hydratingId, dataDir,
+    signInGoogle, signOutGoogle, continueOffline, syncDriveNow, chooseDataDir, resetDataDir,
   };
 }
 
@@ -885,7 +915,7 @@ async function ensureExtraCols(db: { execute: (sql: string, bind?: unknown[]) =>
 async function loadFromSqlite(current: Persisted, preserveSelection = false): Promise<Persisted | null> {
   try {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
-    const db = await Database.load("sqlite:noto.db");
+    const db = await Database.load(await getSharedDbUrl());
     await db.execute(BOOTSTRAP_SQL);
     await ensureExtraCols(db);
     const rows = await db.select<{
@@ -948,7 +978,7 @@ async function mirrorToSqlite(p: Persisted) {
   if (!isTauri()) return;
   try {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
-    const db = await Database.load("sqlite:noto.db");
+    const db = await Database.load(await getSharedDbUrl());
     await db.execute(BOOTSTRAP_SQL);
     await ensureExtraCols(db);
     const keepIds = new Set(p.notes.map((n) => n.id));
