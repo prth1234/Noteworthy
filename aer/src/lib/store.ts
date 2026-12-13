@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
-  clearGoogleAuth, getValidAccessToken, noteContentHash, pullDriveIndex, pullDriveNote,
+  clearGoogleAuth, getValidAccessToken, listAppDataNoteIds, noteContentHash, pullDriveIndex, pullDriveNote,
   pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
@@ -215,11 +215,15 @@ export function useStore() {
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
-      for (const id of ids) {
-        const n = stateRef.current.notes.find((x) => x.id === id);
-        if (!n) continue;
-        const entry = toDriveEntry(n);
-        await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+      for (let i = 0; i < ids.length; i += 6) {
+        await Promise.all(
+          ids.slice(i, i + 6).map(async (id) => {
+            const n = stateRef.current.notes.find((x) => x.id === id);
+            if (!n) return;
+            const entry = toDriveEntry(n);
+            await pushDriveNote(token, { ...entry, body: n.body ?? "" });
+          }),
+        );
       }
       const nextIndex: DriveIndex = {
         rev: Date.now(),
@@ -301,7 +305,7 @@ export function useStore() {
       const toFetch: string[] = [];
       const nextNotes: Note[] = [];
 
-      if (fileId) {
+      if (fileId && index.notes.length > 0) {
         for (const r of index.notes) {
           const local = localMap.get(r.id);
           if (local && dirtyIdsRef.current.has(r.id)) {
@@ -346,8 +350,35 @@ export function useStore() {
           return { ...p, notes: nextNotes, tags: nextTags, activeId: nextActive };
         });
       } else {
-        setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));
-        driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
+        const orphanIds = await listAppDataNoteIds(token);
+        if (orphanIds.length > 0) {
+          const recovered: Note[] = [];
+          for (let i = 0; i < orphanIds.length; i += 6) {
+            const batch = await Promise.all(orphanIds.slice(i, i + 6).map((id) => pullDriveNote(token, id)));
+            for (const remote of batch) {
+              if (!remote) continue;
+              recovered.push({
+                id: remote.id,
+                title: remote.title,
+                body: remote.body,
+                tags: remote.tags ?? [],
+                favorite: !!remote.favorite,
+                pinned: !!remote.pinned,
+                wide: remote.wide ?? remote.fullWidth ?? null,
+                locked: !!remote.locked,
+                createdAt: remote.createdAt,
+                updatedAt: remote.updatedAt,
+                deletedAt: remote.deletedAt ?? null,
+              });
+            }
+          }
+          const nextActive = recovered.find((n) => !n.deletedAt)?.id ?? null;
+          setData((p) => ({ ...p, notes: recovered, activeId: nextActive }));
+          driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: recovered.map(toDriveEntry), tags: stateRef.current.tags ?? [] }, null);
+        } else if (!fileId && stateRef.current.notes.length <= 1) {
+          setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));
+          driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
+        }
       }
 
       const active = stateRef.current.activeId;
@@ -419,6 +450,13 @@ export function useStore() {
     setSyncStatus("idle");
     setSyncError(null);
   }, []);
+
+  const pushAllLocalToDrive = useCallback(async () => {
+    for (const n of stateRef.current.notes) {
+      dirtyIdsRef.current.add(n.id);
+    }
+    await pushDirtyNotes();
+  }, [pushDirtyNotes]);
 
   useEffect(() => {
     if (skipNextWrite.current) {
@@ -614,5 +652,6 @@ export function useStore() {
     signOutGoogle,
     continueOffline,
     syncDriveNow,
+    pushAllLocalToDrive,
   };
 }
