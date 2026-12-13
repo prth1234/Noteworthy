@@ -4,28 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Noteworthy is a free Markdown workspace for macOS. Write offline, find notes instantly, and sync through your own Google Drive.">
-  <meta name="theme-color" content="#111111">
+  <meta name="theme-color" content="#f9f4eb">
   <link rel="canonical" href="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/">
   <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/screenshot-editor.png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Noteworthy — A clearer space for your notes">
+  <meta property="og:title" content="Noteworthy — Your notes. Your Drive.">
   <meta property="og:description" content="A free local-first Markdown workspace for macOS. Your notes sync through your own Google Drive.">
-  <title>Noteworthy — A clearer space for your notes</title>
+  <title>Noteworthy — Your notes. Your Drive.</title>
   <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="preconnect" href="https://cdn.prod.website-files.com" crossorigin>
+  <link rel="stylesheet" href="vendor/squiggle-ui.css">
+  <link rel="stylesheet" href="vendor/squiggle-fonts.css">
   <link rel="stylesheet" href="site.css">
   <script src="site.js" defer></script>
 </head>
-<body id="top">
+<body id="top" class="sq-theme-light">
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap nav">
       <a class="brand" href="#top"><img src="assets/logo.png" width="34" height="34" alt=""><span>Noteworthy</span></a>
-      <nav aria-label="Main navigation">
-        <a href="#workspace">Workspace</a>
-        <a href="#sync">Sync</a>
-        <a href="#download">Download</a>
+      <nav class="sq-nav sq-nav--capsule" aria-label="Main navigation">
+        <ul class="sq-nav__list">
+          <li class="sq-nav__item"><a class="sq-nav__button" href="#workspace">Workspace</a></li>
+          <li class="sq-nav__item"><a class="sq-nav__button" href="#sync">Sync</a></li>
+          <li class="sq-nav__item"><a class="sq-nav__button" href="#download">Download</a></li>
+        </ul>
       </nav>
-      <a class="button button-small button-quiet nav-release" href="https://github.com/prth1234/Noteworthy/releases/tag/latest">Latest release</a>
+      <a class="sq-button sq-button--outline nav-release" href="https://github.com/prth1234/Noteworthy/releases/tag/latest">Latest release</a>
     </div>
   </header>
 
@@ -33,42 +38,42 @@
     <section class="wrap hero" aria-labelledby="hero-title">
       <div class="hero-content">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="mark"></span> The Markdown workspace for Mac</p>
-          <h1 id="hero-title">A clearer space<br>for your <em>notes.</em></h1>
-          <p class="lede">Write in blocks, find anything by keyboard, and pick up on another Mac with your own Google Drive.</p>
+          <p class="eyebrow sq-eyebrow"><span class="mark"></span> The Markdown workspace for Mac</p>
+          <h1 class="sq-h1" id="hero-title">Your notes.<br><span class="sq-wavy-underline sq-wavy-underline--thick">Your Drive.</span></h1>
+        </div>
+        <div class="hero-side">
+          <p class="lede sq-p1">A free Markdown workspace for Mac. Write offline, find any note from the keyboard, and sync through your own Google Drive.</p>
           <div class="actions">
-            <a class="button button-primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg" aria-label="Download Noteworthy for macOS">
+            <a class="sq-button sq-button--primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg" aria-label="Download Noteworthy for macOS">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 12.54c.03 3.03 2.66 4.04 2.69 4.05-.02.07-.42 1.44-1.38 2.86-.84 1.22-1.7 2.44-3.07 2.47-1.34.02-1.77-.79-3.31-.79s-2.02.77-3.29.81c-1.32.05-2.32-1.32-3.16-2.54-1.72-2.48-3.03-7.01-1.27-10.07a4.89 4.89 0 0 1 4.15-2.52c1.3-.02 2.52.88 3.32.88.79 0 2.28-1.09 3.85-.93.66.03 2.5.27 3.68 2-.1.06-2.2 1.28-2.17 3.78ZM14.55 5.11c.7-.86 1.17-2.04 1.04-3.22-1.01.04-2.24.67-2.97 1.52-.65.75-1.22 1.95-1.07 3.1 1.13.09 2.3-.57 3-1.4Z"/></svg>
               Download for macOS
             </a>
-            <a class="button button-quiet" href="#workspace">Explore the workspace</a>
           </div>
+          <p class="hero-spec">macOS 11+ <span aria-hidden="true">/</span> Apple Silicon &amp; Intel</p>
         </div>
-        <dl class="hero-spec">
-          <div><dt>Platform</dt><dd>macOS 11+</dd></div>
-          <div><dt>Architecture</dt><dd>Apple Silicon &amp; Intel</dd></div>
-          <div><dt>Price</dt><dd>Free download</dd></div>
-        </dl>
       </div>
       <figure class="hero-figure">
         <div class="hero-stage">
-          <div class="stage-label"><span></span> Noteworthy for macOS</div>
+          <div class="stage-bar">
+            <span class="sq-landscape-card__model">Noteworthy for macOS</span>
+            <span class="sq-landscape-card__bars" aria-hidden="true"><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i><i class="sq-landscape-card__bar"></i></span>
+          </div>
           <img src="assets/screenshot-editor.png" width="1024" height="670" fetchpriority="high" alt="Noteworthy in Dark Graphite with a notes sidebar, Markdown table, code block and checklist">
         </div>
-        <figcaption><span>Noteworthy workspace</span><span>Dark Graphite</span></figcaption>
+        <figcaption><span>The block editor</span><span>Dark Graphite theme</span></figcaption>
       </figure>
     </section>
 
     <section class="section wrap" id="workspace" aria-labelledby="workspace-title">
       <div class="section-head">
-        <p class="eyebrow"><span class="mark"></span> Workspace</p>
-        <h2 id="workspace-title">From first draft to reference desk.</h2>
+        <p class="eyebrow sq-eyebrow"><span class="mark"></span> Workspace</p>
+        <h2 class="sq-h2" id="workspace-title">From first draft to reference desk.</h2>
         <p>Give ideas structure as you write. Find what you need later without taking your hands off the keyboard.</p>
       </div>
       <div class="workspace-grid">
         <article class="feature">
           <div class="feature-copy">
-            <h3>Build your note one block at a time</h3>
+            <h3 class="sq-h3">Build your note one block at a time</h3>
             <p>Type <kbd>/</kbd> for tables, checklists, callouts, quotes, and code. Select across blocks to move whole sections, or lock a finished note with <kbd>⌘ E</kbd>.</p>
           </div>
           <div class="editor-demo" aria-label="Example Markdown note with a checklist and code">
@@ -83,7 +88,7 @@
         </article>
         <article class="feature">
           <div class="feature-copy">
-            <h3>Jump straight to the right note</h3>
+            <h3 class="sq-h3">Jump straight to the right note</h3>
             <p>Search titles and note contents with <kbd>⌘ K</kbd>. Open quick search from anywhere on your Mac with <kbd>⌘ H</kbd> in the full workspace.</p>
           </div>
           <div class="search-demo">
@@ -100,8 +105,8 @@
       </div>
       <div class="theme-card">
         <div class="theme-copy">
-          <p class="eyebrow"><span class="mark"></span> Personalize</p>
-          <h3>Make the workspace yours.</h3>
+          <p class="eyebrow sq-eyebrow"><span class="mark"></span> Personalize</p>
+          <h3 class="sq-h3">Make the workspace yours.</h3>
           <p>Choose from 16 themes. Set your type size, highlight color, note icons, and whether to show tabs.</p>
           <div class="segmented" role="group" aria-label="Settings screenshot">
             <button type="button" data-settings="themes" aria-pressed="true">Themes</button>
@@ -112,41 +117,48 @@
       </div>
     </section>
 
-    <section class="section sync-section" id="sync" aria-labelledby="sync-title">
+    <section class="section sync-section sq-theme-dark" id="sync" aria-labelledby="sync-title">
       <div class="wrap sync-grid">
         <div class="section-head">
-          <p class="eyebrow"><span class="mark"></span> Local-first sync</p>
-          <h2 id="sync-title">On your Mac.<br>In your Drive.</h2>
+          <p class="eyebrow sq-eyebrow"><span class="mark"></span> Local-first sync</p>
+          <h2 class="sq-h2" id="sync-title">On your Mac.<br>In your Drive.</h2>
           <p>Open, edit, and search cached notes offline. When you reconnect, queued edits sync to your Google Drive app folder.</p>
         </div>
         <ol class="sync-flow">
-          <li><span class="flow-icon" aria-hidden="true">⌘</span><div><h3>Write on your Mac</h3><p>Work in the native desktop editor.</p></div></li>
-          <li><span class="flow-icon" aria-hidden="true">▤</span><div><h3>Save to local SQLite</h3><p>Cached notes and full-text search work offline.</p></div></li>
-          <li><span class="flow-icon" aria-hidden="true">△</span><div><h3>Sync to your Google Drive</h3><p>Sign in with the same Google account on another Mac to load your notes.</p></div></li>
+          <li><span class="flow-icon" aria-hidden="true">⌘</span><div><h3 class="sq-h3">Write on your Mac</h3><p>Work in the native desktop editor.</p></div></li>
+          <li><span class="flow-icon" aria-hidden="true">▤</span><div><h3 class="sq-h3">Save to local SQLite</h3><p>Cached notes and full-text search work offline.</p></div></li>
+          <li><span class="flow-icon" aria-hidden="true">△</span><div><h3 class="sq-h3">Sync to your Google Drive</h3><p>Sign in with the same Google account on another Mac to load your notes.</p></div></li>
         </ol>
       </div>
     </section>
 
+    <div class="sq-wavy-divider section-wave" aria-hidden="true">
+      <svg class="sq-wavy-divider__svg" viewBox="0 0 1440 90" preserveAspectRatio="none">
+        <path d="M0 0H1440V45 Q1380 80 1320 45 T1200 45 T1080 45 T960 45 T840 45 T720 45 T600 45 T480 45 T360 45 T240 45 T120 45 T0 45Z" fill="var(--sq-color-black)"/>
+        <path d="M1440 45 Q1380 80 1320 45 T1200 45 T1080 45 T960 45 T840 45 T720 45 T600 45 T480 45 T360 45 T240 45 T120 45 T0 45" fill="none" stroke="var(--sq-color-yellow)" stroke-width="5" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </div>
+
     <section class="section wrap" id="download" aria-labelledby="download-title">
       <div class="section-head">
-        <p class="eyebrow"><span class="mark"></span> Downloads</p>
-        <h2 id="download-title">Two apps. One library.</h2>
+        <p class="eyebrow sq-eyebrow"><span class="mark"></span> Downloads</p>
+        <h2 class="sq-h2" id="download-title">Two apps. One library.</h2>
         <p>Both downloads are free and run on Apple Silicon and Intel Macs with macOS 11 or later. Use the same Google account to access your notes in either app.</p>
       </div>
       <div class="download-grid">
         <article class="download-card">
           <img src="assets/logo.png" width="58" height="58" loading="lazy" alt="">
-          <h3>Noteworthy</h3>
+          <h3 class="sq-h3">Noteworthy</h3>
           <p>The full workspace, with tabs, 16 themes, adjustable typography, and system-wide quick search.</p>
-          <a class="button button-primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg">Download Noteworthy</a>
-          <small>Universal DMG</small>
+          <a class="sq-button sq-button--primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg">Download Noteworthy</a>
+          <small class="sq-tag">Universal DMG</small>
         </article>
         <article class="download-card">
           <img src="assets/logo-aer.png" width="58" height="58" loading="lazy" alt="">
-          <h3>Noteworthy Aer</h3>
+          <h3 class="sq-h3">Noteworthy Aer</h3>
           <p>The lightweight companion, with the same block editor and synced notes in a smaller app.</p>
-          <a class="button button-quiet" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg">Download Aer</a>
-          <small>Universal DMG</small>
+          <a class="sq-button sq-button--outline" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg">Download Aer</a>
+          <small class="sq-tag">Universal DMG</small>
         </article>
       </div>
       <div class="release-line"><span>Both apps check for updates automatically and offer installation in the app.</span><a href="https://github.com/prth1234/Noteworthy/releases/tag/latest">View release details</a></div>
@@ -154,14 +166,14 @@
 
     <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
       <div class="section-head">
-        <p class="eyebrow"><span class="mark"></span> Help</p>
-        <h2 id="faq-title">Before you install.</h2>
+        <p class="eyebrow sq-eyebrow"><span class="mark"></span> Help</p>
+        <h2 class="sq-h2" id="faq-title">Before you install.</h2>
       </div>
       <div class="faq-list">
-        <details><summary>How do I install Noteworthy?</summary><p>Download the DMG, open it, and drag the app into Applications. Open Noteworthy and sign in with Google to sync your notes.</p></details>
-        <details><summary>Can I work offline?</summary><p>Yes. Once your notes are cached, you can open, search, and edit them offline. Changes queue on your Mac and sync when your connection returns.</p></details>
-        <details><summary>Where does Noteworthy store my notes?</summary><p>Noteworthy keeps a local SQLite cache on your Mac and syncs to private app data in your Google Drive. The app data sits outside your regular Drive file list.</p></details>
-        <details><summary>What’s the difference between Noteworthy and Aer?</summary><p>Noteworthy has the full workspace controls, including tabs, themes, and global quick search. Aer keeps the editor and shared sync in a smaller desktop app.</p></details>
+        <details class="sq-accordion sq-accordion__details"><summary class="sq-accordion__summary"><span class="sq-accordion__title">How do I install Noteworthy?</span><span class="sq-accordion__icon" aria-hidden="true">+</span></summary><p class="sq-accordion__content">Download the DMG, open it, and drag the app into Applications. Open Noteworthy and sign in with Google to sync your notes.</p></details>
+        <details class="sq-accordion sq-accordion__details"><summary class="sq-accordion__summary"><span class="sq-accordion__title">Can I work offline?</span><span class="sq-accordion__icon" aria-hidden="true">+</span></summary><p class="sq-accordion__content">Yes. Once your notes are cached, you can open, search, and edit them offline. Changes queue on your Mac and sync when your connection returns.</p></details>
+        <details class="sq-accordion sq-accordion__details"><summary class="sq-accordion__summary"><span class="sq-accordion__title">Where does Noteworthy store my notes?</span><span class="sq-accordion__icon" aria-hidden="true">+</span></summary><p class="sq-accordion__content">Noteworthy keeps a local SQLite cache on your Mac and syncs to private app data in your Google Drive. The app data sits outside your regular Drive file list.</p></details>
+        <details class="sq-accordion sq-accordion__details"><summary class="sq-accordion__summary"><span class="sq-accordion__title">What’s the difference between Noteworthy and Aer?</span><span class="sq-accordion__icon" aria-hidden="true">+</span></summary><p class="sq-accordion__content">Noteworthy has the full workspace controls, including tabs, themes, and global quick search. Aer keeps the editor and shared sync in a smaller desktop app.</p></details>
       </div>
     </section>
   </main>

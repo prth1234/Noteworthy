@@ -1,0 +1,2792 @@
+/**
+ * SQUIGGLE UI - COMPLETE DESIGN SYSTEM BUNDLE
+ * Generated automatically from modular tokens and components
+ */
+
+/* --- tokens/tokens.css --- */
+/**
+ * SQUIGGLE UI - DESIGN TOKENS
+ * Single Source of Truth
+ * Prefix: --sq-
+ * Exact values reverse-engineered from portfolio-2025
+ */
+
+@font-face {
+  font-family: arial narrow fallback;
+  src: local(Arial Narrow);
+  size-adjust: 93%;
+  ascent-override: 103%;
+  descent-override: 31%;
+  line-gap-override: 14%;
+}
+
+:root {
+  /* ==========================================================================
+     COLOR TOKENS
+     ========================================================================== */
+  --sq-color-cream: #f9f4eb;
+  --sq-color-yellow: #ffe32e;
+  --sq-color-black: #000000;
+  --sq-color-white: #ffffff;
+  --sq-color-beige: #f0ece5;
+  --sq-color-lemon: #fef280;
+  --sq-color-peach: #fcdca6;
+  --sq-color-pink: #ffd2f3;
+  --sq-color-violet: #e5daf6;
+  --sq-color-black-60: #0009;
+
+  /* Neutral & Alpha steps */
+  --sq-color-text-dark: #1a1a1a;
+  --sq-color-text-near-black: #111111;
+  --sq-color-border-faint: rgba(0, 0, 0, 0.05);
+  --sq-color-border-subtle: rgba(0, 0, 0, 0.08);
+  --sq-color-border-medium: rgba(0, 0, 0, 0.14);
+  --sq-color-border-strong: rgba(0, 0, 0, 0.15);
+  --sq-color-text-muted: rgba(0, 0, 0, 0.55);
+  --sq-color-text-subtle: rgba(0, 0, 0, 0.45);
+  --sq-color-bg-hover: rgba(0, 0, 0, 0.02);
+  --sq-color-bg-badge: rgba(0, 0, 0, 0.06);
+
+  /* Neon / Explore accents */
+  --sq-color-neon-surface: rgb(19, 19, 19);
+  --sq-color-neon-glow: rgb(192, 255, 20);
+  --sq-color-neon-border: rgb(161, 255, 20);
+
+  /* ==========================================================================
+     TYPOGRAPHY TOKENS
+     ========================================================================== */
+  --sq-font-family-narrow: "font-narrow-semibold", arial narrow fallback, -apple-system, blinkmacsystemfont, avenir next, avenir, segoe ui, helvetica neue, helvetica, cantarell, ubuntu, roboto, noto, arial, sans-serif;
+  --sq-font-family-mono: "font-mono-medium", menlo, consolas, monaco, liberation mono, lucida console, monospace;
+  --sq-font-family-normal: "font-normal-medium", -apple-system, blinkmacsystemfont, avenir next, avenir, segoe ui, helvetica neue, helvetica, cantarell, ubuntu, roboto, noto, arial, sans-serif;
+
+  --sq-font-weight-normal: 400;
+  --sq-font-weight-medium: 500;
+  --sq-font-weight-semibold: 600;
+  --sq-font-weight-bold: 700;
+
+  --sq-font-size-h1: clamp(5rem, -.0556rem + 11.5556vi, 11.5rem);
+  --sq-font-size-h2: clamp(2rem, 1.0278rem + 2.2222vi, 3.25rem);
+  --sq-font-size-h3: clamp(1.375rem, 1.0833rem + .6667vi, 1.75rem);
+  --sq-font-size-p1: clamp(1rem, .9028rem + .2222vi, 1.125rem);
+  --sq-font-size-p2: clamp(.75rem, .1667rem + 1.3333vi, 1.5rem);
+  --sq-font-size-c1: 0.875rem;
+  --sq-font-size-f1: 0.65rem;
+  --sq-font-size-f2: 0.75rem;
+
+  /* ==========================================================================
+     SPACING & DIMENSIONS
+     ========================================================================== */
+  --sq-size-2: clamp(.125rem, -.125rem + .25vi, .25rem);
+  --sq-size-4: clamp(.25rem, -.25rem + .5vi, .5rem);
+  --sq-size-8: clamp(.5rem, 0rem + .5vi, .75rem);
+  --sq-size-12: clamp(.75rem, .25rem + .5vi, 1rem);
+  --sq-size-16: clamp(1rem, 0rem + 1vi, 1.5rem);
+  --sq-size-24: clamp(1.5rem, .5rem + 1vi, 2rem);
+  --sq-size-32: clamp(2rem, 0rem + 2vi, 3rem);
+  --sq-size-48: clamp(2rem, 1.2222rem + 1.7778vi, 3rem);
+  --sq-size-64: clamp(2.5rem, 1.3333rem + 2.6667vi, 4rem);
+  --sq-size-80: clamp(3rem, 1.4444rem + 3.5556vi, 5rem);
+  --sq-size-96: clamp(4rem, 2.4444rem + 3.5556vi, 6rem);
+  --sq-size-120: clamp(5rem, 3.0556rem + 4.4444vi, 7.5rem);
+  --sq-size-144: clamp(6rem, 3.6667rem + 5.3333vi, 9rem);
+
+  /* Layout grid */
+  --sq-grid-margin: clamp(1.5rem, .3333rem + 2.6667vi, 3rem);
+  --sq-grid-columns: 8;
+  --sq-header-height: 3.375rem;
+
+  /* ==========================================================================
+     BORDER RADII & STROKES
+     ========================================================================== */
+  --sq-radius-pixel: 2px;
+  --sq-radius-node: 4px;
+  --sq-radius-3: .1875rem;
+  --sq-radius-badge: 999px;
+  --sq-radius-pill: 9999px;
+  --sq-radius-card: 1.5em;
+  --sq-border-stroke: .0625rem;
+
+  /* ==========================================================================
+     MOTION & EASINGS
+     ========================================================================== */
+  --sq-speed-faster: .15s;
+  --sq-speed-fast: .3s;
+  --sq-speed: .45s;
+  --sq-speed-slow: .65s;
+  --sq-speed-slower: .8s;
+  --sq-stagger: .04s;
+  --sq-content-stagger: .03s;
+
+  --sq-bouncy-ease: cubic-bezier(.34, 1.64, .64, 1);
+  --sq-bounce-cubic-ease: cubic-bezier(.34, 2.27, .64, 1);
+  --sq-smooth-ease: cubic-bezier(.32, .72, 0, 1);
+  --sq-opacity-ease: cubic-bezier(.4, 0, .2, 1);
+  --sq-color-ease: cubic-bezier(.215, .61, .355, 1);
+  --sq-transform-ease: cubic-bezier(.34, 1.64, .64, 1);
+  --sq-elastic-ease: linear( 0, .2178 2.1%, 1.1144 8.49%, 1.2959 10.7%, 1.3463 11.81%, 1.3705 12.94%, 1.3726, 1.3643 14.48%, 1.3151 16.2%, 1.0317 21.81%, .941 24.01%, .8912 25.91%, .8694 27.84%, .8698 29.21%, .8824 30.71%, 1.0122 38.33%, 1.0357, 1.046 42.71%, 1.0416 45.7%, .9961 53.26%, .9839 57.54%, .9853 60.71%, 1.0012 68.14%, 1.0056 72.24%, .9981 86.66%, 1 100% );
+  --sq-elastic-ease-out: linear( 0, .5737 7.6%, .8382 11.87%, .9463 14.19%, 1.0292 16.54%, 1.0886 18.97%, 1.1258 21.53%, 1.137 22.97%, 1.1424 24.48%, 1.1423 26.1%, 1.1366 27.86%, 1.1165 31.01%, 1.0507 38.62%, 1.0219 42.57%, .9995 46.99%, .9872 51.63%, .9842 58.77%, 1.0011 81.26%, 1 );
+
+  /* ==========================================================================
+     Z-INDEX SCALE
+     ========================================================================== */
+  --sq-z-index-below: -1;
+  --sq-z-index-default: 0;
+  --sq-z-index-above: 1;
+  --sq-z-index-higher: 2;
+  --sq-z-index-overlay: 700;
+  --sq-z-index-header: 800;
+  --sq-z-index-cursor: 850;
+  --sq-z-index-menu: 900;
+  --sq-z-index-chat-modal: 950;
+  --sq-z-index-skip-link: 1000;
+  --sq-z-index-click: 1050;
+  --sq-z-index-preloader: 1100;
+
+  /* ==========================================================================
+     LEGACY ALIASES (100% Source Compatibility)
+     ========================================================================== */
+  --ci-cream: var(--sq-color-cream);
+  --ci-yellow: var(--sq-color-yellow);
+  --ci-black: var(--sq-color-black);
+  --ci-white: var(--sq-color-white);
+  --ci-beige: var(--sq-color-beige);
+  --ci-lemon: var(--sq-color-lemon);
+  --ci-peach: var(--sq-color-peach);
+  --ci-pink: var(--sq-color-pink);
+  --ci-violet: var(--sq-color-violet);
+  --ci-black-60: var(--sq-color-black-60);
+  --font-family-narrow: var(--sq-font-family-narrow);
+  --font-family-mono: var(--sq-font-family-mono);
+  --font-family-normal: var(--sq-font-family-normal);
+  --font-size-h1: var(--sq-font-size-h1);
+  --font-size-h2: var(--sq-font-size-h2);
+  --font-size-h3: var(--sq-font-size-h3);
+  --font-size-p1: var(--sq-font-size-p1);
+  --font-size-p2: var(--sq-font-size-p2);
+  --size-2: var(--sq-size-2);
+  --size-4: var(--sq-size-4);
+  --size-8: var(--sq-size-8);
+  --size-12: var(--sq-size-12);
+  --size-16: var(--sq-size-16);
+  --size-24: var(--sq-size-24);
+  --size-32: var(--sq-size-32);
+  --size-48: var(--sq-size-48);
+  --size-64: var(--sq-size-64);
+  --size-80: var(--sq-size-80);
+  --size-96: var(--sq-size-96);
+  --size-120: var(--sq-size-120);
+  --size-144: var(--sq-size-144);
+  --bouncy-ease: var(--sq-bouncy-ease);
+  --smooth-ease: var(--sq-smooth-ease);
+  --speed: var(--sq-speed);
+  --speed-fast: var(--sq-speed-fast);
+  --speed-faster: var(--sq-speed-faster);
+  --speed-slow: var(--sq-speed-slow);
+  --speed-slower: var(--sq-speed-slower);
+}
+
+/* Media query responsive tokens */
+@media screen and (max-width: 699px) {
+  :root {
+    --sq-font-size-h1: clamp(4rem, 1.8227rem + 7.2727vi, 5rem);
+    --font-size-h1: var(--sq-font-size-h1);
+  }
+}
+
+@media screen and (min-width: 768px) {
+  :root {
+    --sq-header-height: 3.875rem;
+    --header-height: var(--sq-header-height);
+  }
+}
+
+@media screen and (min-width: 992px) {
+  :root {
+    --sq-grid-columns: 12;
+    --grid-columns: var(--sq-grid-columns);
+  }
+}
+
+@media only screen and (min-width: 1600px) {
+  :root {
+    --sq-font-size-h1: clamp(11.5rem, -1.5rem + 13vi, 18rem);
+    --sq-font-size-h3: clamp(1.75rem, -.75rem + 2.5vi, 3rem);
+    --sq-font-size-p1: clamp(1.125rem, .375rem + .75vi, 1.5rem);
+    --sq-font-size-c1: clamp(.875rem, .375rem + .5vi, 1.125rem);
+    --sq-font-size-f1: clamp(.5rem, 0rem + .5vi, .75rem);
+    --sq-font-size-f2: clamp(.75rem, .25rem + .5vi, 1rem);
+    --sq-size-48: clamp(3rem, 1rem + 2vi, 4rem);
+    --sq-size-64: clamp(4rem, 1rem + 3vi, 5.5rem);
+    --sq-size-80: clamp(5rem, 1rem + 4vi, 7rem);
+    --sq-size-96: clamp(6rem, 1rem + 5vi, 8.5rem);
+    --sq-size-120: clamp(7.5rem, 1.5rem + 6vi, 10.5rem);
+    --sq-size-144: clamp(9rem, 2rem + 7vi, 12.5rem);
+
+    --font-size-h1: var(--sq-font-size-h1);
+    --font-size-h3: var(--sq-font-size-h3);
+    --font-size-p1: var(--sq-font-size-p1);
+    --font-size-c1: var(--sq-font-size-c1);
+    --font-size-f1: var(--sq-font-size-f1);
+    --font-size-f2: var(--sq-font-size-f2);
+    --size-48: var(--sq-size-48);
+    --size-64: var(--sq-size-64);
+    --size-80: var(--sq-size-80);
+    --size-96: var(--sq-size-96);
+    --size-120: var(--sq-size-120);
+    --size-144: var(--sq-size-144);
+  }
+}
+
+
+
+/* --- styles/reset.css --- */
+/**
+ * SQUIGGLE UI - BASE & RESET
+ * Exact matching styles from source
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--sq-font-family-normal);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--sq-color-cream);
+  color: var(--sq-color-black);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--sq-font-family-normal);
+  background-color: var(--sq-color-cream);
+  color: var(--sq-color-black);
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+body[data-page="index3"],
+body.theme-dark {
+  background-color: var(--sq-color-black) !important;
+  color: var(--sq-color-cream);
+}
+
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: block;
+  vertical-align: middle;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+button,
+input,
+optgroup,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+button {
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+table {
+  text-indent: 0;
+  border-color: inherit;
+  border-collapse: collapse;
+}
+
+::selection {
+  background-color: var(--sq-color-yellow);
+  color: var(--sq-color-black);
+}
+
+.u-theme-dark ::selection {
+  background-color: var(--sq-color-yellow);
+  color: var(--sq-color-black);
+}
+
+
+
+/* --- styles/typography.css --- */
+/**
+ * SQUIGGLE UI - TYPOGRAPHY
+ * Exact type scales, letter-spacing, line-heights, and classes
+ */
+
+.u-h1,
+.sq-h1 {
+  font-family: var(--sq-font-family-narrow);
+  font-size: var(--sq-font-size-h1);
+  font-weight: var(--sq-font-weight-semibold);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.u-h2,
+.sq-h2 {
+  font-family: var(--sq-font-family-narrow);
+  font-size: var(--sq-font-size-h2);
+  font-weight: var(--sq-font-weight-semibold);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.u-h3,
+.sq-h3 {
+  font-family: var(--sq-font-family-narrow);
+  font-size: var(--sq-font-size-h3);
+  font-weight: var(--sq-font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.u-p1,
+.sq-p1 {
+  font-family: var(--sq-font-family-normal);
+  font-size: var(--sq-font-size-p1);
+  font-weight: var(--sq-font-weight-medium);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.u-p2,
+.sq-p2 {
+  font-family: var(--sq-font-family-normal);
+  font-size: var(--sq-font-size-p2);
+  font-weight: var(--sq-font-weight-medium);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.u-c1,
+.sq-caption {
+  font-family: var(--sq-font-family-normal);
+  font-size: var(--sq-font-size-c1);
+  line-height: 1.3;
+}
+
+.u-f1,
+.sq-eyebrow-small {
+  font-family: var(--sq-font-family-mono);
+  font-size: var(--sq-font-size-f1);
+  font-weight: var(--sq-font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.u-f2,
+.sq-eyebrow {
+  font-family: var(--sq-font-family-mono);
+  font-size: var(--sq-font-size-f2);
+  font-weight: var(--sq-font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+.rich-text,
+.w-richtext {
+  font-family: var(--sq-font-family-normal);
+  line-height: 1.6;
+}
+
+.rich-text p,
+.w-richtext p {
+  margin-bottom: 1rem;
+}
+
+.rich-text p:last-child,
+.w-richtext p:last-child {
+  margin-bottom: 0;
+}
+
+
+
+/* --- styles/theme.css --- */
+/**
+ * SQUIGGLE UI - THEMES
+ * Supports Light Theme (Cream & Black) and Dark Theme (Pitch Black & Cream/Yellow)
+ */
+
+.u-theme-light,
+.sq-theme-light,
+[data-theme="light"] {
+  --color: var(--sq-color-black);
+  --color-background: var(--sq-color-cream);
+  --selection-foreground: var(--sq-color-black);
+  --selection-background: var(--sq-color-yellow);
+  background-color: var(--sq-color-cream);
+  color: var(--sq-color-black);
+}
+
+.u-theme-dark,
+.sq-theme-dark,
+[data-theme="dark"] {
+  --color: var(--sq-color-cream);
+  --color-background: var(--sq-color-black);
+  --selection-foreground: var(--sq-color-black);
+  --selection-background: var(--sq-color-yellow);
+  background-color: var(--sq-color-black);
+  color: var(--sq-color-cream);
+}
+
+.u-theme-dark .u-h1,
+.u-theme-dark .u-h2,
+.u-theme-dark .u-h3,
+.sq-theme-dark .sq-h1,
+.sq-theme-dark .sq-h2,
+.sq-theme-dark .sq-h3 {
+  color: var(--sq-color-cream);
+}
+
+
+
+/* --- styles/grid.css --- */
+/**
+ * SQUIGGLE UI - GRID & CONTAINER
+ */
+
+.container,
+.sq-container {
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--sq-grid-margin);
+  padding-right: var(--sq-grid-margin);
+}
+
+.grid,
+.sq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--sq-grid-columns), minmax(0, 1fr));
+  column-gap: var(--sq-size-16);
+  row-gap: var(--sq-size-24);
+}
+
+
+
+/* --- styles/icons.css --- */
+/**
+ * SQUIGGLE UI - ICONS
+ */
+
+.icon,
+.sq-icon {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.icon.is-tiny,
+.sq-icon--tiny {
+  width: 0.375rem;
+  height: 0.375rem;
+}
+
+.icon.is-extra-small,
+.sq-icon--xs {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.icon.is-small,
+.sq-icon--small {
+  width: 1rem;
+  height: 1rem;
+}
+
+.icon.is-large,
+.sq-icon--large {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.icon.is-ce,
+.sq-icon--ce {
+  width: 1.3125rem;
+  height: 1rem;
+}
+
+.icon.is-arrow,
+.sq-icon--arrow {
+  transition: transform var(--sq-speed-fast) var(--sq-smooth-ease);
+}
+
+.button:hover .icon.is-arrow,
+.sq-button:hover .sq-icon--arrow {
+  transform: translate3d(2px, 0, 0);
+}
+
+.icon.is-accordion,
+.sq-icon--accordion {
+  transition: transform var(--sq-speed) var(--sq-smooth-ease);
+}
+
+.accordion_details[open] .icon.is-accordion,
+.sq-accordion[open] .sq-icon--accordion {
+  transform: rotate(45deg);
+}
+
+
+
+/* --- components/wavy-underline/wavy-underline.css --- */
+/**
+ * SQUIGGLE UI - WAVY UNDERLINE
+ * Exact SVG data URI pattern from source
+ */
+
+.sq-wavy-underline,
+.accordion_details[open] > .accordion_summary .accordion_title,
+.accordion_details.is-active > .accordion_summary .accordion_title {
+  position: relative !important;
+  display: inline-block !important;
+  text-decoration: none !important;
+  -webkit-text-decoration: none !important;
+}
+
+.sq-wavy-underline::after,
+.accordion_details[open] > .accordion_summary .accordion_title::after,
+.accordion_details.is-active > .accordion_summary .accordion_title::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: var(--sq-wavy-bottom, -6px) !important;
+  width: 100% !important;
+  height: var(--sq-wavy-height, 8px) !important;
+  background-image: var(--sq-wavy-image, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q 5 0, 10 3 T 20 3' fill='none' stroke='%23ffe32e' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")) !important;
+  background-repeat: repeat-x !important;
+  background-size: var(--sq-wavy-size, 16px 6px) !important;
+  pointer-events: none !important;
+}
+
+/* Modifier variants */
+.sq-wavy-underline--thick::after {
+  --sq-wavy-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q 5 0, 10 3 T 20 3' fill='none' stroke='%23ffe32e' stroke-width='3.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --sq-wavy-size: 20px 8px;
+  --sq-wavy-height: 10px;
+  --sq-wavy-bottom: -8px;
+}
+
+.sq-wavy-underline--animated::after {
+  animation: sq-wavy-scroll 1.2s linear infinite;
+}
+
+@keyframes sq-wavy-scroll {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 16px;
+  }
+}
+
+
+
+/* --- components/wavy-divider/wavy-divider.css --- */
+/**
+ * SQUIGGLE UI - WAVY DIVIDER
+ * Full-width seamless section divider between contrasting blocks
+ * Exact SVG paths and dimensions from main/index.html
+ */
+
+.sq-wavy-divider,
+.curvy-transition-section {
+  display: block !important;
+  width: 100% !important;
+  line-height: 0 !important;
+  background-color: var(--sq-color-cream) !important;
+  margin: 0 !important;
+  margin-top: -2px !important;
+  margin-bottom: -2px !important;
+  padding: 0 !important;
+  position: relative !important;
+  z-index: 10 !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.sq-wavy-divider__svg,
+.curvy-transition-svg {
+  display: block !important;
+  width: 100% !important;
+  height: clamp(65px, 7.5vw, 115px) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  vertical-align: bottom !important;
+  pointer-events: none !important;
+}
+
+.sq-wavy-divider--inverted {
+  transform: rotate(180deg);
+}
+
+
+
+/* --- components/button/button.css --- */
+/**
+ * SQUIGGLE UI - BUTTONS
+ * Exact buttons from source
+ */
+
+.sq-button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.75rem;
+  font-weight: var(--sq-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 0.75rem 1.35rem;
+  border-radius: var(--sq-radius-pill);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--sq-speed-fast) var(--sq-bouncy-ease),
+              background-color var(--sq-speed-fast) var(--sq-color-ease),
+              box-shadow var(--sq-speed-fast) var(--sq-color-ease),
+              color var(--sq-speed-fast) var(--sq-color-ease);
+  position: relative;
+  user-select: none;
+}
+
+/* Primary Yellow Form Button */
+.sq-button--primary,
+.sq-button--form,
+.button.is-form,
+a.sq-button--primary,
+a.sq-button--primary:visited,
+a.sq-button--primary:hover,
+a.sq-button--primary:active,
+a.sq-button--form,
+a.sq-button--form:visited {
+  background-color: var(--sq-color-yellow) !important;
+  color: #000000 !important;
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.sq-button--primary span,
+.sq-button--primary svg,
+.sq-button--primary path,
+.sq-button--form span,
+.sq-button--form svg,
+.sq-button--form path,
+a.sq-button--primary span,
+a.sq-button--primary svg,
+a.sq-button--primary path {
+  color: #000000 !important;
+  fill: #000000 !important;
+}
+
+.sq-button--primary:hover,
+.sq-button--form:hover,
+.button.is-form:hover,
+.sq-button--hover {
+  transform: scale(1.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  background-color: #ffd600;
+}
+
+.sq-button--primary:active,
+.sq-button--form:active,
+.button.is-form:active,
+.sq-button--active {
+  transform: scale(0.97);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.sq-button:focus-visible,
+.button:focus-visible,
+.sq-button--focus {
+  outline: 2px solid var(--sq-color-black);
+  outline-offset: 2px;
+}
+
+.sq-button[disabled],
+.button[disabled],
+.sq-button--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Dark Variant */
+.sq-button--dark {
+  background-color: var(--sq-color-black);
+  color: var(--sq-color-cream);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.sq-button--dark:hover {
+  background-color: #1a1a1a;
+  transform: scale(1.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Outline Variant */
+.sq-button--outline {
+  background-color: transparent;
+  color: var(--sq-color-black);
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.sq-button--outline:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+  border-color: var(--sq-color-black);
+}
+
+/* Sizes */
+.sq-button--small {
+  padding: 0.45rem 0.95rem;
+  font-size: 0.65rem;
+}
+
+.sq-button--large {
+  padding: 0.95rem 1.85rem;
+  font-size: 0.875rem;
+}
+
+/* Arrow inside button */
+.sq-button .sq-icon--arrow,
+.button .icon.is-arrow {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform var(--sq-speed-fast) var(--sq-bouncy-ease);
+}
+
+.sq-button:hover .sq-icon--arrow,
+.button:hover .icon.is-arrow {
+  transform: translateX(3px);
+}
+
+
+
+/* --- components/explore-button/explore-button.css --- */
+/**
+ * SQUIGGLE UI - EXPLORE BUTTON
+ * Interactive next-page compass action button from main/index.html
+ */
+
+.sq-explore-button,
+.button1234 {
+  width: auto;
+  min-width: 110px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  background-color: rgb(161, 255, 20);
+  border-radius: 30px;
+  color: rgb(19, 19, 19);
+  font-weight: var(--sq-font-weight-medium, 500);
+  border: none;
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+  box-shadow: none !important;
+  padding-left: 8px;
+  padding-right: 14px;
+  transition-duration: .5s;
+  font-family: var(--sq-font-family-mono);
+  font-size: var(--sq-font-size-f2, 0.75rem);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  text-decoration: none;
+  outline: none;
+}
+
+.sq-explore-button__icon,
+.svgIcon {
+  height: 25px;
+  width: 25px;
+  display: block;
+  flex-shrink: 0;
+  transform-origin: center;
+  transition-duration: 1.5s;
+}
+
+.sq-explore-button__icon path,
+.svgIcon path {
+  fill: rgb(19, 19, 19);
+}
+
+.sq-explore-button:hover,
+.sq-explore-button--hover,
+.button1234:hover {
+  background-color: var(--sq-color-yellow, #ffe32e);
+  transition-duration: .5s;
+}
+
+.sq-explore-button:active,
+.sq-explore-button--active,
+.button1234:active {
+  transform: scale(0.97);
+  transition-duration: .2s;
+}
+
+.sq-explore-button:hover .sq-explore-button__icon,
+.sq-explore-button--hover .sq-explore-button__icon,
+.button1234:hover .svgIcon {
+  transform: rotate(250deg);
+  transition-duration: 1.5s;
+}
+
+.sq-explore-button:focus-visible,
+.sq-explore-button--focus {
+  outline: 2px solid rgb(19, 19, 19);
+  outline-offset: 2px;
+}
+
+
+
+/* --- components/nav/nav.css --- */
+/**
+ * SQUIGGLE UI - NAVIGATION
+ * Exact matches from portfolio-2025
+ */
+
+.sq-header,
+.header {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: var(--sq-z-index-header, 800);
+  background-color: var(--color-background, var(--sq-color-cream, #f9f4eb));
+  transition: background-color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+  padding: 0.75rem var(--sq-grid-margin, clamp(1.5rem, 0.3333rem + 2.6667vi, 3rem));
+}
+
+.sq-header__inner,
+.header_inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  gap: 1rem;
+}
+
+/* ==========================================================================
+   BRAND BADGE (Left side of header in Screenshot 5)
+   ========================================================================== */
+.sq-brand-badge,
+.header_title-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--color, var(--sq-color-black, #000000));
+  color: var(--color-background, var(--sq-color-cream, #f9f4eb));
+  font-family: var(--sq-font-family-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--sq-radius-pixel, 2px);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: transform var(--sq-speed-fast, 0.3s) var(--sq-bouncy-ease, ease),
+              box-shadow var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+  white-space: nowrap;
+}
+
+.sq-brand-badge:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+.sq-brand-badge__star {
+  color: var(--sq-color-yellow, #ffe32e);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.u-theme-dark .sq-brand-badge {
+  background-color: var(--sq-color-cream, #f9f4eb);
+  color: var(--sq-color-black, #000000);
+}
+
+.u-theme-dark .sq-brand-badge__star {
+  color: var(--sq-color-black, #000000);
+}
+
+/* Optional avatar variant */
+.sq-header__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   NAV TABS (Variant 1: Authentic Real Portfolio Floating Pills - Screenshot 5)
+   ========================================================================== */
+.sq-nav,
+.header_nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sq-nav__list,
+.header_nav-list {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sq-nav__item,
+.header_nav-list-item {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+/* Nav Tab Button */
+.sq-nav__button,
+.header_nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0.45rem 1.15rem;
+  font-family: var(--sq-font-family-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color, var(--sq-color-black, #000000));
+  background: transparent;
+  border-radius: var(--sq-radius-pill, 9999px);
+  border: 1px solid transparent;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out),
+              background-color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out),
+              transform var(--sq-speed-fast, 0.3s) var(--sq-bouncy-ease, ease);
+}
+
+.sq-nav__button:hover,
+.header_nav-button:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.u-theme-dark .sq-nav__button {
+  color: var(--color, var(--sq-color-cream, #f9f4eb));
+}
+
+.u-theme-dark .sq-nav__button:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Active Nav Button (Black solid capsule in light theme, Cream solid capsule in dark theme) */
+.sq-nav__button.is-active,
+.sq-nav__button.w--current,
+.header_nav-button.w--current,
+.header_nav-button.is-active {
+  background-color: var(--sq-color-black, #000000) !important;
+  color: var(--sq-color-cream, #f9f4eb) !important;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.u-theme-dark .sq-nav__button.is-active,
+.u-theme-dark .sq-nav__button.w--current,
+.u-theme-dark .header_nav-button.w--current,
+.u-theme-dark .header_nav-button.is-active {
+  background-color: var(--sq-color-cream, #f9f4eb) !important;
+  color: var(--sq-color-black, #000000) !important;
+  box-shadow: 0 1px 4px rgba(255, 255, 255, 0.15);
+}
+
+/* ==========================================================================
+   NAV TABS (Variant 2: Segmented Capsule Track)
+   ========================================================================== */
+.sq-nav--capsule .sq-nav__list {
+  background-color: rgba(0, 0, 0, 0.04);
+  border-radius: var(--sq-radius-pill, 9999px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 3px;
+  gap: 0.2rem;
+}
+
+.u-theme-dark .sq-nav--capsule .sq-nav__list {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   FEED BUTTON (Right side of header)
+   ========================================================================== */
+.sq-feed-button,
+.header_tools .header_nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 1.1rem;
+  font-family: var(--sq-font-family-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color, var(--sq-color-black, #000000));
+  background: transparent;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: var(--sq-radius-pill, 9999px);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: border-color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out),
+              background-color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out),
+              color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+}
+
+.sq-feed-button:hover,
+.header_tools .header_nav-button:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+  border-color: var(--sq-color-black, #000000);
+}
+
+.u-theme-dark .sq-feed-button,
+.u-theme-dark .header_tools .header_nav-button {
+  color: var(--sq-color-cream, #f9f4eb);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.u-theme-dark .sq-feed-button:hover,
+.u-theme-dark .header_tools .header_nav-button:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--sq-color-cream, #f9f4eb);
+}
+
+
+/* --- components/career-timeline/career-timeline.css --- */
+/**
+ * SQUIGGLE UI - CAREER PROGRESSION TIMELINE
+ * Exact progression tracking component from main/index2.html
+ */
+
+.sq-career-timeline,
+.role_timeline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.25rem 0 0.5rem;
+}
+
+.sq-career-timeline__header,
+.role_timeline-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.sq-career-timeline__company,
+.role_timeline-header .role_company {
+  font-family: var(--sq-font-family-narrow);
+  font-size: clamp(1.4rem, 1.1rem + 0.9vi, 2.1rem);
+  font-weight: var(--sq-font-weight-semibold);
+  color: var(--color, var(--sq-color-black));
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.sq-career-timeline__badge,
+.role_timeline-header .role_company-badge {
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  font-weight: var(--sq-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: var(--sq-radius-badge);
+  background: rgba(0, 0, 0, 0.05);
+  color: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.u-theme-dark .sq-career-timeline__badge,
+.u-theme-dark .role_timeline-header .role_company-badge {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.sq-career-timeline__list,
+.role_timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 0.25rem;
+  position: relative;
+}
+
+.sq-career-timeline__step,
+.role_timeline-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  position: relative;
+}
+
+.sq-career-timeline__track,
+.role_timeline-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 22px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+/* Active / Current Node */
+.sq-career-timeline__node,
+.role_timeline-node {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--sq-radius-node);
+  background-color: var(--sq-color-yellow);
+  color: var(--sq-color-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+/* Past / Initial Node */
+.sq-career-timeline__node--past,
+.role_timeline-node.is-past {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background-color: rgba(0, 0, 0, 0.22);
+  color: transparent;
+  font-size: 0;
+  box-shadow: none;
+  margin: 3px 0;
+}
+
+.u-theme-dark .sq-career-timeline__node--past,
+.u-theme-dark .role_timeline-node.is-past {
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Connecting Stem */
+.sq-career-timeline__stem,
+.role_timeline-stem {
+  width: 2px;
+  min-height: 22px;
+  flex-grow: 1;
+  background: linear-gradient(to bottom, var(--sq-color-yellow) 0%, rgba(0, 0, 0, 0.2) 100%);
+  margin: 2px 0;
+}
+
+.u-theme-dark .sq-career-timeline__stem,
+.u-theme-dark .role_timeline-stem {
+  background: linear-gradient(to bottom, var(--sq-color-yellow) 0%, rgba(255, 255, 255, 0.2) 100%);
+}
+
+.sq-career-timeline__body,
+.role_timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-bottom: 0.75rem;
+}
+
+.sq-career-timeline__heading,
+.role_timeline-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sq-career-timeline__title,
+.role_timeline-title {
+  font-family: var(--sq-font-family-narrow);
+  font-size: clamp(1.1rem, 0.95rem + 0.45vi, 1.45rem);
+  font-weight: var(--sq-font-weight-semibold);
+  color: var(--color, var(--sq-color-black));
+  line-height: 1.2;
+}
+
+.sq-career-timeline__step:not(.is-current) .sq-career-timeline__title,
+.role_timeline-step:not(.is-current) .role_timeline-title {
+  color: rgba(0, 0, 0, 0.75);
+  font-size: clamp(1rem, 0.9rem + 0.3vi, 1.25rem);
+}
+
+.u-theme-dark .sq-career-timeline__step:not(.is-current) .sq-career-timeline__title,
+.u-theme-dark .role_timeline-step:not(.is-current) .role_timeline-title {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Role Badges */
+.sq-career-timeline__tag,
+.role_timeline-tag {
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  font-weight: var(--sq-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 7px;
+  border-radius: var(--sq-radius-badge);
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.sq-career-timeline__tag--promoted,
+.role_timeline-tag.is-promoted {
+  background: var(--sq-color-yellow);
+  color: var(--sq-color-black);
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.sq-career-timeline__date,
+.role_timeline-date {
+  font-family: var(--sq-font-family-mono);
+  font-size: clamp(0.72rem, 0.68rem + 0.15vi, 0.8rem);
+  color: rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.u-theme-dark .sq-career-timeline__date,
+.u-theme-dark .role_timeline-date {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+
+
+/* --- components/contact-form/contact-form.css --- */
+/**
+ * SQUIGGLE UI - CONTACT FORM
+ * Exact form markup and states from main/index.html & main/index3.html
+ */
+
+.sq-contact-form,
+.plan_form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   AUTHENTIC LIVE APP VARIANT (White inputs on black canvas)
+   ========================================================================== */
+
+.sq-contact-form--authentic,
+.plan_form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+
+.sq-contact-form__item,
+.form_item {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1 1 13rem;
+  max-width: 17.5rem;
+}
+
+.sq-contact-form__item--message,
+.form_item.is-message {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+}
+
+/* Authentic White Input Pill */
+.sq-contact-form__input,
+.form_input {
+  width: 100%;
+  padding: 0.75rem 1.15rem;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: border-color var(--sq-speed-fast) var(--sq-color-ease),
+              box-shadow var(--sq-speed-fast) var(--sq-color-ease);
+}
+
+.sq-contact-form__input:focus,
+.form_input:focus {
+  border-color: #000000;
+  box-shadow: 0 0 0 2px var(--sq-color-yellow);
+}
+
+.sq-contact-form__input::placeholder,
+.form_input::placeholder {
+  color: rgba(0, 0, 0, 0.55) !important;
+  text-transform: uppercase;
+}
+
+/* Blinking cursor bar decoration matching original portfolio */
+.sq-contact-form__item:after,
+.form_item:after {
+  content: "";
+  display: block;
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 14px;
+  background-color: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.sq-contact-form__item:has(.sq-contact-form__input:focus):after,
+.form_item:has(.form_input:focus):after {
+  background-color: #000000;
+  animation: sq-blink 1s infinite;
+}
+
+@keyframes sq-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Submit Actions & Authentic Yellow Rounded Pill */
+.sq-contact-form__submit-wrap,
+.plan_submit-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.sq-contact-form__button,
+.button-default.is-yellow.is-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--sq-color-yellow, #ffe32e);
+  color: #000000;
+  border: none;
+  border-radius: 9999px;
+  padding: 0.72rem 1.6rem;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  outline: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: transform var(--sq-speed-fast) var(--sq-bouncy-ease),
+              box-shadow var(--sq-speed-fast) ease,
+              background-color var(--sq-speed-fast) ease;
+}
+
+.sq-contact-form__button:hover,
+.button-default.is-yellow.is-submit:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 4px 12px rgba(255, 227, 46, 0.4);
+}
+
+.sq-contact-form__button:active,
+.button-default.is-yellow.is-submit:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.sq-contact-form__icon-arrow {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* Spinner Loader */
+.sq-contact-form__loader,
+.form_submit-loader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  transform: translate3d(6px, -50%, 0);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.25s cubic-bezier(0.32, 0.72, 0, 1),
+              transform 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+              visibility 0.25s;
+  white-space: nowrap;
+}
+
+.sq-contact-form.is-loading .sq-contact-form__loader,
+.sq-contact-form--loading .sq-contact-form__loader,
+.plan_form.is-loading .form_submit-loader {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, -50%, 0);
+  pointer-events: auto;
+}
+
+.sq-contact-form__spinner,
+.form_submit-loader-spinner {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  position: relative;
+}
+
+.sq-contact-form__spinner-box,
+.form_submit-loader-box {
+  width: 2.5px;
+  height: 14px;
+  border-radius: 1px;
+  background-color: var(--sq-color-yellow, #ffe32e);
+  grid-column: 1;
+  grid-row: 1;
+  animation: form-loader-spin 0.6s infinite cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sq-contact-form__spinner-box:nth-child(1),
+.form_submit-loader-box:nth-child(1) { animation-delay: -0.045s; }
+.sq-contact-form__spinner-box:nth-child(2),
+.form_submit-loader-box:nth-child(2) { animation-delay: -0.030s; }
+.sq-contact-form__spinner-box:nth-child(3),
+.form_submit-loader-box:nth-child(3) { animation-delay: -0.015s; }
+.sq-contact-form__spinner-box:nth-child(4),
+.form_submit-loader-box:nth-child(4) { animation-delay: 0s; }
+
+@keyframes form-loader-spin {
+  0% { transform: rotate(0deg) translateZ(0); }
+  100% { transform: rotate(180deg) translateZ(0); }
+}
+
+.sq-contact-form__loader-text,
+.form_submit-loader-text {
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sq-color-yellow, #ffe32e);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Feedback messages */
+.sq-contact-form__message,
+.plan_form-message {
+  width: 100%;
+  text-align: center;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  padding: 1.25rem 0 0.5rem;
+}
+
+.sq-contact-form__message--success,
+.plan_form-text {
+  color: #ffffff;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sq-contact-form__message--error {
+  color: #ea384c;
+}
+
+/* Dark theme variation support */
+.sq-contact-form--dark-inputs .sq-contact-form__input {
+  background-color: #111111 !important;
+  color: #f9f4eb !important;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.sq-contact-form--dark-inputs .sq-contact-form__input::placeholder {
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+@media screen and (max-width: 600px) {
+  .sq-contact-form__submit-wrap,
+  .plan_submit-wrap {
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .sq-contact-form__button {
+    width: 100%;
+  }
+  .sq-contact-form__loader,
+  .form_submit-loader {
+    position: static;
+    transform: none;
+    margin-top: 6px;
+  }
+}
+
+
+/* --- components/accordion/accordion.css --- */
+/**
+ * SQUIGGLE UI - ACCORDION
+ * Native details/summary disclosure with wavy underline and animated plus icon
+ */
+
+.sq-accordion,
+.accordion_item {
+  width: 100%;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  transition: border-color var(--sq-speed-fast) var(--sq-color-ease);
+}
+
+.u-theme-dark .sq-accordion,
+.u-theme-dark .accordion_item {
+  border-bottom-color: rgba(255, 255, 255, 0.15);
+}
+
+.sq-accordion__details,
+.accordion_details {
+  width: 100%;
+}
+
+.sq-accordion__summary,
+.accordion_summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem 0;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  gap: 1rem;
+}
+
+.sq-accordion__summary::-webkit-details-marker {
+  display: none;
+}
+
+.sq-accordion__title,
+.accordion_title {
+  font-family: var(--sq-font-family-narrow);
+  font-size: clamp(1.25rem, 1rem + 1vi, 2rem);
+  font-weight: var(--sq-font-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--color, var(--sq-color-black));
+  transition: color var(--sq-speed-fast) var(--sq-color-ease);
+}
+
+/* Wavy underline on open */
+.sq-accordion__details[open] > .sq-accordion__summary .sq-accordion__title,
+.accordion_details[open] > .accordion_summary .accordion_title {
+  position: relative !important;
+  display: inline-block !important;
+  text-decoration: none !important;
+}
+
+.sq-accordion__details[open] > .sq-accordion__summary .sq-accordion__title::after,
+.accordion_details[open] > .accordion_summary .accordion_title::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: -6px !important;
+  width: 100% !important;
+  height: 8px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q 5 0, 10 3 T 20 3' fill='none' stroke='%23ffe32e' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: repeat-x !important;
+  background-size: 16px 6px !important;
+  pointer-events: none !important;
+}
+
+/* Toggle Icon */
+.sq-accordion__icon,
+.accordion_icon-wrap .icon.is-accordion {
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform var(--sq-speed) var(--sq-bouncy-ease);
+  color: var(--color, var(--sq-color-black));
+}
+
+.sq-accordion__details[open] .sq-accordion__icon,
+.accordion_details[open] .accordion_icon-wrap .icon.is-accordion {
+  transform: rotate(45deg);
+}
+
+.sq-accordion__content,
+.accordion_content {
+  padding-bottom: 2rem;
+  animation: sq-accordion-slide 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes sq-accordion-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+
+/* --- components/data-table/data-table.css --- */
+/**
+ * SQUIGGLE UI - DATA TABLES
+ * Education, Skills & Achievements tables from main/index4.html
+ */
+
+.sq-table-wrap,
+.education-table-wrap,
+.skills-table-wrap,
+.achievements-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 6px 0;
+}
+
+.sq-table,
+.education-table,
+.skills-table,
+.achievements-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.sq-table th,
+.education-table th,
+.skills-table th,
+.achievements-table th {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(0, 0, 0, 0.45);
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+  white-space: nowrap;
+}
+
+.sq-table td,
+.education-table td,
+.skills-table td,
+.achievements-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: middle;
+  color: #1a1a1a;
+}
+
+.skills-table td,
+.achievements-table td {
+  vertical-align: top;
+}
+
+.education-table tbody tr:last-child td,
+.skills-table tbody tr:last-child td,
+.achievements-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.education-table tbody tr:hover td,
+.skills-table tbody tr:hover td,
+.achievements-table tbody tr:hover td {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.education-table .edu-inst strong {
+  display: block;
+  color: #000;
+  font-weight: 600;
+}
+
+.education-table .edu-location {
+  display: block;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.5);
+  margin-top: 1px;
+}
+
+.education-table .edu-year {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.education-table .edu-score {
+  white-space: nowrap;
+}
+
+.education-table .edu-score-badge {
+  display: inline-block;
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: #000;
+  padding: 2px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 2px;
+  background: transparent;
+}
+
+.skills-table .skill-cat,
+.achievements-table .achievement-cat {
+  font-weight: 600;
+  color: #000;
+  white-space: nowrap;
+  padding-right: 18px;
+  width: 24%;
+  min-width: 150px;
+}
+
+.achievements-table .achievement-sub {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.5);
+  margin-top: 2px;
+}
+
+.skills-table .skill-items,
+.achievements-table .achievement-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sq-skill-tag,
+.skill-tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: #111;
+  padding: 2px 7px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 2px;
+  background: transparent;
+  white-space: nowrap;
+  line-height: 1.4;
+  font-family: var(--sq-font-family-mono);
+}
+
+
+
+/* --- components/project-card/project-card.css --- */
+/**
+ * SQUIGGLE UI - PROJECT & PRICE CARD
+ * Retro pixelated card with corner SVG trims from main/index3.html
+ */
+
+.sq-project-card,
+.hero-price_card {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  min-height: 420px;
+  background-color: var(--sq-color-black);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--sq-radius-card);
+  padding: 1.5rem;
+  color: var(--sq-color-cream);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: transform var(--sq-speed-fast) var(--sq-bouncy-ease),
+              box-shadow var(--sq-speed-fast) var(--sq-bouncy-ease);
+}
+
+.sq-project-card:hover,
+.hero-price_card:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  border-color: var(--sq-color-yellow);
+}
+
+/* Corner Pixel SVG Trim */
+.sq-project-card__corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  color: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.sq-project-card__corner--tl { top: 8px; left: 8px; }
+.sq-project-card__corner--tr { top: 8px; right: 8px; transform: rotate(90deg); }
+.sq-project-card__corner--bl { bottom: 8px; left: 8px; transform: rotate(270deg); }
+.sq-project-card__corner--br { bottom: 8px; right: 8px; transform: rotate(180deg); }
+
+.sq-project-card:hover .sq-project-card__corner {
+  color: var(--sq-color-yellow);
+}
+
+.sq-project-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.sq-project-card__tag {
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: var(--sq-radius-badge);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sq-color-yellow);
+}
+
+.sq-project-card,
+.sbdocs-content .sq-project-card {
+  color: #ffffff !important;
+}
+
+.sq-project-card__title,
+.sbdocs-content .sq-project-card h3,
+.sbdocs-content .sq-project-card .sq-project-card__title {
+  font-family: var(--sq-font-family-narrow);
+  font-size: 1.75rem;
+  font-weight: var(--sq-font-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin: 0.5rem 0;
+  color: #ffffff !important;
+}
+
+.sq-project-card__desc,
+.sbdocs-content .sq-project-card p,
+.sbdocs-content .sq-project-card .sq-project-card__desc {
+  font-family: var(--sq-font-family-normal);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #e0dbd1 !important;
+  margin-bottom: 1.5rem;
+}
+
+.sq-project-card code,
+.sbdocs-content .sq-project-card code {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--sq-color-yellow) !important;
+  border: 1px solid rgba(255, 227, 46, 0.3) !important;
+  padding: 2px 6px !important;
+  border-radius: 3px !important;
+}
+
+.sq-project-card .sq-tag,
+.sbdocs-content .sq-project-card .sq-tag {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+.sq-project-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+
+
+/* --- components/landscape-card/landscape-card.css --- */
+/**
+ * SQUIGGLE UI - LANDSCAPE CARD (XR65D)
+ * Pixel art showcase viewer from main/index2.html
+ */
+
+.sq-landscape-card {
+  width: 100%;
+  max-width: 280px;
+  background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sq-landscape-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.sq-landscape-card__model {
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  font-weight: var(--sq-font-weight-semibold);
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  background-color: var(--sq-color-black);
+  color: var(--sq-color-cream);
+  border-radius: 2px;
+}
+
+.sq-landscape-card__bars {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.sq-landscape-card__bar {
+  width: 4px;
+  height: 14px;
+  background-color: var(--sq-color-black);
+  border-radius: 1px;
+}
+
+.sq-landscape-card__media {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  background-color: #2b4461;
+}
+
+.sq-landscape-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.sq-landscape-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  color: rgba(0, 0, 0, 0.5);
+  margin-top: 0.25rem;
+}
+
+
+
+/* --- components/comparison-list/comparison-list.css --- */
+/**
+ * SQUIGGLE UI - SIDE-BY-SIDE COMPARISON LIST
+ * Split 3-column project comparator with center technical icon and corner brackets
+ * Exact match from main/index3.html and user screenshot
+ */
+
+.sq-comparison-list,
+.benefits_list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  list-style: none;
+  padding: 0;
+}
+
+.sq-comparison-item,
+.benefits_item {
+  position: relative;
+  width: 100%;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+}
+
+.u-theme-light .sq-comparison-item,
+.sq-comparison-item--light {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+.sq-comparison-item:last-child {
+  border-bottom: none;
+}
+
+/* 12-Column Grid Inner Container */
+.sq-comparison-item__inner,
+.benefits_item-inner {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: center;
+  column-gap: var(--sq-size-24, 1.5rem);
+  padding-top: clamp(2rem, 1.5rem + 1.2vi, 3.5rem);
+  padding-bottom: clamp(2rem, 1.5rem + 1.2vi, 3.5rem);
+  opacity: 0.38;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity var(--sq-speed, 0.45s) var(--sq-smooth-ease, ease),
+              transform var(--sq-speed-fast, 0.3s) var(--sq-smooth-ease, ease);
+}
+
+/* Hover and Active Highlight States */
+.sq-comparison-item:hover .sq-comparison-item__inner,
+.sq-comparison-item.is-active .sq-comparison-item__inner,
+.sq-comparison-item.is-inview .sq-comparison-item__inner,
+.benefits_item:hover .benefits_item-inner,
+.benefits_item.is-active .benefits_item-inner,
+.benefits_item.is-inview .benefits_item-inner {
+  opacity: 1;
+}
+
+/* Left Column: Project Title (Right-aligned reaching towards the center) */
+.sq-comparison-header,
+.benefits_header {
+  grid-column: span 5;
+  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.sq-comparison-title,
+.benefits_title {
+  font-family: var(--sq-font-family-narrow, sans-serif);
+  font-size: clamp(1.25rem, 0.95rem + 0.85vi, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--color, var(--sq-color-cream, #f9f4eb));
+  margin: 0;
+  transition: color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+}
+
+.u-theme-light .sq-comparison-title,
+.sq-comparison-item--light .sq-comparison-title {
+  color: var(--sq-color-black, #000000);
+}
+
+/* Center Column: Technical Icon with Animated Corner Brackets */
+.sq-comparison-visual,
+.benefits_visual {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.sq-comparison-icon,
+.benefits_icon {
+  --border-stroke: 0.0625rem;
+  --border-color: #0000 90deg, var(--color, var(--sq-color-cream, #f9f4eb)) 0;
+  --border-width: 0.3rem 0.3rem border-box no-repeat;
+
+  display: grid;
+  place-content: center;
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color, var(--sq-color-cream, #f9f4eb));
+  transition: color var(--sq-speed-fast, 0.3s) var(--sq-color-ease, ease-out);
+}
+
+.u-theme-light .sq-comparison-icon,
+.sq-comparison-item--light .sq-comparison-icon {
+  --border-color: #0000 90deg, var(--sq-color-black, #000000) 0;
+  color: var(--sq-color-black, #000000);
+}
+
+/* Conic Gradient Corner Brackets Frame */
+.sq-comparison-icon:before,
+.benefits_icon:before {
+  content: "";
+  display: block;
+  grid-area: 1 / 1;
+  width: calc(100% + 0.25rem);
+  height: calc(100% + 0.25rem);
+  place-self: center;
+  opacity: 0;
+  scale: 1.25;
+  transition: opacity 0.2s ease-out, scale 0.3s var(--sq-smooth-ease, ease);
+  background: conic-gradient(from 90deg at top var(--border-stroke) left var(--border-stroke), var(--border-color)) 0 0 / var(--border-width),
+              conic-gradient(from 180deg at top var(--border-stroke) right var(--border-stroke), var(--border-color)) 100% 0 / var(--border-width),
+              conic-gradient(from 0deg at bottom var(--border-stroke) left var(--border-stroke), var(--border-color)) 0 100% / var(--border-width),
+              conic-gradient(from -90deg at bottom var(--border-stroke) right var(--border-stroke), var(--border-color)) 100% 100% / var(--border-width);
+}
+
+.sq-comparison-item:hover .sq-comparison-icon:before,
+.sq-comparison-item.is-active .sq-comparison-icon:before,
+.sq-comparison-item.is-inview .sq-comparison-icon:before,
+.benefits_item:hover .benefits_icon:before,
+.benefits_item.is-active .benefits_icon:before,
+.benefits_item.is-inview .benefits_icon:before {
+  opacity: 1;
+  scale: 1;
+}
+
+.sq-comparison-icon svg,
+.benefits_icon svg {
+  grid-area: 1 / 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: transform var(--sq-speed-fast, 0.3s) var(--sq-bouncy-ease, ease);
+}
+
+.sq-comparison-item:hover .sq-comparison-icon svg,
+.sq-comparison-item.is-active .sq-comparison-icon svg {
+  transform: scale(1.08);
+}
+
+/* Right Column: Detailed Narrative Description */
+.sq-comparison-content,
+.benefits_content {
+  grid-column: span 5;
+  text-align: left;
+}
+
+.sq-comparison-paragraph,
+.benefits_paragraph {
+  font-family: var(--sq-font-family-normal, sans-serif);
+  font-size: clamp(0.95rem, 0.85rem + 0.25vi, 1.2rem);
+  line-height: 1.55;
+  max-width: 44ch;
+  margin: 0;
+  color: var(--color, var(--sq-color-cream, #f9f4eb));
+}
+
+.u-theme-light .sq-comparison-paragraph,
+.sq-comparison-item--light .sq-comparison-paragraph {
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* Responsive Collapse for Small Screens */
+@media screen and (max-width: 900px) {
+  .sq-comparison-item__inner,
+  .benefits_item-inner {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .sq-comparison-header,
+  .benefits_header {
+    grid-column: 1 / -1;
+    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .sq-comparison-visual,
+  .benefits_visual {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .sq-comparison-content,
+  .benefits_content {
+    grid-column: 1 / -1;
+  }
+}
+
+
+
+/* --- components/dotted-leader/dotted-leader.css --- */
+/**
+ * SQUIGGLE UI - DOTTED LEADER
+ * Editorial table of contents & project list rows with dot leaders
+ */
+
+.sq-dotted-leader-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 600px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sq-dotted-leader-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  text-decoration: none;
+  color: inherit;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.85rem;
+  font-weight: var(--sq-font-weight-medium);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: color var(--sq-speed-fast) var(--sq-color-ease);
+}
+
+.sq-dotted-leader-row:hover {
+  color: var(--sq-color-yellow);
+}
+
+.sq-dotted-leader-index {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.sq-dotted-leader-dots {
+  flex-grow: 1;
+  border-bottom: 2px dotted currentColor;
+  margin: 0 0.85rem;
+  opacity: 0.45;
+  transform: translateY(-4px);
+}
+
+.sq-dotted-leader-title {
+  flex-shrink: 0;
+  font-weight: var(--sq-font-weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+
+
+/* --- components/badge-tag/badge-tag.css --- */
+/**
+ * SQUIGGLE UI - BADGES & TAGS
+ */
+
+.sq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.65rem;
+  font-weight: var(--sq-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: var(--sq-radius-badge);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sq-badge--faint {
+  background: rgba(0, 0, 0, 0.05);
+  color: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.sq-badge--promoted {
+  background: var(--sq-color-yellow);
+  color: var(--sq-color-black);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.sq-badge--dark {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sq-color-cream);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sq-tag {
+  display: inline-block;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.78rem;
+  color: #111;
+  padding: 2px 7px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 2px;
+  background: transparent;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.u-theme-dark .sq-tag {
+  color: var(--sq-color-cream);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.sq-score-badge {
+  display: inline-block;
+  font-family: var(--sq-font-family-mono);
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: #000;
+  padding: 2px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 2px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+
+
+/* --- components/preloader/preloader.css --- */
+/**
+ * SQUIGGLE UI - PRELOADER
+ * Retro 3-box loading sequence
+ */
+
+.sq-preloader,
+.preloader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sq-size-4);
+  padding: 2rem;
+  background-color: var(--sq-color-black);
+  border-radius: 4px;
+}
+
+.sq-preloader--fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: var(--sq-z-index-preloader);
+  border-radius: 0;
+}
+
+.sq-preloader__box,
+.preloader_box {
+  width: var(--sq-size-8);
+  height: var(--sq-size-24);
+  border-radius: 2px;
+  background-color: var(--sq-color-yellow);
+  animation: sq-preloader-spin 0.6s infinite cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sq-preloader__box:nth-child(1) { animation-delay: -0.045s; }
+.sq-preloader__box:nth-child(2) { animation-delay: -0.030s; }
+.sq-preloader__box:nth-child(3) { animation-delay: -0.015s; }
+
+@keyframes sq-preloader-spin {
+  0% { transform: rotate(0deg) translateZ(0); }
+  100% { transform: rotate(180deg) translateZ(0); }
+}
+
+
+
+/* --- components/click-animation/click-animation.css --- */
+/**
+ * SQUIGGLE UI - CLICK ANIMATION (SPARK BURST)
+ * Exact extraction from portfolio-2025 click animation
+ */
+
+:root {
+  --sq-z-index-click: 1050;
+}
+
+.spark {
+  position: absolute;
+  width: 10px;
+  height: 4px;
+  background: var(--color-background, #fff);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: var(--sq-z-index-click, 1050);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark {
+    display: none !important;
+  }
+}
+
+
+
+/* --- components/minimap/minimap.css --- */
+/* Minimap Rail — vertical pill progress rail (01 — 04) */
+.sq-minimap {
+  display: inline-grid;
+  color: var(--sq-cream, #f9f4eb);
+  font-family: var(--sq-font-mono, 'Roboto Mono', ui-monospace, monospace);
+}
+
+.sq-minimap__bg {
+  grid-area: 1 / 1;
+  background-color: var(--sq-black, #000000);
+  border-radius: 1.375rem;
+  border: 0.0625rem solid color-mix(in hsl, var(--sq-cream, #f9f4eb), transparent 80%);
+}
+
+.sq-minimap__inner {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 0.625rem;
+  overflow: clip;
+}
+
+.sq-minimap__number {
+  display: block;
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.sq-minimap__line {
+  display: block;
+  width: 0.5rem;
+  height: 0.0625rem;
+  background-color: var(--sq-cream, #f9f4eb);
+  opacity: 0.5;
+  transform-origin: center;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sq-minimap__number.is-active { opacity: 1; }
+.sq-minimap__line.is-active { opacity: 1; transform: scaleX(1.8); }
+
+/* Light variant (cream rail, black ticks) */
+.sq-minimap--light .sq-minimap__bg { background-color: var(--sq-cream, #f9f4eb); border-color: rgba(0, 0, 0, 0.2); }
+.sq-minimap--light { color: #000; }
+.sq-minimap--light .sq-minimap__line { background-color: #000; }
+
+/* Horizontal variant (mobile layout) */
+.sq-minimap--horizontal .sq-minimap__inner { flex-flow: row; padding: 0.625rem 1rem; }
+.sq-minimap--horizontal .sq-minimap__line { width: 0.0625rem; height: 0.5rem; }
+.sq-minimap--horizontal .sq-minimap__line.is-active { transform: scaleY(1.8); }
+
+
+/* --- components/footer/footer.css --- */
+/**
+ * SQUIGGLE UI - FOOTER COMPONENT
+ * Includes both minimal default footer and the authentic interactive editorial footer
+ */
+
+/* ==========================================================================
+   1. EDITORIAL INTERACTIVE FOOTER (Dark Theme Replica from Screenshots)
+   ========================================================================== */
+
+.sq-footer--editorial {
+  width: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 4.5rem var(--sq-grid-margin) 2.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  position: relative;
+  font-family: var(--sq-font-family-mono);
+  overflow: hidden;
+}
+
+.sq-footer__container {
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.sq-footer__main-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 3rem;
+  padding-bottom: 4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* My Work Visit Badge */
+.sq-footer__work-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background-color: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  text-decoration: none;
+  color: #ffffff;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  transition: border-color var(--sq-speed-fast) ease,
+              background-color var(--sq-speed-fast) ease;
+}
+
+.sq-footer__work-badge:hover {
+  border-color: var(--sq-color-yellow, #ffe32e);
+}
+
+.sq-footer__work-pill {
+  background-color: var(--sq-color-yellow, #ffe32e);
+  color: #000000;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+
+/* Sitemap Columns */
+.sq-footer__columns {
+  display: flex;
+  gap: clamp(3rem, 2rem + 5vi, 8rem);
+  flex-wrap: wrap;
+}
+
+.sq-footer__col {
+  display: flex;
+  flex-direction: column;
+}
+
+.sq-footer__col-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+/* Footer Link with Signature Yellow Hover + Star Animation */
+.sq-footer__link,
+.footer_link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: #ffffff;
+  text-decoration: none;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding-left: 24px;
+  margin-left: -24px;
+  cursor: pointer;
+  transition: color var(--sq-speed-fast) cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+/* Star Icon: hidden by default, scales, rotates and slides in on hover */
+.sq-footer__link:before,
+.footer_link:before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background-color: var(--sq-color-yellow, #ffe32e);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E %3Cpath fill='%23000' fill-rule='evenodd' d='M9 5h2v2h2v2h2v2h-2v2h-2v2H9v-2H7v-2H5V9h2V7h2V5Z' clip-rule='evenodd'/%3E %3C/svg%3E") no-repeat 50% 50%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E %3Cpath fill='%23000' fill-rule='evenodd' d='M9 5h2v2h2v2h2v2h-2v2h-2v2H9v-2H7v-2H5V9h2V7h2V5Z' clip-rule='evenodd'/%3E %3C/svg%3E") no-repeat 50% 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(-8px) rotate(60deg) scale(0.4);
+  transition: opacity 0.15s cubic-bezier(0.215, 0.61, 0.355, 1),
+              transform 0.55s cubic-bezier(0.34, 1.64, 0.64, 1);
+}
+
+.sq-footer__link-text,
+.footer_link-text {
+  display: inline-block;
+  transition: transform 0.45s cubic-bezier(0.34, 1.64, 0.64, 1);
+}
+
+/* Hover and forced state */
+.sq-footer__link:hover,
+.sq-footer__link:focus-visible,
+.sq-footer__link.is-active,
+.sq-footer__link.is-forced-hover,
+.footer_link:hover,
+.footer_link.is-active {
+  color: var(--sq-color-yellow, #ffe32e) !important;
+}
+
+.sq-footer__link:hover:before,
+.sq-footer__link:focus-visible:before,
+.sq-footer__link.is-active:before,
+.sq-footer__link.is-forced-hover:before,
+.footer_link:hover:before,
+.footer_link.is-active:before {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0) rotate(0deg) scale(1);
+}
+
+.sq-footer__link:hover .sq-footer__link-text,
+.sq-footer__link.is-forced-hover .sq-footer__link-text,
+.footer_link:hover .footer_link-text {
+  transform: translateX(4px);
+}
+
+/* External Link Arrow */
+.sq-footer__link--external:after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 10 10'%3E %3Cpath fill='%23000' d='M1.5 2V1h3v1h-3ZM1.5 8h-1V2h1v6ZM8.5 8h-7v1h7V8ZM8.5 8h1V6h-1v2ZM7.5 3V2h-1V1h3v3h-1V3h-1Z'/%3E %3Cpath fill='%23000' d='M6.5 4V3h1v1h-1ZM5.5 5V4h1v1h-1ZM5.5 5v1h-1V5h1Z'/%3E %3C/svg%3E") no-repeat 50% 50%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 10 10'%3E %3Cpath fill='%23000' d='M1.5 2V1h3v1h-3ZM1.5 8h-1V2h1v6ZM8.5 8h-7v1h7V8ZM8.5 8h1V6h-1v2ZM7.5 3V2h-1V1h3v3h-1V3h-1Z'/%3E %3Cpath fill='%23000' d='M6.5 4V3h1v1h-1ZM5.5 5V4h1v1h-1ZM5.5 5v1h-1V5h1Z'/%3E %3C/svg%3E") no-repeat 50% 50%;
+}
+
+/* Bottom Action Bar */
+.sq-footer__bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-top: 2.5rem;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.sq-footer__time-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sq-footer__digital-clock {
+  font-family: var(--sq-font-family-mono);
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.sq-footer__stars {
+  display: flex;
+  gap: 8px;
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.sq-footer__totop-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.sq-footer__meta-tag {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+.sq-footer__totop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: color var(--sq-speed-fast) ease,
+              background-color var(--sq-speed-fast) ease;
+}
+
+.sq-footer__totop-btn:hover {
+  color: var(--sq-color-yellow, #ffe32e);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* ==========================================================================
+   2. MINIMAL DEFAULT FOOTER
+   ========================================================================== */
+
+.sq-footer {
+  width: 100%;
+  padding: 2.5rem var(--sq-grid-margin) 2rem;
+  background-color: var(--color-background, var(--sq-color-cream));
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  font-family: var(--sq-font-family-mono);
+  font-size: 0.75rem;
+}
+
+.u-theme-dark .sq-footer {
+  background-color: #000000;
+  color: #ffffff;
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.sq-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1440px;
+  margin: 0 auto;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+

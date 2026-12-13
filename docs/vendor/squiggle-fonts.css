@@ -1,0 +1,21 @@
+@font-face {
+  font-family: font-narrow-semibold;
+  src: url(https://cdn.prod.website-files.com/64591e5db836f60c02bb97e9/6703bf4d529217f5dae95e4c_narrow-semibold.woff2) format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: font-mono-medium;
+  src: url(https://cdn.prod.website-files.com/64591e5db836f60c02bb97e9/6703bef6dac4a3785ced77d8_mono-medium.woff2) format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: font-normal-medium;
+  src: url(https://cdn.prod.website-files.com/64591e5db836f60c02bb97e9/6703bf364a644880b5196752_normal-medium.woff2) format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
