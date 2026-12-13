@@ -334,6 +334,41 @@ export function useStore() {
             }
           }
         }
+        // Recover any orphaned note-<id>.json files if index was clobbered to a tiny list
+        if (index.notes.length <= 2) {
+          const allDriveIds = await listAppDataNoteIds(token);
+          const missingIds = allDriveIds.filter((id) => !remoteIds.has(id));
+          if (missingIds.length > 0) {
+            const fMap = await listAppDataFileMap(token);
+            for (let i = 0; i < missingIds.length; i += 4) {
+              const batch = await Promise.all(
+                missingIds.slice(i, i + 4).map((id) => pullDriveNote(token, id, fMap.get(`note-${id}.json`) ?? null)),
+              );
+              for (const remote of batch) {
+                if (!remote) continue;
+                remoteIds.add(remote.id);
+                nextNotes.push({
+                  id: remote.id,
+                  title: remote.title,
+                  body: remote.body,
+                  tags: remote.tags ?? [],
+                  favorite: !!remote.favorite,
+                  pinned: !!remote.pinned,
+                  wide: remote.wide ?? remote.fullWidth ?? null,
+                  locked: !!remote.locked,
+                  createdAt: remote.createdAt,
+                  updatedAt: remote.updatedAt,
+                  deletedAt: remote.deletedAt ?? null,
+                });
+              }
+            }
+            driveIndexFileIdRef.current = await pushDriveIndex(
+              token,
+              { rev: Date.now(), notes: nextNotes.map(toDriveEntry), tags: index.tags ?? stateRef.current.tags ?? [] },
+              fileId,
+            );
+          }
+        }
         for (const local of stateRef.current.notes) {
           if (!remoteIds.has(local.id) && dirtyIdsRef.current.has(local.id)) {
             nextNotes.push(local);
