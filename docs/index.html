@@ -1,576 +1,180 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Noteworthy — Local-first Markdown workspace with Google Drive sync</title>
-  <style>
-    :root {
-      --bg: #111111;
-      --bg-sidebar: #171717;
-      --bg-elevated: #1e1e1e;
-      --hover: rgba(255, 255, 255, 0.05);
-      --active: rgba(255, 255, 255, 0.09);
-      --border: rgba(255, 255, 255, 0.1);
-      --border-strong: rgba(255, 255, 255, 0.2);
-      --text: #ececec;
-      --text-2: #9b9b9b;
-      --text-3: #6e6e6e;
-      --accent: #fbbf24;
-      --accent-soft: rgba(251, 191, 36, 0.12);
-      --radius: 10px;
-      --mono: ui-monospace, "SF Mono", Menlo, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
-    }
-    html[data-theme="light"] {
-      --bg: #faf9f6;
-      --bg-sidebar: #f4f2ee;
-      --bg-elevated: #ffffff;
-      --hover: rgba(0, 0, 0, 0.045);
-      --active: rgba(0, 0, 0, 0.08);
-      --border: rgba(0, 0, 0, 0.1);
-      --border-strong: rgba(0, 0, 0, 0.2);
-      --text: #0d0d0d;
-      --text-2: #5d5d5d;
-      --text-3: #8f8f8f;
-      --accent: #b45309;
-      --accent-soft: rgba(180, 83, 9, 0.1);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: 15px;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: inherit; text-decoration: none; }
-    button, input { font: inherit; color: inherit; background: none; border: 0; }
-    button { cursor: pointer; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-    code, pre { font-family: var(--mono); }
-
-    /* Sticky mini-nav */
-    .topnav {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      background: color-mix(in srgb, var(--bg) 82%, transparent);
-      border-bottom: 1px solid var(--border);
-    }
-    .topnav-inner {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: -0.02em;
-      margin-right: auto;
-    }
-    .brand img { width: 24px; height: 24px; border-radius: 6px; }
-    .nav-links { display: flex; gap: 4px; flex-wrap: wrap; }
-    .nav-link {
-      padding: 5px 10px;
-      border-radius: 9999px;
-      font-size: 13px;
-      color: var(--text-2);
-      transition: background 140ms, color 140ms;
-    }
-    .nav-link:hover { background: var(--hover); color: var(--text); }
-    .nav-link.active { background: var(--active); color: var(--text); font-weight: 600; }
-    .pill-btn {
-      padding: 5px 12px;
-      border-radius: 9999px;
-      border: 1px solid var(--border-strong);
-      font-size: 12.5px;
-      color: var(--text-2);
-      transition: background 140ms, color 140ms, border-color 140ms;
-    }
-    .pill-btn:hover { background: var(--hover); color: var(--text); }
-    .pill-btn.primary {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-      font-weight: 600;
-    }
-
-    main { max-width: 980px; margin: 0 auto; padding: 40px 20px 80px; }
-    section { padding: 44px 0; border-bottom: 1px solid var(--border); }
-    section:last-of-type { border-bottom: 0; }
-    h1 {
-      margin: 0;
-      font-size: clamp(32px, 5vw, 48px);
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-      font-weight: 700;
-    }
-    h2 {
-      margin: 0 0 8px;
-      font-size: 24px;
-      letter-spacing: -0.02em;
-      font-weight: 700;
-    }
-    .lead { margin: 14px 0 0; font-size: 16px; color: var(--text-2); max-width: 680px; }
-    .sub { margin: 0 0 22px; color: var(--text-2); font-size: 14px; }
-
-    .hero-actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-    .card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      transition: border-color 160ms, transform 160ms;
-    }
-    .card:hover, .card:focus-within { border-color: var(--border-strong); transform: translateY(-1px); }
-    .card-title { font-weight: 700; font-size: 15.5px; margin: 0 0 6px; }
-    .card-meta { font-family: var(--mono); font-size: 12px; color: var(--text-3); margin-top: 10px; }
-    .card-desc { font-size: 13.5px; color: var(--text-2); margin: 0; }
-
-    /* Step-through flow */
-    .flow-nodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    @media (max-width: 720px) { .flow-nodes { grid-template-columns: repeat(2, 1fr); } }
-    .node {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-      text-align: left;
-      transition: border-color 160ms, background 160ms;
-    }
-    .node.active { border-color: var(--accent); background: var(--accent-soft); }
-    .node .n-step { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
-    .node .n-title { font-weight: 700; font-size: 14px; margin-top: 2px; }
-    .node .n-sub { font-size: 12px; color: var(--text-2); margin-top: 2px; }
-    .flow-controls { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
-    .codebox {
-      position: relative;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.55;
-      overflow-x: auto;
-      white-space: pre-wrap;
-      background: var(--bg-sidebar);
-    }
-    .copy-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      padding: 3px 10px;
-      border-radius: 9999px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      font-family: var(--sans);
-      font-size: 11.5px;
-      color: var(--text-2);
-    }
-    .copy-btn:hover { color: var(--text); }
-
-    /* Tabs */
-    .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-    .tab-btn {
-      padding: 6px 14px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--text-2);
-    }
-    .tab-btn[aria-selected="true"] {
-      border-color: var(--border-strong);
-      background: var(--active);
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    /* Search & filter */
-    .search-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
-    .search-input {
-      flex: 1;
-      min-width: 220px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-sidebar);
-      font-size: 13.5px;
-    }
-    .empty-state {
-      padding: 24px;
-      text-align: center;
-      border: 1px dashed var(--border-strong);
-      border-radius: var(--radius);
-      color: var(--text-3);
-      font-size: 13.5px;
-    }
-
-    /* Playground */
-    .preview-note {
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 22px 24px;
-      transition: background 180ms, color 180ms, border-color 180ms, max-width 180ms;
-    }
-    .preview-note h3 { margin: 0 0 10px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-    .preview-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 2px 8px;
-      border: 1px solid currentColor;
-      border-radius: 5px;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      opacity: 0.9;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { transition: none !important; animation: none !important; }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Noteworthy is a free Markdown workspace for macOS. Write offline, find notes instantly, and sync through your own Google Drive.">
+  <meta name="theme-color" content="#111111">
+  <link rel="canonical" href="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/">
+  <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/screenshot-editor.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Noteworthy — A clearer space for your notes">
+  <meta property="og:description" content="A free local-first Markdown workspace for macOS. Your notes sync through your own Google Drive.">
+  <title>Noteworthy — A clearer space for your notes</title>
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
-  <header class="topnav">
-    <div class="topnav-inner">
-      <a class="brand" href="#top">
-        <img src="assets/logo.png" alt="Noteworthy logo" />
-        <span>Noteworthy</span>
-      </a>
-      <nav class="nav-links" aria-label="Page sections">
-        <a class="nav-link" href="#sync">Sync flow</a>
-        <a class="nav-link" href="#modes">Apps</a>
-        <a class="nav-link" href="#explorer">Modules</a>
-        <a class="nav-link" href="#terminal">Verify</a>
-        <a class="nav-link" href="#playground">Themes</a>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#top"><img src="assets/logo.png" width="34" height="34" alt=""><span>Noteworthy</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#workspace">Workspace</a>
+        <a href="#sync">Sync</a>
+        <a href="#download">Download</a>
       </nav>
-      <button id="theme-toggle" type="button" class="pill-btn" aria-label="Toggle light or dark theme">Light theme</button>
+      <a class="button button-small button-quiet nav-release" href="https://github.com/prth1234/Noteworthy/releases/tag/latest">Latest release</a>
     </div>
   </header>
 
-  <main id="top">
-    <section>
-      <h1>Your notes. Your Google Drive.<br />Instant on every Mac.</h1>
-      <p class="lead">
-        Noteworthy is a local-first Markdown workspace built with Tauri 2, React 19, and SQLite FTS5.
-        Sign in once with Google to store notes in your private Drive App Data folder while keeping a
-        fast local cache for under-1ms switching and offline edits.
-      </p>
-      <div class="hero-actions">
-        <a class="pill-btn primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg">Download Noteworthy.dmg (12.1 MB)</a>
-        <a class="pill-btn" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg">Download Noteworthy-Aer.dmg (5.78 MB)</a>
-        <a class="pill-btn" href="https://github.com/prth1234/Noteworthy">GitHub repository</a>
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="mark"></span> The Markdown workspace for Mac</p>
+          <h1 id="hero-title">A clearer space<br>for your <em>notes.</em></h1>
+          <p class="lede">Write in blocks, find anything by keyboard, and pick up on another Mac with your own Google Drive.</p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg" aria-label="Download Noteworthy for macOS">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 12.54c.03 3.03 2.66 4.04 2.69 4.05-.02.07-.42 1.44-1.38 2.86-.84 1.22-1.7 2.44-3.07 2.47-1.34.02-1.77-.79-3.31-.79s-2.02.77-3.29.81c-1.32.05-2.32-1.32-3.16-2.54-1.72-2.48-3.03-7.01-1.27-10.07a4.89 4.89 0 0 1 4.15-2.52c1.3-.02 2.52.88 3.32.88.79 0 2.28-1.09 3.85-.93.66.03 2.5.27 3.68 2-.1.06-2.2 1.28-2.17 3.78ZM14.55 5.11c.7-.86 1.17-2.04 1.04-3.22-1.01.04-2.24.67-2.97 1.52-.65.75-1.22 1.95-1.07 3.1 1.13.09 2.3-.57 3-1.4Z"/></svg>
+              Download for macOS
+            </a>
+            <a class="button button-quiet" href="#workspace">Explore the workspace</a>
+          </div>
+        </div>
+        <dl class="hero-spec">
+          <div><dt>Platform</dt><dd>macOS 11+</dd></div>
+          <div><dt>Architecture</dt><dd>Apple Silicon &amp; Intel</dd></div>
+          <div><dt>Price</dt><dd>Free download</dd></div>
+        </dl>
+      </div>
+      <figure class="hero-figure">
+        <div class="hero-stage">
+          <div class="stage-label"><span></span> Noteworthy for macOS</div>
+          <img src="assets/screenshot-editor.png" width="1024" height="670" fetchpriority="high" alt="Noteworthy in Dark Graphite with a notes sidebar, Markdown table, code block and checklist">
+        </div>
+        <figcaption><span>Noteworthy workspace</span><span>Dark Graphite</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="section wrap" id="workspace" aria-labelledby="workspace-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="mark"></span> Workspace</p>
+        <h2 id="workspace-title">From first draft to reference desk.</h2>
+        <p>Give ideas structure as you write. Find what you need later without taking your hands off the keyboard.</p>
+      </div>
+      <div class="workspace-grid">
+        <article class="feature">
+          <div class="feature-copy">
+            <h3>Build your note one block at a time</h3>
+            <p>Type <kbd>/</kbd> for tables, checklists, callouts, quotes, and code. Select across blocks to move whole sections, or lock a finished note with <kbd>⌘ E</kbd>.</p>
+          </div>
+          <div class="editor-demo" aria-label="Example Markdown note with a checklist and code">
+            <div class="demo-bar"><span>Project notes</span><span>Markdown</span></div>
+            <div class="paper">
+              <b>Ship checklist</b>
+              <div class="check"><i>✓</i> Review navigation</div>
+              <div class="check"><i></i> Publish the release</div>
+              <code><span>$</span> npm run build</code>
+            </div>
+          </div>
+        </article>
+        <article class="feature">
+          <div class="feature-copy">
+            <h3>Jump straight to the right note</h3>
+            <p>Search titles and note contents with <kbd>⌘ K</kbd>. Open quick search from anywhere on your Mac with <kbd>⌘ H</kbd> in the full workspace.</p>
+          </div>
+          <div class="search-demo">
+            <label class="demo-bar" for="demo-search"><span>Try sample search</span><kbd>⌘ K</kbd></label>
+            <input id="demo-search" type="search" autocomplete="off" placeholder="Search these example notes">
+            <ul id="demo-results" aria-label="Matching example notes" aria-live="polite">
+              <li data-content="publish build milestones"><span>Release checklist</span><small>Project</small></li>
+              <li data-content="colors typography palette"><span>Design system notes</span><small>Design</small></li>
+              <li data-content="sqlite markdown code tauri"><span>Architecture overview</span><small>Engineering</small></li>
+            </ul>
+            <p id="empty-results" hidden role="status">No example notes match.</p>
+          </div>
+        </article>
+      </div>
+      <div class="theme-card">
+        <div class="theme-copy">
+          <p class="eyebrow"><span class="mark"></span> Personalize</p>
+          <h3>Make the workspace yours.</h3>
+          <p>Choose from 16 themes. Set your type size, highlight color, note icons, and whether to show tabs.</p>
+          <div class="segmented" role="group" aria-label="Settings screenshot">
+            <button type="button" data-settings="themes" aria-pressed="true">Themes</button>
+            <button type="button" data-settings="customize" aria-pressed="false">Customize</button>
+          </div>
+        </div>
+        <img id="settings-preview" src="assets/screenshot-settings-themes.png" width="1024" height="670" loading="lazy" alt="Noteworthy settings with theme and typography controls">
       </div>
     </section>
 
-    <section id="sync">
-      <h2>How Google Drive sync works</h2>
-      <p class="sub">Step through the real read and write pipeline between the editor, SQLite cache, and Google Drive.</p>
-
-      <div class="flow-controls">
-        <button id="flow-prev" type="button" class="pill-btn">Previous</button>
-        <button id="flow-next" type="button" class="pill-btn">Next</button>
-        <button id="flow-play" type="button" class="pill-btn primary">Pause</button>
-        <span id="flow-label" class="card-meta" style="margin:0 0 0 8px;">Step 1 of 4</span>
-      </div>
-
-      <div class="flow-nodes" id="flow-nodes">
-        <button type="button" class="node active" data-step="0">
-          <div class="n-step">01 / EDITOR</div>
-          <div class="n-title">Instant switch</div>
-          <div class="n-sub">Read-only lock &amp; blocks</div>
-        </button>
-        <button type="button" class="node" data-step="1">
-          <div class="n-step">02 / SQLITE</div>
-          <div class="n-title">Local cache</div>
-          <div class="n-sub">noto.db + FTS5</div>
-        </button>
-        <button type="button" class="node" data-step="2">
-          <div class="n-step">03 / SYNC</div>
-          <div class="n-title">driveSync.ts</div>
-          <div class="n-sub">FNV-1a hash diff</div>
-        </button>
-        <button type="button" class="node" data-step="3">
-          <div class="n-step">04 / DRIVE</div>
-          <div class="n-title">appDataFolder</div>
-          <div class="n-sub">Strict ground truth</div>
-        </button>
-      </div>
-
-      <div class="codebox" id="flow-detail"></div>
-    </section>
-
-    <section id="modes">
-      <h2>Two apps, one shared library</h2>
-      <p class="sub">Switch tabs to inspect Noteworthy, Noteworthy Aer, and the shared Google Drive layer.</p>
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="noteworthy">Noteworthy (17 MB)</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="aer">Noteworthy Aer (4.5 MB)</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="sync">Shared Drive + SQLite</button>
-      </div>
-      <div id="tab-panel" class="grid-3"></div>
-    </section>
-
-    <section id="explorer">
-      <h2>Modules and commands</h2>
-      <p class="sub">Search real source modules and Makefile commands in this repository.</p>
-      <div class="search-row">
-        <input id="mod-search" class="search-input" type="search" placeholder="Filter by name, path, or command (e.g. driveSync, validate, aer)..." aria-label="Filter modules and commands" />
-        <button type="button" class="pill-btn" data-cat="all">All</button>
-        <button type="button" class="pill-btn" data-cat="module">Modules</button>
-        <button type="button" class="pill-btn" data-cat="command">Commands</button>
-      </div>
-      <div id="mod-grid" class="grid-2"></div>
-      <div id="mod-empty" class="empty-state" hidden>No matching modules or commands. Try clearing the search filter.</div>
-    </section>
-
-    <section id="terminal">
-      <h2>Validation and build simulator</h2>
-      <p class="sub">Replay the real validation and TypeScript check output from this repository.</p>
-      <div class="flow-controls">
-        <button id="term-replay" type="button" class="pill-btn primary">Replay</button>
-        <button id="term-skip" type="button" class="pill-btn">Skip to end</button>
-      </div>
-      <div class="codebox">
-        <button type="button" class="copy-btn" data-copy="make validate && make check TS=1">Copy</button>
-        <div id="term-out" style="min-height: 112px;"></div>
+    <section class="section sync-section" id="sync" aria-labelledby="sync-title">
+      <div class="wrap sync-grid">
+        <div class="section-head">
+          <p class="eyebrow"><span class="mark"></span> Local-first sync</p>
+          <h2 id="sync-title">On your Mac.<br>In your Drive.</h2>
+          <p>Open, edit, and search cached notes offline. When you reconnect, queued edits sync to your Google Drive app folder.</p>
+        </div>
+        <ol class="sync-flow">
+          <li><span class="flow-icon" aria-hidden="true">⌘</span><div><h3>Write on your Mac</h3><p>Work in the native desktop editor.</p></div></li>
+          <li><span class="flow-icon" aria-hidden="true">▤</span><div><h3>Save to local SQLite</h3><p>Cached notes and full-text search work offline.</p></div></li>
+          <li><span class="flow-icon" aria-hidden="true">△</span><div><h3>Sync to your Google Drive</h3><p>Sign in with the same Google account on another Mac to load your notes.</p></div></li>
+        </ol>
       </div>
     </section>
 
-    <section id="playground">
-      <h2>Theme and width preview</h2>
-      <p class="sub">Preview real palettes from src/index.css and editor column widths on a sample note.</p>
-      <div class="flow-controls" id="theme-pills"></div>
-      <div class="flow-controls">
-        <button type="button" class="pill-btn" data-w="560px">Narrow (560px)</button>
-        <button type="button" class="pill-btn" data-w="680px">Default (680px)</button>
-        <button type="button" class="pill-btn" data-w="100%">Wide (100%)</button>
+    <section class="section wrap" id="download" aria-labelledby="download-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="mark"></span> Downloads</p>
+        <h2 id="download-title">Two apps. One library.</h2>
+        <p>Both downloads are free and run on Apple Silicon and Intel Macs with macOS 11 or later. Use the same Google account to access your notes in either app.</p>
       </div>
-      <div id="preview-note" class="preview-note" style="max-width: 680px;">
-        <h3>Deployment checklist</h3>
-        <p style="margin:0 0 12px; opacity:0.82;">Locked reference note with an inline copy chip and Markdown shortcut.</p>
-        <span class="preview-chip">
-          <span>make install REBUILD=1 OPEN=1</span>
-        </span>
+      <div class="download-grid">
+        <article class="download-card">
+          <img src="assets/logo.png" width="58" height="58" loading="lazy" alt="">
+          <h3>Noteworthy</h3>
+          <p>The full workspace, with tabs, 16 themes, adjustable typography, and system-wide quick search.</p>
+          <a class="button button-primary" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg">Download Noteworthy</a>
+          <small>Universal DMG</small>
+        </article>
+        <article class="download-card">
+          <img src="assets/logo-aer.png" width="58" height="58" loading="lazy" alt="">
+          <h3>Noteworthy Aer</h3>
+          <p>The lightweight companion, with the same block editor and synced notes in a smaller app.</p>
+          <a class="button button-quiet" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg">Download Aer</a>
+          <small>Universal DMG</small>
+        </article>
+      </div>
+      <div class="release-line"><span>Both apps check for updates automatically and offer installation in the app.</span><a href="https://github.com/prth1234/Noteworthy/releases/tag/latest">View release details</a></div>
+    </section>
+
+    <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="mark"></span> Help</p>
+        <h2 id="faq-title">Before you install.</h2>
+      </div>
+      <div class="faq-list">
+        <details><summary>How do I install Noteworthy?</summary><p>Download the DMG, open it, and drag the app into Applications. Open Noteworthy and sign in with Google to sync your notes.</p></details>
+        <details><summary>Can I work offline?</summary><p>Yes. Once your notes are cached, you can open, search, and edit them offline. Changes queue on your Mac and sync when your connection returns.</p></details>
+        <details><summary>Where does Noteworthy store my notes?</summary><p>Noteworthy keeps a local SQLite cache on your Mac and syncs to private app data in your Google Drive. The app data sits outside your regular Drive file list.</p></details>
+        <details><summary>What’s the difference between Noteworthy and Aer?</summary><p>Noteworthy has the full workspace controls, including tabs, themes, and global quick search. Aer keeps the editor and shared sync in a smaller desktop app.</p></details>
       </div>
     </section>
   </main>
 
-  <script>
-    (function () {
-      const root = document.documentElement;
-      const toggleBtn = document.getElementById("theme-toggle");
-      const sysLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-      function setTheme(t) {
-        root.setAttribute("data-theme", t);
-        toggleBtn.textContent = t === "dark" ? "Light theme" : "Dark theme";
-      }
-      setTheme(sysLight ? "light" : "dark");
-      toggleBtn.addEventListener("click", () => {
-        setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
-      });
-
-      // Step-through flow
-      const steps = [
-        {
-          label: "Step 1 of 4 — Editor UI",
-          code: "// Clicking a note updates activeId immediately (<1ms).\n// If note.pendingRemote is true, Editor shows a minimal 'Loading...'\n// shell while hydrateRemoteNote(id) fetches note-<id>.json.\n// Cmd+E toggles note.locked to freeze edits while keeping copy chips active."
-        },
-        {
-          label: "Step 2 of 4 — Local SQLite cache (noto.db)",
-          code: "CREATE TABLE IF NOT EXISTS notes(\n  id TEXT PRIMARY KEY, title TEXT, body_md TEXT,\n  tags TEXT, favorite INTEGER, pinned INTEGER,\n  wide INTEGER, locked INTEGER, updated_at INTEGER\n);\n-- Mirrored after 220ms; powers instant Cmd+K FTS5 search."
-        },
-        {
-          label: "Step 3 of 4 — driveSync.ts (PKCE OAuth + Hash Diff)",
-          code: "// Tokens live in shared com.noto.notes/google_auth.json\n// noteContentHash(title, body) computes deterministic 64-bit FNV-1a hex.\n// Only notes whose hash differs from noteworthy-index.json are fetched or pushed."
-        },
-        {
-          label: "Step 4 of 4 — Google Drive appDataFolder (Ground truth)",
-          code: "noteworthy-index.json   ->  { rev, notes: [{ id, title, updatedAt, hash, locked }], tags }\nnote-<id>.json          ->  { id, title, body, updatedAt, pinned, favorite, locked }\n// New Macs start strictly from Drive; local seed notes never overwrite Drive."
-        }
-      ];
-      let curStep = 0;
-      let playing = true;
-      const flowNodes = Array.from(document.querySelectorAll("#flow-nodes .node"));
-      const flowDetail = document.getElementById("flow-detail");
-      const flowLabel = document.getElementById("flow-label");
-      const playBtn = document.getElementById("flow-play");
-
-      function renderStep(i) {
-        curStep = (i + steps.length) % steps.length;
-        flowNodes.forEach((n, idx) => n.classList.toggle("active", idx === curStep));
-        flowLabel.textContent = steps[curStep].label;
-        flowDetail.textContent = steps[curStep].code;
-      }
-      renderStep(0);
-      let timer = setInterval(() => { if (playing) renderStep(curStep + 1); }, 4200);
-      flowNodes.forEach((n) => n.addEventListener("click", () => { playing = false; playBtn.textContent = "Play"; renderStep(Number(n.dataset.step)); }));
-      document.getElementById("flow-prev").addEventListener("click", () => { playing = false; playBtn.textContent = "Play"; renderStep(curStep - 1); });
-      document.getElementById("flow-next").addEventListener("click", () => { playing = false; playBtn.textContent = "Play"; renderStep(curStep + 1); });
-      playBtn.addEventListener("click", () => { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play"; });
-      document.addEventListener("keydown", (e) => {
-        if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-        if (e.key === "ArrowRight") renderStep(curStep + 1);
-        if (e.key === "ArrowLeft") renderStep(curStep - 1);
-      });
-
-      // Tabs with hash
-      const tabData = {
-        noteworthy: [
-          { title: "React 19 + @openai/apps-sdk-ui", desc: "16 curated themes, optional tabs bar, configurable heading and body font sizes, custom link icon picker.", meta: "src/App.tsx" },
-          { title: "17 MB universal .app", desc: "12.1 MB universal .dmg download supporting both Apple Silicon and Intel Macs.", meta: "Noteworthy.dmg" },
-          { title: "Cmd+H global quick search", desc: "System-wide hotkey registered in Rust to open search from any macOS window.", meta: "src-tauri/src/main.rs" }
-        ],
-        aer: [
-          { title: "Preact + zero UI bloat", desc: "128 KB frontend bundle (86.1% lighter) with fast startup and minimal memory footprint.", meta: "aer/src/App.tsx" },
-          { title: "4.5 MB .app (73.5% smaller)", desc: "5.78 MB universal .dmg download with resizable sidebar, zoom (Cmd+/Cmd-), and lock mode.", meta: "Noteworthy-Aer.dmg" },
-          { title: "Exact feature parity core", desc: "Rich contentEditable table cells, copy chips, block menu, slash commands, and note-wide Cmd+Z undo.", meta: "aer/src/Editor.tsx" }
-        ],
-        sync: [
-          { title: "Shared google_auth.json", desc: "Sign in once in either app; tokens persist in ~/Library/Application Support/com.noto.notes/.", meta: "src-tauri/src/google_auth.rs" },
-          { title: "Shared noto.db SQLite cache", desc: "Both apps read and write the exact same SQLite database and refresh on window focus.", meta: "src/lib/store.ts" },
-          { title: "Drive appDataFolder", desc: "Private hidden Drive folder keeps your main Drive clean while syncing across Macs.", meta: "src/lib/driveSync.ts" }
-        ]
-      };
-      const tabPanel = document.getElementById("tab-panel");
-      const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
-      function setTab(name) {
-        if (!tabData[name]) name = "noteworthy";
-        tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-        tabPanel.innerHTML = tabData[name].map((c) =>
-          `<div class="card"><h3 class="card-title">${c.title}</h3><p class="card-desc">${c.desc}</p><div class="card-meta">${c.meta}</div></div>`
-        ).join("");
-        history.replaceState(null, "", "#tab-" + name);
-      }
-      tabBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
-      const hashTab = location.hash.startsWith("#tab-") ? location.hash.slice(5) : "noteworthy";
-      setTab(hashTab);
-
-      // Module & command search
-      const items = [
-        { cat: "module", title: "src/lib/blocks.ts", desc: "Block model <-> Markdown serializer, table parser, and bookmark enhancer." },
-        { cat: "module", title: "src/lib/driveSync.ts", desc: "Google PKCE OAuth 2.0, token refresh, and appDataFolder 2-tier sync." },
-        { cat: "module", title: "src/lib/store.ts", desc: "SQLite cache, FTS5 search, Drive ground-truth sync, and undo history." },
-        { cat: "module", title: "src/components/Editor.tsx", desc: "Block editor, rich contentEditable table cells, copy chips, and Cmd+E lock." },
-        { cat: "module", title: "aer/", desc: "Noteworthy Aer lightweight Preact + Tauri companion sharing noto.db and Google auth." },
-        { cat: "command", title: "make dev", desc: "Run Noteworthy in Tauri desktop development mode.", cmd: "make dev" },
-        { cat: "command", title: "make validate && make check TS=1", desc: "Run the 155-check validation suite and TypeScript typecheck.", cmd: "make validate && make check TS=1" },
-        { cat: "command", title: "make install REBUILD=1 OPEN=1", desc: "Build, install /Applications/Noteworthy.app, and launch it.", cmd: "make install REBUILD=1 OPEN=1" },
-        { cat: "command", title: "cd aer && make install REBUILD=1 OPEN=1", desc: "Build, install /Applications/Noteworthy Aer.app, and launch it.", cmd: "cd aer && make install REBUILD=1 OPEN=1" }
-      ];
-      let catFilter = "all";
-      const modGrid = document.getElementById("mod-grid");
-      const modEmpty = document.getElementById("mod-empty");
-      const modSearch = document.getElementById("mod-search");
-
-      function renderMods() {
-        const q = modSearch.value.trim().toLowerCase();
-        const filtered = items.filter((it) =>
-          (catFilter === "all" || it.cat === catFilter) &&
-          (!q || it.title.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q))
-        );
-        modEmpty.hidden = filtered.length > 0;
-        modGrid.innerHTML = filtered.map((it) => `
-          <div class="card">
-            <h3 class="card-title">${it.title}</h3>
-            <p class="card-desc">${it.desc}</p>
-            ${it.cmd ? `<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><code style="font-size:12px;color:var(--text-3);">${it.cmd}</code><button type="button" class="pill-btn" data-copy="${it.cmd}">Copy</button></div>` : `<div class="card-meta">${it.cat}</div>`}
-          </div>
-        `).join("");
-      }
-      modSearch.addEventListener("input", renderMods);
-      document.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { catFilter = b.dataset.cat; renderMods(); }));
-      renderMods();
-
-      // Copy buttons
-      document.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-copy]");
-        if (!btn) return;
-        const val = btn.getAttribute("data-copy");
-        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
-        const orig = btn.textContent;
-        btn.textContent = "Copied";
-        setTimeout(() => { btn.textContent = orig; }, 1200);
-      });
-
-      // Terminal simulator
-      const termLines = [
-        "$ make validate && make check TS=1",
-        "Running validation suite...",
-        "155 passed, 0 failed",
-        "Validation passed!",
-        "Checking TypeScript (tsc --noEmit)...",
-        "TypeScript OK"
-      ];
-      const termOut = document.getElementById("term-out");
-      let termIdx = 0;
-      let termTimer = null;
-      function runTerm() {
-        clearInterval(termTimer);
-        termIdx = 0;
-        termOut.textContent = "";
-        termTimer = setInterval(() => {
-          if (termIdx >= termLines.length) { clearInterval(termTimer); return; }
-          termOut.textContent += (termIdx ? "\n" : "") + termLines[termIdx++];
-        }, 420);
-      }
-      document.getElementById("term-replay").addEventListener("click", runTerm);
-      document.getElementById("term-skip").addEventListener("click", () => {
-        clearInterval(termTimer);
-        termOut.textContent = termLines.join("\n");
-      });
-      runTerm();
-
-      // Theme playground (real tokens from src/index.css)
-      const themes = [
-        { id: "dark-graphite", label: "Dark Graphite", bg: "#111111", fg: "#ececec", bd: "rgba(255,255,255,0.14)" },
-        { id: "light-graphite", label: "Light Graphite", bg: "#faf9f6", fg: "#0d0d0d", bd: "rgba(0,0,0,0.14)" },
-        { id: "midnight", label: "Midnight", bg: "#151c28", fg: "#ececec", bd: "rgba(255,255,255,0.14)" },
-        { id: "sepia", label: "Sepia", bg: "#f4ecdc", fg: "#3d2e1e", bd: "rgba(61,46,30,0.2)" },
-        { id: "nord-dark", label: "Nord Dark", bg: "#2e3440", fg: "#ececec", bd: "rgba(255,255,255,0.16)" }
-      ];
-      const preview = document.getElementById("preview-note");
-      const themePills = document.getElementById("theme-pills");
-      themePills.innerHTML = themes.map((t, i) => `<button type="button" class="pill-btn${i === 0 ? " primary" : ""}" data-tid="${t.id}">${t.label}</button>`).join("");
-      themePills.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-tid]");
-        if (!b) return;
-        const t = themes.find((x) => x.id === b.dataset.tid);
-        if (!t) return;
-        themePills.querySelectorAll("button").forEach((x) => x.classList.toggle("primary", x === b));
-        preview.style.background = t.bg;
-        preview.style.color = t.fg;
-        preview.style.borderColor = t.bd;
-      });
-      document.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => {
-        preview.style.maxWidth = b.dataset.w;
-      }));
-
-      // Sticky nav active highlight
-      const navLinks = Array.from(document.querySelectorAll(".nav-link"));
-      const sections = navLinks.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
-      const obs = new IntersectionObserver((entries) => {
-        entries.forEach((en) => {
-          if (!en.isIntersecting) return;
-          navLinks.forEach((l) => l.classList.toggle("active", l.getAttribute("href") === "#" + en.target.id));
-        });
-      }, { rootMargin: "-30% 0px -60% 0px" });
-      sections.forEach((s) => obs.observe(s));
-    })();
-  </script>
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand" href="#top"><img src="assets/logo.png" width="30" height="30" alt=""><span>Noteworthy</span></a>
+      <nav aria-label="Footer navigation">
+        <a href="https://github.com/prth1234/Noteworthy">GitHub</a>
+        <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest">Releases</a>
+        <a href="https://github.com/prth1234/Noteworthy/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>

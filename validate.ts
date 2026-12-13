@@ -10,6 +10,7 @@ import {
   clearSyncEntries, enqueueSyncEntries, loadSyncQueueSqlite, markSyncEntriesFailed,
   upsertSyncQueueSqlite, type SyncQueueEntry, type SyncQueueMap,
 } from "./src/lib/syncQueue";
+import { scoreNoteSearch } from "./src/lib/search";
 
 let pass = 0, fail = 0;
 function eq(name: string, a: unknown, b: unknown) {
@@ -290,6 +291,34 @@ eq("shortcuts-all", SHORTCUTS.length >= 15, true);
   eq("syncq-delete-resets-retry", q.get("n2")?.retryCount, 0);
 
   // SQLite mock round-trip: survives restart
+// 15. Search ranking (exact word / prefix / acronym beats scattered fuzzy & body)
+{
+  const qa = { id: "qa", title: "QA Tracker (Backup)", bodyText: "cc account details", tagNames: [], updatedAt: 900 };
+  const cc = { id: "cc", title: "CREDIT CARD + CC+", bodyText: "card numbers", tagNames: [], updatedAt: 100 };
+  const patchPrompt = { id: "pp", title: "Prompt to avoid PATCH DRIVEN Development", bodyText: "matrix notes", tagNames: [], updatedAt: 900 };
+  const infraMatrix = { id: "im", title: "Multi Region Infrastructure Matrix", bodyText: "regions", tagNames: [], updatedAt: 100 };
+  const tataNote = { id: "tt", title: "Tata Employee Code", bodyText: "123", tagNames: [], updatedAt: 100 };
+
+  const ccHits = [qa, cc]
+    .map((n) => ({ id: n.id, hit: scoreNoteSearch(n, "Cc") }))
+    .filter((x) => x.hit)
+    .sort((a, b) => a.hit!.score - b.hit!.score);
+  eq("search-cc-top", ccHits[0]?.id, "cc");
+
+  const matriHits = [patchPrompt, infraMatrix]
+    .map((n) => ({ id: n.id, hit: scoreNoteSearch(n, "matri") }))
+    .filter((x) => x.hit)
+    .sort((a, b) => a.hit!.score - b.hit!.score);
+  eq("search-matri-top", matriHits[0]?.id, "im");
+
+  const tataHits = [infraMatrix, tataNote]
+    .map((n) => ({ id: n.id, hit: scoreNoteSearch({ ...infraMatrix, bodyText: "tata" }, "tata") ? n : n }))
+    .map((n) => ({ id: n.id, hit: scoreNoteSearch(n.id === "im" ? { ...infraMatrix, bodyText: "tata" } : tataNote, "tata") }))
+    .filter((x) => x.hit)
+    .sort((a, b) => a.hit!.score - b.hit!.score);
+  eq("search-tata-top", tataHits[0]?.id, "tt");
+}
+
 async function main() {
   const sqliteRows = new Map<string, { note_id: string; op: string; updated_at: number; retry_count: number; last_error: string | null }>();
   const mockDb = {

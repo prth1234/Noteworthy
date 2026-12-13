@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
+import { scoreNoteSearch } from "./lib/search";
 import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
@@ -93,34 +94,28 @@ export function App() {
         score: 0,
       }));
     }
-    const q = raw.toLowerCase();
-    const terms = q.split(/\s+/).filter(Boolean);
     const out: { note: (typeof store.notes)[number]; snippet: string; matchTerm: string; score: number }[] = [];
     for (const n of store.notes) {
-      const titleLow = n.title.toLowerCase();
-      const bodyClean = n.body.replace(/\s+/g, " ").trim();
-      const bodyLow = bodyClean.toLowerCase();
       const tagNames = n.tags
         .map((tid) => store.tags.find((t) => t.id === tid)?.name ?? "")
         .filter(Boolean);
-      const tagLow = tagNames.join(" ").toLowerCase();
-      const combined = `${titleLow} ${bodyLow} ${tagLow}`;
-      if (!terms.every((t) => combined.includes(t))) continue;
-
-      const titleHit = titleLow.includes(q) || terms.every((t) => titleLow.includes(t));
-      const hitTerm = terms.find((t) => bodyLow.includes(t)) ?? "";
-      const li = hitTerm ? bodyLow.indexOf(hitTerm) : -1;
-      let snippet = "";
-      if (li >= 0) {
-        const start = Math.max(0, li - 28);
-        const end = Math.min(bodyClean.length, li + 82);
-        snippet = `${start > 0 ? "…" : ""}${bodyClean.slice(start, end)}${end < bodyClean.length ? "…" : ""}`;
+      const hit = scoreNoteSearch(
+        {
+          id: n.id,
+          title: n.title,
+          bodyText: n.body,
+          tagNames,
+          updatedAt: n.updatedAt,
+          pinned: n.pinned,
+          favorite: n.favorite,
+        },
+        raw,
+      );
+      if (hit) {
+        out.push({ note: n, snippet: hit.snippet, matchTerm: hit.matchTerm, score: hit.score });
       }
-      const score = titleLow.startsWith(q) ? 0 : titleHit ? 1 : 2;
-      out.push({ note: n, snippet, matchTerm: hitTerm, score });
-      if (out.length >= 25) break;
     }
-    return out.sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt);
+    return out.sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt).slice(0, 25);
   }, [store.notes, store.tags, palQ]);
 
   const handleNew = () => {

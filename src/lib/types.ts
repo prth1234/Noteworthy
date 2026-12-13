@@ -104,6 +104,10 @@ export interface Settings {
   selectionColor: string;
   selectionOpacity: number;
   selectionRadius: "none" | "md" | "lg";
+  /** Optional sidebar heading customization (defaults to "Noteworthy", no icon, theme text color). */
+  appTitle?: string;
+  appTitleIcon?: string;
+  appTitleColor?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -137,4 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   selectionColor: "default",
   selectionOpacity: 14,
   selectionRadius: "md",
+  appTitle: "",
+  appTitleIcon: "",
+  appTitleColor: "",
 };

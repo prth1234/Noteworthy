@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
+import { scoreNoteSearch } from "@/lib/search";
 import type { Note, Tag } from "@/lib/types";
-import { cn, fuzzyMatch } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface PanelProps {
   notes: Note[];
@@ -25,18 +26,26 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
     if (!query) return notes.slice(0, 8).map((n) => ({ note: n, score: 0, snippet: "" }));
     const out: { note: Note; score: number; snippet: string }[] = [];
     for (const n of notes) {
-      const titleHit = fuzzyMatch(n.title, query);
       const tagNames = (n.tags ?? []).map((t) => tagDisplayName(t, tags));
-      const tagHit = tagNames.some((t) => fuzzyMatch(t, query));
-      const body = n.blocks.map((b) => b.text).join(" ");
-      const li = body.toLowerCase().indexOf(query.toLowerCase());
-      if (titleHit || tagHit || li >= 0) {
-        const snippet = li >= 0 ? body.slice(Math.max(0, li - 40), li + 90).trim() : "";
-        out.push({ note: n, score: n.title.toLowerCase().startsWith(query.toLowerCase()) ? 0 : titleHit ? 1 : 2, snippet });
+      const hit = scoreNoteSearch(
+        {
+          id: n.id,
+          title: n.title,
+          bodyText: n.blocks.map((b) => b.text).join(" "),
+          tagNames,
+          updatedAt: n.updatedAt,
+          pinned: n.pinned,
+          favorite: n.favorite,
+        },
+        query,
+      );
+      if (hit) {
+        out.push({ note: n, score: hit.score, snippet: hit.snippet });
       }
-      if (out.length >= 25) break;
     }
-    return out.sort((a, b) => a.score - b.score);
+    return out
+      .sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt)
+      .slice(0, 25);
   }, [notes, q, tags]);
 
   const totalItems = (trimmed ? 0 : 1) + results.length;

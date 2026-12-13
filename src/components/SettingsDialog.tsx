@@ -58,7 +58,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
   {
     label: "App",
     items: [
-      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale" },
+      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color" },
       { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
       { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
       { id: "Keyboard", label: "Keyboard", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
@@ -311,6 +311,86 @@ export function SettingsDialog(p: Props) {
                   description="Display open notes as tabs in the top bar. Turn off to open one note at a time."
                 >
                   <Switch checked={s.showTabs} onCheckedChange={(v) => set({ showTabs: v })} />
+                </Row>
+                <Row
+                  label="App heading"
+                  description="Customize the sidebar title, optional icon, and color."
+                  stack
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-56">
+                        <Input
+                          size="sm"
+                          value={s.appTitle ?? ""}
+                          placeholder="Noteworthy"
+                          onChange={(e) => set({ appTitle: e.target.value })}
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {[
+                          { value: "", label: "Default" },
+                          { value: "#ffffff", label: "White" },
+                          { value: "#94a3b8", label: "Slate" },
+                          { value: "#60a5fa", label: "Blue" },
+                          { value: "#34d399", label: "Emerald" },
+                          { value: "#fbbf24", label: "Amber" },
+                          { value: "#f87171", label: "Coral" },
+                          { value: "#c084fc", label: "Violet" },
+                        ].map((c) => {
+                          const active = (s.appTitleColor ?? "") === c.value;
+                          return (
+                            <button
+                              key={c.label}
+                              type="button"
+                              title={c.label}
+                              aria-label={`Heading color: ${c.label}`}
+                              onClick={() => set({ appTitleColor: c.value })}
+                              className={cn(
+                                "flex h-5 w-5 items-center justify-center rounded-full border transition-transform hover:scale-110",
+                                active ? "border-[var(--noto-text)] ring-1 ring-[var(--noto-text)]" : "border-[var(--noto-border-strong)]",
+                              )}
+                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => set({ appTitleIcon: "" })}
+                        className={cn(
+                          "rounded-md border px-2 py-1 text-[11px] transition-colors",
+                          !(s.appTitleIcon ?? "")
+                            ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                            : "border-[var(--noto-border)] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]",
+                        )}
+                      >
+                        No icon
+                      </button>
+                      {NOTE_ICONS.map((ic) => {
+                        const active = (s.appTitleIcon ?? "") === ic.id;
+                        return (
+                          <button
+                            key={ic.id}
+                            type="button"
+                            title={ic.label}
+                            aria-label={`Heading icon: ${ic.label}`}
+                            onClick={() => set({ appTitleIcon: ic.id })}
+                            className={cn(
+                              "flex h-7 w-7 items-center justify-center rounded-md border transition-colors",
+                              active
+                                ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                : "border-[var(--noto-border)] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]",
+                            )}
+                          >
+                            <NoteIcon id={ic.id} className="h-3.5 w-3.5" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </Row>
                 <div className="py-3.5">
                   <div className="mb-2.5 flex items-center justify-between gap-4">

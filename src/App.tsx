@@ -13,7 +13,7 @@ import { GrCommand } from "react-icons/gr";
 import { useStore } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
-import { tabIconId } from "@/lib/noteIcons";
+import { NoteIcon, tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
@@ -469,8 +469,12 @@ export default function App() {
         </div>
         {sidebarOpen && (
           <div className="flex items-center justify-between px-4 pb-3 pt-1.5 select-none">
-            <span className="text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]">
-              Noteworthy
+            <span
+              className="inline-flex min-w-0 items-center gap-2 text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]"
+              style={settings.appTitleColor ? { color: settings.appTitleColor } : undefined}
+            >
+              {settings.appTitleIcon ? <NoteIcon id={settings.appTitleIcon} className="h-5 w-5 shrink-0" /> : null}
+              <span className="truncate">{settings.appTitle?.trim() || "Noteworthy"}</span>
             </span>
           </div>
         )}
