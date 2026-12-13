@@ -10,6 +10,11 @@ import {
 export function App() {
   const store = useStore();
   const [sbOpen, setSbOpen] = useState(true);
+  const [sbWidth, setSbWidth] = useState(() => {
+    const v = Number(localStorage.getItem("noto.lite.sbWidth"));
+    return v >= 200 && v <= 360 ? v : 264;
+  });
+  const [sbResizing, setSbResizing] = useState(false);
   const [zoom, setZoom] = useState(() => {
     const v = Number(localStorage.getItem("noto.lite.zoom"));
     return v >= 0.75 && v <= 1.5 ? v : 1;
@@ -233,7 +238,7 @@ export function App() {
   return (
     <div class={`shell ${sbOpen ? "" : "collapsed"} ${effectiveWide ? "wide" : ""}`}>
       {/* Sidebar */}
-      <aside class="sidebar">
+      <aside class={`sidebar${sbResizing ? " resizing" : ""}`} style={{ width: sbOpen ? sbWidth : 0 }}>
         <div class="sb-top" data-tauri-drag-region>
           <span class="traffic-pad" data-tauri-drag-region />
           <button type="button" class="icon-btn" title="Hide sidebar (⌘B)" onClick={() => setSbOpen(false)}>
@@ -409,6 +414,30 @@ export function App() {
           </button>
           <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
         </div>
+        <div
+          class="sb-resize"
+          role="separator"
+          aria-orientation="vertical"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setSbResizing(true);
+            const startX = e.clientX;
+            const startW = sbWidth;
+            let latest = startW;
+            const onMove = (ev: MouseEvent) => {
+              latest = Math.min(360, Math.max(200, startW + (ev.clientX - startX)));
+              setSbWidth(latest);
+            };
+            const onUp = () => {
+              setSbResizing(false);
+              try { localStorage.setItem("noto.lite.sbWidth", String(latest)); } catch { /* quota */ }
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+            };
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          }}
+        />
       </aside>
 
       {/* Main canvas */}
