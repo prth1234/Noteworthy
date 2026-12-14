@@ -155,6 +155,10 @@ export function SettingsDialog(p: Props) {
 
   useEffect(() => {
     if (!recording) return;
+    if (!p.open) {
+      setRecording(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();

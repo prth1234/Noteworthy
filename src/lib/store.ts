@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { activeNoteAfterRefresh } from "./noteHistory";
 import type { Folder, Note, Settings, Tag } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { welcomeNote } from "./blocks";
@@ -596,8 +597,7 @@ export function useStore() {
           const nextTags = index.tags && !syncQueueRef.current.has("__index__")
             ? index.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }))
             : p.tags;
-          const activeValid = p.activeId && mergedNotes.some((n) => n.id === p.activeId && !n.deletedAt);
-          const nextActive = activeValid ? p.activeId : (mergedNotes.find((n) => !n.deletedAt)?.id ?? null);
+          const nextActive = activeNoteAfterRefresh(p, mergedNotes);
           return {
             ...p,
             notes: mergedNotes,
@@ -638,8 +638,10 @@ export function useStore() {
               recovered.push(local);
             }
           }
-          const nextActive = recovered.find((n) => !n.deletedAt)?.id ?? null;
-          setPersisted((p) => ({ ...p, notes: recovered, activeId: nextActive, openTabs: nextActive ? [nextActive] : [] }));
+          setPersisted((p) => {
+            const nextActive = activeNoteAfterRefresh(p, recovered);
+            return { ...p, notes: recovered, activeId: nextActive, openTabs: nextActive ? [nextActive] : [] };
+          });
           driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: recovered.map(toDriveEntry), tags: stateRef.current.tags ?? [] }, null);
         } else if (!fileId && stateRef.current.notes.length <= 1 && syncQueueRef.current.size === 0) {
           // Brand-new Google Drive user with no pending local changes: Drive starts empty as ground truth

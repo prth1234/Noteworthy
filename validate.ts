@@ -11,6 +11,7 @@ import {
   upsertSyncQueueSqlite, type SyncQueueEntry, type SyncQueueMap,
 } from "./src/lib/syncQueue";
 import { scoreNoteSearch } from "./src/lib/search";
+import { activeNoteAfterRefresh, adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit } from "./src/lib/noteHistory";
 
 let pass = 0, fail = 0;
 function eq(name: string, a: unknown, b: unknown) {
@@ -224,6 +225,31 @@ eq("default-theme", THEMES[0].id, "light-graphite");
 eq("default-font", FONTS[0].name, "System (SF Pro)");
 eq("shortcuts-h1", SHORTCUTS.some((s) => s.id === "h1"), true);
 eq("shortcuts-all", SHORTCUTS.length >= 15, true);
+
+{
+  const account = "account";
+  const notes = ["first", "second", "third", "fourth"].map((id) => ({ id }));
+  let history = recordNoteVisit(EMPTY_NOTE_HISTORY, account, "first");
+  eq("history-first-back-is-empty", adjacentNoteVisit(history, -1, notes), { index: -1, noteId: null });
+  history = recordNoteVisit({ ...history, index: -1 }, account, null);
+  eq("history-no-back-from-empty", adjacentNoteVisit(history, -1, notes), null);
+  eq("history-forward-from-empty", adjacentNoteVisit(history, 1, notes), { index: 0, noteId: "first" });
+  history = recordNoteVisit({ ...history, index: 0 }, account, "first");
+  history = recordNoteVisit(history, account, "second");
+  history = recordNoteVisit(history, account, "third");
+  eq("history-skip-deleted", adjacentNoteVisit(history, -1, notes.filter((note) => note.id !== "second")),
+    { index: 0, noteId: "first" });
+  history = recordNoteVisit({ ...history, index: 1 }, account, "second");
+  eq("history-back-keeps-forward", adjacentNoteVisit(history, 1, notes), { index: 2, noteId: "third" });
+  history = recordNoteVisit(history, account, "fourth");
+  eq("history-new-visit-branches", history.visits, ["first", "second", "fourth"]);
+  eq("history-reset-on-account-change", recordNoteVisit(history, "other-account", "third").visits, ["third"]);
+  eq("history-clear-on-sign-out", recordNoteVisit(history, null, "fourth"), EMPTY_NOTE_HISTORY);
+  for (let i = 0; i < 50; i++) history = recordNoteVisit(history, account, String(i));
+  eq("history-bounded", history.visits, Array.from({ length: 20 }, (_, i) => String(i + 30)));
+  eq("history-refresh-keeps-empty-view", activeNoteAfterRefresh({ notes, activeId: null }, notes), null);
+  eq("history-refresh-uses-startup-default", activeNoteAfterRefresh({ notes: [], activeId: null }, notes), "first");
+}
 
 // 7. Prevent duplicate empty notes (no empties, one empty, many empties, rapid presses)
 {

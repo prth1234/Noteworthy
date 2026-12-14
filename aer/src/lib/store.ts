@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { activeNoteAfterRefresh } from "../../../src/lib/noteHistory";
 import { blocksToMarkdown, markdownToBlocks, resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
   DriveUpdateError, clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
@@ -162,7 +163,9 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
       }
     }
     const activeSet = new Set(notes.filter((n) => !n.deletedAt).map((n) => n.id));
-    if (!activeId || !activeSet.has(activeId)) activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
+    if (activeId ? !activeSet.has(activeId) : !preserveSelection) {
+      activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
+    }
     return { notes, tags, activeId, defaultNoteIcon };
   } catch {
     return null;
@@ -586,8 +589,7 @@ export function useStore() {
             }
           }
           const nextTags = index.tags && !syncQueueRef.current.has("__index__") ? index.tags : p.tags;
-          const activeValid = p.activeId && mergedNotes.some((n) => n.id === p.activeId && !n.deletedAt);
-          const nextActive = activeValid ? p.activeId : (mergedNotes.find((n) => !n.deletedAt)?.id ?? null);
+          const nextActive = activeNoteAfterRefresh(p, mergedNotes);
           return { ...p, notes: mergedNotes, tags: nextTags, activeId: nextActive };
         });
       } else {
@@ -620,8 +622,7 @@ export function useStore() {
               recovered.push(local);
             }
           }
-          const nextActive = recovered.find((n) => !n.deletedAt)?.id ?? null;
-          setData((p) => ({ ...p, notes: recovered, activeId: nextActive }));
+          setData((p) => ({ ...p, notes: recovered, activeId: activeNoteAfterRefresh(p, recovered) }));
           driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: recovered.map(toDriveEntry), tags: stateRef.current.tags ?? [] }, null);
         } else if (!fileId && stateRef.current.notes.length <= 1 && syncQueueRef.current.size === 0) {
           setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));
@@ -980,7 +981,7 @@ export function useStore() {
   }, [markDirty]);
 
   const cutoff = Date.now() - TRASH_TTL_MS;
-  const activeNotes = data.notes.filter((n) => !n.deletedAt);
+  const activeNotes = useMemo(() => data.notes.filter((n) => !n.deletedAt), [data.notes]);
   const trashedNotes = data.notes
     .filter((n) => !!n.deletedAt && n.deletedAt > cutoff)
     .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));

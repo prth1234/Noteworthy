@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
-  Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
+  Check, ChevronLeft, ChevronRight, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
   Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -13,6 +13,7 @@ import { GrCommand } from "react-icons/gr";
 import { useStore } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
+import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "@/lib/noteHistory";
 import { NoteIcon, tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
@@ -51,8 +52,7 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem("noto.sbWidth", String(sidebarWidth)); } catch { /* quota */ }
   }, [sidebarWidth]);
-  const [palette, setPalette] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState<"search" | "settings" | null>(null);
   const [zoomHud, setZoomHud] = useState<number | null>(null);
   const zoomTimer = useRef<number | null>(null);
   const showZoomHud = useCallback((scale: number) => {
@@ -78,7 +78,7 @@ export default function App() {
 
   const openCheckUpdates = useCallback(() => {
     setSettingsSection("About");
-    setSettingsOpen(true);
+    setActiveModal("settings");
     void updater.checkNow(false);
   }, [updater]);
 
@@ -219,7 +219,7 @@ export default function App() {
     (async () => {
       try {
         const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen("noto:quick-open", () => setPalette(true));
+        unlisten = await listen("noto:quick-open", () => setActiveModal("search"));
       } catch { /* noop */ }
     })();
     return () => unlisten?.();
@@ -234,6 +234,30 @@ export default function App() {
       activeId: id,
     }));
   }, [store, settings.showTabs]);
+
+  const historyAccount = store.auth?.accessToken ? store.auth.email : null;
+  const historyNoteId = store.activeNote?.id ?? null;
+  const [noteHistory, setNoteHistory] = useState(EMPTY_NOTE_HISTORY);
+  useLayoutEffect(() => {
+    setNoteHistory((history) => recordNoteVisit(history, historyAccount, historyNoteId));
+  }, [historyAccount, historyNoteId]);
+  const historyReady = historyAccount !== null && noteHistory.account === historyAccount;
+  const previousVisit = useMemo(
+    () => historyReady ? adjacentNoteVisit(noteHistory, -1, store.notes) : null,
+    [historyReady, noteHistory, store.notes],
+  );
+  const nextVisit = useMemo(
+    () => historyReady ? adjacentNoteVisit(noteHistory, 1, store.notes) : null,
+    [historyReady, noteHistory, store.notes],
+  );
+
+  const navigateHistory = useCallback((visit: NoteVisit | null) => {
+    if (!visit) return;
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    setNoteHistory((history) => ({ ...history, index: visit.index }));
+    if (visit.noteId === null) store.patch((state) => ({ ...state, activeId: null }));
+    else openNote(visit.noteId);
+  }, [openNote, store.patch]);
 
   const closeTab = useCallback((id: string) => {
     store.patch((p) => {
@@ -328,6 +352,11 @@ export default function App() {
     };
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.altKey && !e.shiftKey && !e.isComposing && (e.key === "[" || e.key === "]")) {
+        e.preventDefault();
+        if (!e.repeat && activeModal === null) navigateHistory(e.key === "[" ? previousVisit : nextVisit);
+        return;
+      }
       // Interface zoom (browser-style, works everywhere including inputs).
       if (mod && !e.altKey && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
@@ -349,7 +378,7 @@ export default function App() {
         showZoomHud(16);
         return;
       }
-      if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setPalette((v) => !v); }
+      if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setActiveModal((modal) => modal === "search" ? null : "search"); }
       else if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); newNote(); }
       else if (mod && !e.shiftKey && !e.altKey && (e.key === "\\" || e.key.toLowerCase() === "b")) {
         const s = window.getSelection();
@@ -357,7 +386,7 @@ export default function App() {
         e.preventDefault();
         setSidebarOpen((v) => !v);
       }
-      else if (mod && (e.key === "," || e.key === "/")) { e.preventDefault(); setSettingsOpen((v) => !v); }
+      else if (mod && (e.key === "," || e.key === "/")) { e.preventDefault(); setActiveModal((modal) => modal === "settings" ? null : "settings"); }
       else if (mod && (e.key === "Backspace" || e.key === "Delete")) {
         // ⌘+Delete deletes the active note only once after clicking in the sidebar, never while in a note or on key repeat.
         const t = e.target as HTMLElement | null;
@@ -398,7 +427,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale, settings.showTabs]);
+  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -557,8 +586,8 @@ export default function App() {
             onPurge={store.purgeNote}
             onEmptyTrash={store.emptyTrash}
             onFavorite={store.toggleFavorite}
-            onSearch={() => setPalette(true)}
-            onSettings={() => { setSettingsSection(undefined); setSettingsOpen(true); }}
+            onSearch={() => setActiveModal("search")}
+            onSettings={() => { setSettingsSection(undefined); setActiveModal("settings"); }}
             onCheckUpdates={openCheckUpdates}
             updateAvailable={updater.status === "available"}
             width={sidebarWidth}
@@ -611,12 +640,30 @@ export default function App() {
                 </Button>
               </Tooltip>
               <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
-                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setPalette(true)} aria-label="Search">
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Search">
                   <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
                 </Button>
               </Tooltip>
             </div>
           )}
+          <div className="mr-1 flex items-center gap-0.5">
+            <Tooltip content={tip("Back", "⌘[")} side="bottom" compact>
+              <span className="inline-flex">
+                <Button color="secondary" variant="ghost" size="xs" uniform
+                  disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)} aria-label="Back">
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip content={tip("Forward", "⌘]")} side="bottom" compact>
+              <span className="inline-flex">
+                <Button color="secondary" variant="ghost" size="xs" uniform
+                  disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)} aria-label="Forward">
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </span>
+            </Tooltip>
+          </div>
           {settings.showTabs ? (
             <Tabs
               tabs={tabs}
@@ -797,7 +844,7 @@ export default function App() {
             </Menu.Content>
           </Menu>
           <Tooltip content={tip("New / open note", "⌘K")} side="bottom" compact>
-            <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setPalette(true)} aria-label="Add note">
+            <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Add note">
               <Plus className="h-4 w-4" />
             </Button>
           </Tooltip>
@@ -833,8 +880,8 @@ export default function App() {
               <div className="w-[264px] space-y-1">
                 {[
                   { label: "New note", Icon: ComposeEditSquare, keys: ["⌘", "N"], onClick: newNote },
-                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setPalette(true) },
-                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setSettingsOpen(true) },
+                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
+                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
                 ].map(({ label, Icon, keys, onClick }) => (
                   <button
                     key={label}
@@ -863,20 +910,20 @@ export default function App() {
       </main>
 
       <SearchPalette
-        open={palette}
+        open={activeModal === "search"}
         translucent={settings.translucentSearch}
         notes={store.notes}
         noteIconDefault={settings.noteIcon}
         iconPlacement={settings.iconPlacement}
         tags={store.tags}
-        onClose={() => setPalette(false)}
+        onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
         onNew={createTitledNote}
       />
       <SettingsDialog
-        open={settingsOpen}
+        open={activeModal === "settings"}
         settings={settings}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
         onChange={store.setSettings}
         onExportMd={exportMd}
         onExportJson={exportJson}

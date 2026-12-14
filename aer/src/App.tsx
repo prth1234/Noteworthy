@@ -1,16 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
+import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "../../src/lib/noteHistory";
 import { scoreNoteSearch } from "./lib/search";
 import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
-  IconCheck, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
+  IconCheck, IconChevron, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
   IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSpinner, IconTag, IconTrash,
 } from "./icons";
 
 export function App() {
   const store = useStore();
+  const historyAccount = store.auth?.accessToken ? store.auth.email : null;
+  const historyNoteId = store.activeNote?.id ?? null;
+  const [noteHistory, setNoteHistory] = useState(EMPTY_NOTE_HISTORY);
+  useLayoutEffect(() => {
+    setNoteHistory((history) => recordNoteVisit(history, historyAccount, historyNoteId));
+  }, [historyAccount, historyNoteId]);
+  const historyReady = historyAccount !== null && noteHistory.account === historyAccount;
+  const previousVisit = useMemo(
+    () => historyReady ? adjacentNoteVisit(noteHistory, -1, store.notes) : null,
+    [historyReady, noteHistory, store.notes],
+  );
+  const nextVisit = useMemo(
+    () => historyReady ? adjacentNoteVisit(noteHistory, 1, store.notes) : null,
+    [historyReady, noteHistory, store.notes],
+  );
+
+  const navigateHistory = useCallback((visit: NoteVisit | null) => {
+    if (!visit) return;
+    setNoteHistory((history) => ({ ...history, index: visit.index }));
+    store.setActive(visit.noteId);
+  }, [store.setActive]);
+
   const updater = useUpdater();
   const [sbOpen, setSbOpen] = useState(true);
   const [sbWidth, setSbWidth] = useState(() => {
@@ -157,6 +180,11 @@ export function App() {
         if (!e.altKey && !e.shiftKey) setModHeld(true);
       }
       if (!mod) return;
+      if (!e.altKey && !e.shiftKey && !e.isComposing && (e.key === "[" || e.key === "]")) {
+        e.preventDefault();
+        if (!e.repeat && !palette) navigateHistory(e.key === "[" ? previousVisit : nextVisit);
+        return;
+      }
       if (!e.altKey && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
         setZoom((z) => {
@@ -256,7 +284,7 @@ export function App() {
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", clear);
     };
-  }, [visibleNotes, store.activeId]);
+  }, [visibleNotes, store.activeId, palette, navigateHistory, previousVisit, nextVisit]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
@@ -594,6 +622,14 @@ export function App() {
               <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}><IconSearch /></button>
             </>
           )}
+          <button type="button" class="icon-btn" title="Back (⌘[)" aria-label="Back"
+            disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)}>
+            <IconChevron direction="left" />
+          </button>
+          <button type="button" class="icon-btn" title="Forward (⌘])" aria-label="Forward"
+            disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)}>
+            <IconChevron direction="right" />
+          </button>
           <span class="drag-fill" data-tauri-drag-region />
           {store.activeNote && (
             <>
