@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ListFilter, Lock, RotateCcw, Unlock } from "lucide-react";
+import { ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -59,6 +59,7 @@ interface Props {
   onCheckUpdates?: () => void;
   updateAvailable?: boolean;
   updatingNoteIds?: ReadonlySet<string>;
+  syncStatus?: "idle" | "syncing" | "error";
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
@@ -369,6 +370,7 @@ export function Sidebar(p: Props) {
               const active = p.activeId === n.id;
               const menuOpen = openMenuId === n.id;
               const iconId = sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
+              const saving = p.syncStatus === "syncing" && !!p.updatingNoteIds?.has(n.id);
               return (
                 <div
                   key={n.id}
@@ -411,13 +413,17 @@ export function Sidebar(p: Props) {
                     <>
                       {p.updatingNoteIds?.has(n.id) && (
                         <span
-                          title="Unsaved"
-                          aria-label="Unsaved"
+                          title={saving ? "Saving to Drive…" : "Unsaved"}
+                          aria-label={saving ? "Saving to Drive…" : "Unsaved"}
                           className={cn("inline-flex shrink-0 items-center group-hover:hidden", menuOpen && "hidden")}
                         >
-                          <svg viewBox="0 0 16 16" style={{ width: 12, height: 12 }} aria-hidden="true">
-                            <circle cx="8" cy="8" r="4.5" fill="#facc15" />
-                          </svg>
+                          {saving ? (
+                            <Loader className="h-3 w-3 animate-spin text-[var(--noto-text-secondary)]" />
+                          ) : (
+                            <svg viewBox="0 0 16 16" style={{ width: 12, height: 12 }} aria-hidden="true">
+                              <circle cx="8" cy="8" r="4.5" fill="#facc15" />
+                            </svg>
+                          )}
                         </span>
                       )}
                       {n.favorite && (

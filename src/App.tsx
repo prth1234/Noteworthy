@@ -558,6 +558,7 @@ export default function App() {
             onAddTag={store.addTag}
             onToggleNoteTag={store.toggleNoteTag}
             updatingNoteIds={store.updatingNoteIds}
+            syncStatus={store.syncStatus}
           />
         </div>
       </div>

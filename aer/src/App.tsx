@@ -466,6 +466,7 @@ export function App() {
             visibleNotes.map((n, i) => {
               const active = store.activeId === n.id;
               const isMenu = menu?.noteId === n.id;
+              const saving = store.syncStatus === "syncing" && store.updatingNoteIds.has(n.id);
               return (
                 <div
                   key={n.id}
@@ -493,8 +494,12 @@ export function App() {
                   ) : (
                     <>
                       {store.updatingNoteIds.has(n.id) && (
-                        <span title="Unsaved" aria-label="Unsaved" style={{ display: "inline-flex", alignItems: "center" }}>
-                          <IconDot size={15} />
+                        <span
+                          title={saving ? "Saving to Drive…" : "Unsaved"}
+                          aria-label={saving ? "Saving to Drive…" : "Unsaved"}
+                          style={{ display: "inline-flex", alignItems: "center", color: saving ? "var(--text-2)" : undefined }}
+                        >
+                          {saving ? <IconSpinner size={13} /> : <IconDot size={15} />}
                         </span>
                       )}
                       {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
