@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { resolveNewNote, uid, type Note, type Tag } from "./blocks";
+import { blocksToMarkdown, markdownToBlocks, resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
   clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
   pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
@@ -8,7 +8,7 @@ import {
 import {
   clearSyncEntries, deleteSyncQueueSqlite, enqueueSyncEntries, loadSyncQueueSqlite, markSyncEntriesFailed,
   readSyncQueueLocal, SYNC_QUEUE_SQL, upsertSyncQueueSqlite, writeSyncQueueLocal,
-  type SyncOp, type SyncQueueEntry, type SyncQueueMap,
+  type SavedContent, type SyncOp, type SyncQueueEntry, type SyncQueueMap,
 } from "./syncQueue";
 
 const LS_KEY = "noto.lite.v1";
@@ -230,16 +230,19 @@ export function useStore() {
     hash: noteContentHash(n.title, n.body ?? ""),
   });
 
+  const queueWriteRef = useRef(Promise.resolve());
   const persistQueueUpsert = useCallback((entries: SyncQueueEntry[]) => {
     writeSyncQueueLocal(syncQueueRef.current);
     if (!isTauri() || entries.length === 0) return;
-    void openSharedDb().then((db) => upsertSyncQueueSqlite(db, entries)).catch(() => {});
+    queueWriteRef.current = queueWriteRef.current.then(openSharedDb)
+      .then((db) => upsertSyncQueueSqlite(db, entries)).catch(() => {});
   }, []);
 
-  const persistQueueDelete = useCallback((ids: string[]) => {
+  const persistQueueDelete = useCallback((ids: string[], expectedRevision?: number) => {
     writeSyncQueueLocal(syncQueueRef.current);
     if (!isTauri() || ids.length === 0) return;
-    void openSharedDb().then((db) => deleteSyncQueueSqlite(db, ids)).catch(() => {});
+    queueWriteRef.current = queueWriteRef.current.then(openSharedDb)
+      .then((db) => deleteSyncQueueSqlite(db, ids, expectedRevision)).catch(() => {});
   }, []);
 
   const pushDirtyNotes = useCallback(async (): Promise<boolean> => {
@@ -251,6 +254,9 @@ export function useStore() {
     }
     pushingRef.current = true;
     const pending = Array.from(syncQueueRef.current.values());
+    // Once an upload starts its outcome may be uncertain. Don't discard a
+    // later edit based on the revision that was saved before this attempt.
+    for (const entry of pending) delete entry.savedContent;
     const ids = pending.map((e) => e.noteId);
     setSyncStatus("syncing");
     try {
@@ -356,9 +362,10 @@ export function useStore() {
     }
   }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
 
-  const markDirty = useCallback((ids: string[], op: SyncOp = "upsert", autoPush = false) => {
+  const markDirty = useCallback((ids: string[], op: SyncOp = "upsert", autoPush = false, savedContent?: SavedContent) => {
     const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
     if (entries.length === 0) return;
+    if (savedContent) entries[0].savedContent = savedContent;
     try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
     refreshPendingSyncIds();
     persistQueueUpsert(entries);
@@ -367,12 +374,11 @@ export function useStore() {
     void pushDirtyNotes();
   }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
-  const saveNote = useCallback(async (id?: string | null) => {
-    if (id) markDirty([id], "upsert", false);
+  const saveNote = useCallback(async (_id?: string | null) => {
     if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
       await pushDirtyNotes();
     }
-  }, [markDirty, pushDirtyNotes]);
+  }, [pushDirtyNotes]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
@@ -776,12 +782,39 @@ export function useStore() {
   }, [markDirty]);
 
   const updateNote = useCallback((id: string, title: string, body: string) => {
-    setData((d) => ({
-      ...d,
-      notes: d.notes.map((n) => (n.id === id ? { ...n, title, body, pendingRemote: false, updatedAt: Date.now() } : n)),
-    }));
-    markDirty([id]);
-  }, [markDirty]);
+    const state = stateRef.current;
+    const cur = state.notes.find((n) => n.id === id);
+    if (!cur || (cur.title === title && cur.body === body)) return;
+
+    const queued = syncQueueRef.current.get(id);
+    const savedContent = queued ? queued.savedContent : cur.pendingRemote ? undefined : {
+      title: cur.title,
+      body: cur.body,
+      editorBody: blocksToMarkdown(markdownToBlocks(cur.body)),
+      updatedAt: cur.updatedAt,
+    };
+    const reverted = savedContent && title === savedContent.title &&
+      (body === savedContent.body || body === savedContent.editorBody);
+    if (reverted && !queued) return;
+
+    const next = {
+      ...state,
+      notes: state.notes.map((n) => n.id === id ? {
+        ...n, title, body: reverted ? savedContent.body : body,
+        pendingRemote: false, updatedAt: reverted ? savedContent.updatedAt : Date.now(),
+      } : n),
+    };
+    stateRef.current = next;
+    setData(next);
+    if (reverted && queued) {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* quota */ }
+      clearSyncEntries(syncQueueRef.current, [id]);
+      refreshPendingSyncIds();
+      persistQueueDelete([id], queued.updatedAt);
+    } else {
+      markDirty([id], "upsert", false, savedContent);
+    }
+  }, [markDirty, persistQueueDelete, refreshPendingSyncIds]);
 
   const deleteNote = useCallback((id: string) => {
     const now = Date.now();

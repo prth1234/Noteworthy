@@ -1,11 +1,19 @@
 export type SyncOp = "upsert" | "delete" | "index";
 
+export interface SavedContent {
+  title: string;
+  body: string;
+  editorBody: string;
+  updatedAt: number;
+}
+
 export interface SyncQueueEntry {
   noteId: string;
   op: SyncOp;
   updatedAt: number;
   retryCount: number;
   lastError: string | null;
+  savedContent?: SavedContent;
 }
 
 export const SYNC_QUEUE_LS_KEY = "noto.sync_queue.v1";
@@ -35,7 +43,7 @@ export function enqueueSyncEntries(
     const entry: SyncQueueEntry = {
       noteId,
       op: op === "delete" ? "delete" : prev?.op === "delete" && op === "index" ? "delete" : op,
-      updatedAt: now,
+      updatedAt: Math.max(now, (prev?.updatedAt ?? -1) + 1),
       retryCount: 0,
       lastError: null,
     };
@@ -97,7 +105,7 @@ export function readSyncQueueLocal(lsKey = SYNC_QUEUE_LS_KEY): SyncQueueMap {
 export function writeSyncQueueLocal(queue: SyncQueueMap, lsKey = SYNC_QUEUE_LS_KEY): void {
   try {
     if (typeof localStorage === "undefined") return;
-    localStorage.setItem(lsKey, JSON.stringify(Array.from(queue.values())));
+    localStorage.setItem(lsKey, JSON.stringify(Array.from(queue.values(), ({ savedContent, ...entry }) => entry)));
   } catch { /* quota */ }
 }
 
@@ -141,10 +149,14 @@ export async function upsertSyncQueueSqlite(db: SqlDb, entries: SyncQueueEntry[]
   }
 }
 
-export async function deleteSyncQueueSqlite(db: SqlDb, noteIds: string[]): Promise<void> {
+export async function deleteSyncQueueSqlite(db: SqlDb, noteIds: string[], expectedRevision?: number): Promise<void> {
   if (noteIds.length === 0) return;
   await db.execute(SYNC_QUEUE_SQL);
   for (const id of noteIds) {
-    await db.execute("DELETE FROM sync_queue WHERE note_id = ?", [id]);
+    if (expectedRevision === undefined) {
+      await db.execute("DELETE FROM sync_queue WHERE note_id = ?", [id]);
+    } else {
+      await db.execute("DELETE FROM sync_queue WHERE note_id = ? AND updated_at = ?", [id, expectedRevision]);
+    }
   }
 }
