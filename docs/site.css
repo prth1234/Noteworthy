@@ -79,7 +79,7 @@ a, button, input { -webkit-tap-highlight-color: transparent; }
   aspect-ratio: 2.07;
   border-block: 1px solid var(--ink);
   overflow: hidden;
-  background: #f6d868 url("assets/paper-backdrop.jpg") center 50% / cover;
+  background: #f6d868 url("assets/paper-backdrop.webp") center 50% / cover;
 }
 .showcase::before {
   content: "";

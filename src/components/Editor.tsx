@@ -830,40 +830,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     window.addEventListener("keydown", onFindKey);
     return () => window.removeEventListener("keydown", onFindKey);
   }, []);
-
-  const replaceOne = useCallback(() => {
-    if (locked || findMatches.length === 0) return;
-    const m = findMatches[activeMatchIdx];
-    const next = blocks.map((b) => {
-      if (b.id !== m.blockId) return b;
-      const text = b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end);
-      return { ...b, text };
-    });
-    commit(title, next);
-    requestAnimationFrame(() => {
-      const updated = next.find((b) => b.id === m.blockId);
-      const rd = richRefs.current.get(m.blockId);
-      if (rd && updated) rd.innerHTML = renderInline(updated.text);
-    });
-  }, [locked, findMatches, activeMatchIdx, blocks, replaceQ, commit, title]);
-
-  const replaceAll = useCallback(() => {
-    const q = findQ.trim();
-    if (locked || !q || findMatches.length === 0) return;
-    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-    const next = blocks.map((b) => {
-      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") return b;
-      return { ...b, text: b.text.replace(re, () => replaceQ) };
-    });
-    commit(title, next);
-    requestAnimationFrame(() => {
-      for (const b of next) {
-        const rd = richRefs.current.get(b.id);
-        if (rd) rd.innerHTML = renderInline(b.text);
-      }
-    });
-    setFindIdx(0);
-  }, [locked, findQ, findMatches.length, blocks, replaceQ, commit, title]);
   // Dead-zone click tracking: only a clean click (no drag) appends a block.
   const deadDown = useRef<{ x: number; y: number; hadSelection: boolean } | null>(null);
 
@@ -931,6 +897,40 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     snapRef.current = { title: t, blocks: b };
     setTitle(t); setBlocks(b); push(t, b);
   }, [locked, push, recordHistory]);
+
+  const replaceOne = useCallback(() => {
+    if (locked || findMatches.length === 0) return;
+    const m = findMatches[activeMatchIdx];
+    const next = blocks.map((b) => {
+      if (b.id !== m.blockId) return b;
+      const text = b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end);
+      return { ...b, text };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      const updated = next.find((b) => b.id === m.blockId);
+      const rd = richRefs.current.get(m.blockId);
+      if (rd && updated) rd.innerHTML = renderInline(updated.text);
+    });
+  }, [locked, findMatches, activeMatchIdx, blocks, replaceQ, commit, title]);
+
+  const replaceAll = useCallback(() => {
+    const q = findQ.trim();
+    if (locked || !q || findMatches.length === 0) return;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const next = blocks.map((b) => {
+      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") return b;
+      return { ...b, text: b.text.replace(re, () => replaceQ) };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      for (const b of next) {
+        const rd = richRefs.current.get(b.id);
+        if (rd) rd.innerHTML = renderInline(b.text);
+      }
+    });
+    setFindIdx(0);
+  }, [locked, findQ, findMatches.length, blocks, replaceQ, commit, title]);
 
   const patchBlock = useCallback((id: string, p: Partial<Block>) => {
     if (locked) return;
