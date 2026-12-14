@@ -10,10 +10,13 @@ export function QuickSearch() {
   const [fresh, setFresh] = useState(0);
 
   useEffect(() => {
-    const isDark =
-      store.settings.appearance === "dark" ||
-      THEMES.find((t) => t.id === store.settings.theme)?.kind === "Dark";
+    const theme = THEMES.find((t) => t.id === store.settings.theme);
+    const isDark = theme
+      ? theme.kind === "Dark"
+      : store.settings.appearance === "dark" ||
+        (store.settings.appearance === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.notoTheme = store.settings.theme;
   }, [store.settings.appearance, store.settings.theme]);
 
   useEffect(() => {
@@ -84,10 +87,9 @@ export function QuickSearch() {
     <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]">
       <div
         className={cn(
-          "w-full max-w-[600px] overflow-hidden rounded-2xl border noto-border shadow-2xl",
-          store.settings.translucentSearch ? "noto-search-translucent" : "noto-elevated",
+          "noto-search-surface w-full max-w-[600px] overflow-hidden rounded-2xl border border-dashed border-[var(--noto-border-strong)] shadow-2xl",
+          store.settings.translucentSearch && "noto-search-translucent",
         )}
-        data-theme={store.settings.translucentSearch ? "dark" : undefined}
       >
         <SearchPanel
           key={fresh}

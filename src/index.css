@@ -141,13 +141,32 @@
 .noto-code { background: var(--noto-code); }
 .noto-border { border-color: var(--noto-border); }
 
+.noto-search-surface {
+  --noto-search-shade: 8%;
+  --noto-search-opacity: 100%;
+  background-color: var(--noto-code);
+}
+
+[data-theme="dark"] .noto-search-surface { --noto-search-shade: 26%; }
+
+@supports (background-color: color-mix(in srgb, white, transparent)) {
+  .noto-search-surface {
+    --noto-search-tint: color-mix(in srgb, var(--noto-elevated), var(--noto-canvas));
+    --noto-search-color: color-mix(in srgb, black var(--noto-search-shade), var(--noto-search-tint));
+    background-color: color-mix(in srgb, var(--noto-search-color) var(--noto-search-opacity), transparent);
+  }
+}
+
 .noto-search-translucent {
+  --noto-search-opacity: 68%;
+  -webkit-backdrop-filter: blur(24px) saturate(85%);
+  backdrop-filter: blur(24px) saturate(85%);
+}
+
+[data-theme="dark"] .noto-search-translucent {
+  --noto-search-opacity: 58%;
   --noto-text-tertiary: #a3a3a3;
   --noto-active: rgb(255 255 255 / 12%);
-  background: rgb(15 15 15 / 72%);
-  -webkit-backdrop-filter: blur(24px) saturate(80%);
-  backdrop-filter: blur(24px) saturate(80%);
-  color-scheme: dark;
 }
 
 [data-rich-block] {

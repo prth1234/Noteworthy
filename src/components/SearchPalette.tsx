@@ -215,10 +215,9 @@ export function SearchPalette({ open, onClose, translucent, ...panel }: Props) {
     >
       <div
         className={cn(
-          "w-full max-w-[540px] overflow-hidden rounded-2xl border noto-border shadow-2xl",
-          translucent ? "noto-search-translucent" : "noto-elevated",
+          "noto-search-surface w-full max-w-[540px] overflow-hidden rounded-2xl border border-dashed border-[var(--noto-border-strong)] shadow-2xl",
+          translucent && "noto-search-translucent",
         )}
-        data-theme={translucent ? "dark" : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="Search notes"
