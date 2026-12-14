@@ -21,12 +21,6 @@ on:
 permissions:
   contents: write
 
-# A newer push to main supersedes an in-flight build instead of queueing another one.
-# Tag builds are releases, so they are never cancelled.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type == 'branch' }}
-
 jobs:
   prepare:
     runs-on: ubuntu-latest
