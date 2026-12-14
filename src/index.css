@@ -142,14 +142,15 @@
 .noto-border { border-color: var(--noto-border); }
 
 .noto-search-surface {
+  --noto-search-fallback: var(--noto-elevated);
   --noto-search-shade: 0%;
   --noto-search-opacity: 100%;
-  background-color: var(--noto-elevated);
+  background-color: var(--noto-search-fallback);
 }
 
 [data-theme="dark"] .noto-search-surface {
+  --noto-search-fallback: var(--noto-code);
   --noto-search-shade: 26%;
-  background-color: var(--noto-code);
 }
 
 @supports (background-color: color-mix(in srgb, white, transparent)) {
@@ -161,6 +162,7 @@
 }
 
 .noto-search-translucent {
+  --noto-search-fallback: rgb(246 246 246 / 82%);
   --noto-search-opacity: 82%;
   --noto-text-secondary: #4a4a4a;
   --noto-text-tertiary: #666666;
@@ -172,6 +174,7 @@
 }
 
 [data-theme="dark"] .noto-search-translucent {
+  --noto-search-fallback: rgb(17 17 17 / 58%);
   --noto-search-opacity: 58%;
   --noto-text-secondary: #9b9b9b;
   --noto-text-tertiary: #a3a3a3;
