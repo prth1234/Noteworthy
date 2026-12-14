@@ -10,6 +10,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
+import { Unlock } from "lucide-react";
 import { NoteIcon, resolveNoteIcon } from "@/lib/noteIcons";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
@@ -153,7 +154,7 @@ function autoLinkAtCaret(el: HTMLElement): boolean {
 /* ------------------------------------------------------------------ */
 function AutoText({
   value, onChange, onKeyDown, onPaste, className, placeholder,
-  mono = false, noWrap = false, style, spellcheck = true, blockRef,
+  mono = false, noWrap = false, style, spellcheck = true, blockRef, readOnly,
   onFocus, onBlur, onSelect,
 }: {
   value: string;
@@ -167,6 +168,7 @@ function AutoText({
   noWrap?: boolean;
   style?: React.CSSProperties;
   spellcheck?: boolean;
+  readOnly?: boolean;
   blockRef?: (el: HTMLTextAreaElement | null) => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -188,6 +190,7 @@ function AutoText({
       ref={(el) => { ref.current = el; blockRef?.(el); }}
       value={value}
       rows={1}
+      readOnly={readOnly}
       spellCheck={spellcheck}
       wrap={noWrap ? "off" : "soft"}
       placeholder={placeholder}
@@ -401,8 +404,9 @@ const CODE_HEIGHT_PRESETS = [
   { value: 520, label: "520px" },
 ];
 
-function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFocus, onBlur, onPatch, registerRef, onDelete }: {
+function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFocus, onBlur, onPatch, registerRef, onDelete, locked, onUnlock }: {
   block: Block; showNumbers: boolean; defaultSize: number; defaultHeight: number;
+  locked: boolean; onUnlock: () => void;
   hint: string | undefined; onFocus: () => void; onBlur: () => void;
   onPatch: (p: Partial<Block>) => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
@@ -449,43 +453,52 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
             </button>
           </Menu.Trigger>
           <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={140}>
-            <Menu.Sub>
-              <Menu.SubTrigger>Language</Menu.SubTrigger>
-              <Menu.SubContent minWidth={128} maxHeight={240}>
-                {LANGUAGES.map((l) => (
-                  <Menu.Item key={l} onSelect={() => onPatch({ language: l })}>
-                    <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
-                      <span>{l}</span>
-                      {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
-                    </span>
-                  </Menu.Item>
-                ))}
-              </Menu.SubContent>
-            </Menu.Sub>
-            <Menu.Sub>
-              <Menu.SubTrigger>Height</Menu.SubTrigger>
-              <Menu.SubContent minWidth={116}>
-                {CODE_HEIGHT_PRESETS.map((opt) => (
-                  <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
-                    <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
-                      <span>{opt.label}</span>
-                      {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
-                    </span>
-                  </Menu.Item>
-                ))}
-              </Menu.SubContent>
-            </Menu.Sub>
-            <Menu.CheckboxItem
-              checked={wrapped}
-              onCheckedChange={(wrap) => onPatch({ wrap })}
-              onSelect={(event) => event.preventDefault()}
-              className="[&>div>div:first-child]:hidden"
-            >
-              <span className="flex w-full items-center justify-between gap-3">
-                Wrap lines
-                <span inert><Switch checked={wrapped} /></span>
-              </span>
-            </Menu.CheckboxItem>
+            {locked ? (
+              <Menu.Item onSelect={onUnlock}>
+                <Unlock aria-hidden="true" className="size-3" />
+                <span>Unlock to edit</span>
+              </Menu.Item>
+            ) : (
+              <>
+                <Menu.Sub>
+                  <Menu.SubTrigger>Language</Menu.SubTrigger>
+                  <Menu.SubContent minWidth={128} maxHeight={240}>
+                    {LANGUAGES.map((l) => (
+                      <Menu.Item key={l} onSelect={() => onPatch({ language: l })}>
+                        <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                          <span>{l}</span>
+                          {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                        </span>
+                      </Menu.Item>
+                    ))}
+                  </Menu.SubContent>
+                </Menu.Sub>
+                <Menu.Sub>
+                  <Menu.SubTrigger>Height</Menu.SubTrigger>
+                  <Menu.SubContent minWidth={116}>
+                    {CODE_HEIGHT_PRESETS.map((opt) => (
+                      <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
+                        <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                          <span>{opt.label}</span>
+                          {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                        </span>
+                      </Menu.Item>
+                    ))}
+                  </Menu.SubContent>
+                </Menu.Sub>
+                <Menu.CheckboxItem
+                  checked={wrapped}
+                  onCheckedChange={(wrap) => onPatch({ wrap })}
+                  onSelect={(event) => event.preventDefault()}
+                  className="[&>div>div:first-child]:hidden"
+                >
+                  <span className="flex w-full items-center justify-between gap-3">
+                    Wrap lines
+                    <span inert><Switch checked={wrapped} /></span>
+                  </span>
+                </Menu.CheckboxItem>
+              </>
+            )}
           </Menu.Content>
         </Menu>
         <button
@@ -497,7 +510,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
         >
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
         </button>
-        <button
+        {!locked && <button
           type="button"
           onClick={onDelete}
           className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-red-500"
@@ -505,7 +518,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
           title="Delete"
         >
           <Trash className="h-3 w-3" />
-        </button>
+        </button>}
       </div>
 
       <div
@@ -525,6 +538,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
         <AutoText
           value={block.text}
           mono
+          readOnly={locked}
           spellcheck={false}
           noWrap={!wrapped}
           style={{ fontSize: size, lineHeight: 1.65 }}
@@ -533,6 +547,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
           onBlur={onBlur}
           blockRef={registerRef}
           onKeyDown={(e) => {
+            if (locked) return;
             const el = e.currentTarget;
             const s = el.selectionStart, en = el.selectionEnd;
             const listRes = (!e.metaKey && !e.ctrlKey) ? codeListKey(block.text, s, en, e.key, e.shiftKey) : null;
@@ -548,20 +563,20 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
               requestAnimationFrame(() => { try { el.setSelectionRange(s + 2, s + 2); } catch { /* noop */ } });
             }
           }}
-          className="flex-1 text-[var(--noto-text)]"
+          className="min-w-0 flex-1 text-[var(--noto-text)]"
           placeholder={hint}
         />
       </div>
 
       {/* Subtle bottom drag handle to resize height (double-click resets to Auto) */}
-      <div
+      {!locked && <div
         onMouseDown={startResize}
         onDoubleClick={() => onPatch({ codeHeight: 0 })}
         title="Drag to resize height (double-click to auto-fit)"
         className="absolute inset-x-4 -bottom-1 h-2 cursor-ns-resize opacity-0 transition-opacity group-hover/code:opacity-100"
       >
         <div className="mx-auto mt-0.5 h-[2px] w-8 rounded-full bg-[var(--noto-border-strong)]" />
-      </div>
+      </div>}
     </div>
   );
 }
@@ -1547,9 +1562,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     const fence = detectFencedCode(text);
     if (fence) {
       if (block && block.text.trim()) {
-        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, wrap: fence.wrap, text: fence.code }));
       } else {
-        morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+        morphBlock(id, "code", { seed: { language: fence.language, wrap: fence.wrap, text: fence.code }, focus: "start" });
       }
       return;
     }
@@ -1736,9 +1751,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (fence) {
       e.preventDefault();
       if (block && block.text.trim()) {
-        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+        insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, wrap: fence.wrap, text: fence.code }));
       } else {
-        morphBlock(id, "code", { seed: { language: fence.language, text: fence.code }, focus: "start" });
+        morphBlock(id, "code", { seed: { language: fence.language, wrap: fence.wrap, text: fence.code }, focus: "start" });
       }
       return;
     }
@@ -2551,7 +2566,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               </div>
             )}
             {b.type === "code" && (
-              <CodeBlock block={b} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} defaultHeight={settings.codeBlockHeight ?? 0} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
+              <CodeBlock block={b} locked={locked} onUnlock={onUnlockNote} showNumbers={settings.showLineNumbers} defaultSize={settings.codeFontSize} defaultHeight={settings.codeBlockHeight ?? 0} hint={ph(b)} {...focusHandlers(b.id)} onPatch={(p) => patchBlock(b.id, p)} registerRef={(el) => { if (el) refs.current.set(b.id, el); else refs.current.delete(b.id); }} onDelete={() => deleteBlock(b.id)} />
             )}
             {b.type === "html" && (
               <div className="overflow-hidden rounded-xl border noto-border">

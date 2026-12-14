@@ -1,5 +1,8 @@
 import type { Block, BlockType, Note } from "./types";
 import { uid } from "./utils";
+import { codeFenceInfo, parseCodeFenceInfo } from "./codeFence";
+
+export { detectFencedCode } from "./codeFence";
 
 export function emptyBlock(type: BlockType = "paragraph"): Block {
   const base: Block = { id: uid(), type, text: "" };
@@ -212,18 +215,6 @@ export function enhancePastedBlocks(
     return b;
   });
 }
-/**
- * Detect a full fenced-code paste (```lang … ```) → { language, code }.
- * Only fires when the WHOLE paste is a single fence (no inner fence lines),
- * so multi-block pastes with multiple code fences fall through to markdownToBlocks.
- */
-export function detectFencedCode(text: string): { language: string; code: string } | null {
-  const m = text.match(/^```([^\n`]*)[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/);
-  if (!m) return null;
-  if (/^[ \t]*```/m.test(m[2])) return null;
-  return { language: m[1].trim() || "text", code: m[2].replace(/\r?\n$/, "") };
-}
-
 function splitPipeRow(row: string): string[] {
   const s = row.trim().replace(/^\|/, "").replace(/\|$/, "");
   const out: string[] = [];
@@ -439,7 +430,7 @@ export function blocksToMarkdown(title: string, blocks: Block[], includeTitle = 
       case "quote": lines.push(`> ${b.text}`); break;
       case "callout": lines.push(`> [!NOTE] ${b.text}`); break;
       case "divider": lines.push("---"); break;
-      case "code": lines.push(`\`\`\`${b.language ?? "text"}`, b.text, "```"); break;
+      case "code": lines.push(`\`\`\`${codeFenceInfo(b)}`, b.text, "```"); break;
       case "html": lines.push("```html", b.text, "```"); break;
       case "table":
         if (b.table) {
@@ -468,12 +459,12 @@ export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
     if (line.startsWith("```")) {
-      const lang = line.slice(3).trim() || "text";
+      const info = parseCodeFenceInfo(line.slice(3));
       const buf: string[] = [];
       i++;
       while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]);
       i++;
-      blocks.push({ id: uid(), type: "code", text: buf.join("\n"), language: lang });
+      blocks.push({ id: uid(), type: "code", text: buf.join("\n"), ...info });
       continue;
     }
     if (/^\|.+\|$/.test(line.trim()) && /^\|?[\s:|-]+\|?[\s:|.-]*$/.test((lines[i + 1] ?? "").trim())) {

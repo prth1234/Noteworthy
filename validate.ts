@@ -12,6 +12,7 @@ import {
 } from "./src/lib/syncQueue";
 import { scoreNoteSearch } from "./src/lib/search";
 import { activeNoteAfterRefresh, adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit } from "./src/lib/noteHistory";
+import { blocksToMarkdown as aerBlocksToMarkdown, markdownToBlocks as aerMarkdownToBlocks } from "./aer/src/lib/blocks";
 
 let pass = 0, fail = 0;
 function eq(name: string, a: unknown, b: unknown) {
@@ -54,6 +55,15 @@ eq("rt-h1", [back[0].type, back[0].text], ["h1", "Title"]);
 eq("rt-todo-unchecked", [back[2].type, back[2].checked], ["todo", false]);
 eq("rt-todo-checked", [back[3].type, back[3].checked], ["todo", true]);
 eq("rt-code", [back[7].type, back[7].language, back[7].text], ["code", "python", "print(1)"]);
+const wrappedCode: Block = { id: "wrapped", type: "code", language: "bash", wrap: true, text: "  echo hello\n  echo world" };
+const mainWrappedMarkdown = blocksToMarkdown("Doc", [wrappedCode], false);
+const aerWrappedMarkdown = aerBlocksToMarkdown([wrappedCode]);
+const readWrap = ({ wrap, language, text }: Pick<Block, "wrap" | "language" | "text">) => [wrap, language, text];
+eq("code-wrap-main-to-aer", readWrap(aerMarkdownToBlocks(mainWrappedMarkdown)[0]), readWrap(wrappedCode));
+eq("code-wrap-aer-to-main", readWrap(markdownToBlocks(aerWrappedMarkdown)[0]), readWrap(wrappedCode));
+eq("code-wrap-fence-paste", detectFencedCode(aerWrappedMarkdown), { language: "bash", wrap: true, code: wrappedCode.text });
+eq("code-wrap-legacy-off", !!back[7].wrap, false);
+eq("code-wrap-toggle-off", blocksToMarkdown("Doc", [{ ...wrappedCode, wrap: false }], false), "```bash\n  echo hello\n  echo world\n```\n");
 eq("rt-table", [back[9].type, back[9].table?.headers, back[9].table?.rows], ["table", ["A", "B"], [["1", "2"]]]);
 eq("rt-divider", back[8].type, "divider");
 

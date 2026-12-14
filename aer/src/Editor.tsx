@@ -107,9 +107,11 @@ function Rich({
 }
 
 function CodeBlock({
-  block, onPatch, onDelete, regRef,
+  block, locked, onUnlock, onPatch, onDelete, regRef,
 }: {
   block: Block;
+  locked: boolean;
+  onUnlock: () => void;
   onPatch: (p: Partial<Block>) => void;
   onDelete: () => void;
   regRef: (el: HTMLTextAreaElement | null) => void;
@@ -171,7 +173,11 @@ function CodeBlock({
           onClick={() => setDrop(drop ? null : "options")}><IconDots size={13} /></button>
         {drop && (
           <div class="menu code-options">
-            {drop === "options" ? (
+            {locked ? (
+              <button type="button" class="menu-item" onClick={() => { setDrop(null); onUnlock(); }}>
+                <IconLock size={12} /><span class="m-lbl">Unlock to edit</span>
+              </button>
+            ) : drop === "options" ? (
               <>
                 <button type="button" class="menu-item" onClick={() => setDrop("lang")}><span class="m-lbl">Language</span>›</button>
                 <button type="button" class="menu-item" onClick={() => setDrop("h")}><span class="m-lbl">Height</span>›</button>
@@ -198,7 +204,7 @@ function CodeBlock({
         <button type="button" onClick={copy} title={copied ? "Copied" : "Copy code"} aria-label={copied ? "Copied code" : "Copy code"}>
           {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
         </button>
-        <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>
+        {!locked && <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>}
       </div>
 
       <div ref={bodyRef} class={`code-body ${h > 0 ? "fixed-h" : ""}`} style={h > 0 ? { height: h } : undefined}>
@@ -206,12 +212,14 @@ function CodeBlock({
           ref={(el) => { taRef.current = el; regRef(el); }}
           class={`code-ta ${!wrapped ? "nowrap no-scrollbar" : ""}`}
           rows={1}
+          readOnly={locked}
           spellcheck={false}
           wrap={wrapped ? "soft" : "off"}
           value={block.text}
           placeholder="Code…"
           onInput={(e) => onPatch({ text: (e.currentTarget as HTMLTextAreaElement).value })}
           onKeyDown={(e) => {
+            if (locked) return;
             const el = e.currentTarget;
             const s = el.selectionStart, en = el.selectionEnd;
             const listRes = (!e.metaKey && !e.ctrlKey) ? codeListKey(block.text, s, en, e.key, e.shiftKey) : null;
@@ -229,7 +237,7 @@ function CodeBlock({
           }}
         />
       </div>
-      <div class="code-resize" onMouseDown={startResize} onDblClick={() => onPatch({ codeHeight: 0 })} title="Drag to resize (double-click to auto-fit)" />
+      {!locked && <div class="code-resize" onMouseDown={startResize} onDblClick={() => onPatch({ codeHeight: 0 })} title="Drag to resize (double-click to auto-fit)" />}
     </div>
   );
 }
@@ -607,7 +615,7 @@ export function Editor({
     setTitle(t);
     setBlocks(bs);
     onChange(t, blocksToMarkdown(bs));
-  }, [onChange, recordHistory]);
+  }, [locked, onChange, recordHistory]);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }) => {
     const activeEl = document.activeElement as HTMLElement | null;
@@ -959,9 +967,9 @@ export function Editor({
     const hasText = !!curBlock?.text.trim();
     const fence = detectFencedCode(text);
     if (fence) {
-      if (hasText) insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, text: fence.code }));
+      if (hasText) insertAfter(id, () => ({ ...emptyBlock("code"), language: fence.language, wrap: fence.wrap, text: fence.code }));
       else {
-        patchBlock(id, { type: "code", language: fence.language, text: fence.code });
+        patchBlock(id, { type: "code", language: fence.language, wrap: fence.wrap, text: fence.code });
         focusBlock(id, "start");
       }
       return;
@@ -1384,6 +1392,8 @@ export function Editor({
             {b.type === "code" && (
               <CodeBlock
                 block={b}
+                locked={locked}
+                onUnlock={onUnlockNote}
                 onPatch={(p) => patchBlock(b.id, p)}
                 onDelete={() => deleteBlock(b.id)}
                 regRef={(el) => { if (el) taRefs.current.set(b.id, el); else taRefs.current.delete(b.id); }}

@@ -1,3 +1,7 @@
+import { codeFenceInfo, parseCodeFenceInfo } from "../../../src/lib/codeFence";
+
+export { detectFencedCode } from "../../../src/lib/codeFence";
+
 export type BlockType =
   | "paragraph" | "h1" | "h2" | "h3" | "h4"
   | "bullet" | "numbered" | "todo" | "quote" | "callout"
@@ -111,13 +115,6 @@ export const emptyBlock = (type: BlockType = "paragraph"): Block => ({
   ...(type === "code" ? { language: "text" } : {}),
   ...(type === "table" ? { table: { headers: ["Column 1", "Column 2"], rows: [["", ""]] } } : {}),
 });
-
-export function detectFencedCode(text: string): { language: string; code: string } | null {
-  const m = text.match(/^```([^\n`]*)[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/);
-  if (!m) return null;
-  if (/^[ \t]*```/m.test(m[2])) return null;
-  return { language: m[1].trim() || "text", code: m[2].replace(/\r?\n$/, "") };
-}
 
 function splitPipeRow(row: string): string[] {
   const s = row.trim().replace(/^\|/, "").replace(/\|$/, "");
@@ -306,7 +303,7 @@ export function blocksToMarkdown(blocks: Block[]): string {
       case "quote": lines.push(`> ${b.text}`); break;
       case "callout": lines.push(`> [!NOTE] ${b.text}`); break;
       case "divider": lines.push("---"); break;
-      case "code": lines.push(`\`\`\`${b.language ?? "text"}`, b.text, "```"); break;
+      case "code": lines.push(`\`\`\`${codeFenceInfo(b)}`, b.text, "```"); break;
       case "table":
         if (b.table) {
           const escCell = (c: string) => c.replace(/\r\n?|\n/g, "<br>");
@@ -331,12 +328,12 @@ export function markdownToBlocks(md: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
     if (line.startsWith("```")) {
-      const lang = line.slice(3).trim() || "text";
+      const info = parseCodeFenceInfo(line.slice(3));
       const buf: string[] = [];
       i++;
       while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]);
       i++;
-      blocks.push({ id: uid(), type: "code", text: buf.join("\n"), language: lang });
+      blocks.push({ id: uid(), type: "code", text: buf.join("\n"), ...info });
       continue;
     }
     if (/^\|.+\|$/.test(line.trim()) && /^\|?[\s:|-]+\|?[\s:|.-]*$/.test((lines[i + 1] ?? "").trim())) {
