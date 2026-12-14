@@ -687,6 +687,7 @@ export function App() {
                 defaultNoteIcon={store.defaultNoteIcon}
                 onOpenNote={store.setActive}
                 onCreateChild={store.createChildNote}
+                onUnlockNote={() => store.toggleLock(store.activeNote!.id)}
                 onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}
               />
             )

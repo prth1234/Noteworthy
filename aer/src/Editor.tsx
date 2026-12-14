@@ -7,6 +7,7 @@ import {
 } from "./lib/blocks";
 import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
 
+import { preserveEditorSelection, readEditorSelection } from "../../src/lib/editorSelection";
 import { noteLinkIcon } from "./lib/noteLinkIcon";
 
 function PageIcon({ id, fallback }: { id?: string | null; fallback: string }) {
@@ -435,9 +436,10 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
 }
 
 export function Editor({
-  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", onOpenNote, onCreateChild,
+  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", onOpenNote, onCreateChild, onUnlockNote,
 }: {
   note: Note;
+  onUnlockNote: () => void;
   autoFocusTitle: number;
   onChange: (title: string, body: string) => void;
   notes?: Note[];
@@ -464,6 +466,17 @@ export function Editor({
   const richRefs = useRef(new Map<string, HTMLDivElement>());
   const taRefs = useRef(new Map<string, HTMLTextAreaElement>());
   const edRef = useRef<HTMLDivElement | null>(null);
+  const restoreSelection = useRef<(() => void) | null>(null);
+  const unlockSelection = () => {
+    restoreSelection.current = preserveEditorSelection(edRef.current);
+    onUnlockNote();
+  };
+  useLayoutEffect(() => {
+    if (locked) return;
+    const restore = restoreSelection.current;
+    restoreSelection.current = null;
+    restore?.();
+  }, [locked]);
   const dragRef = useRef<{ anchor: number; crossed: boolean } | null>(null);
 
   useEffect(() => {
@@ -802,12 +815,12 @@ export function Editor({
   // Floating format bar on inline text selection
   useEffect(() => {
     const onSel = () => {
-      const s = window.getSelection();
-      if (locked || blockSel || !s || !s.rangeCount || s.isCollapsed || !s.toString().trim() || !edRef.current?.contains(s.anchorNode) || !edRef.current?.contains(s.focusNode)) {
+      const selection = blockSel ? null : readEditorSelection(edRef.current);
+      if (!selection) {
         setFmtBar(null);
         return;
       }
-      const r = s.getRangeAt(0).getBoundingClientRect();
+      const r = selection.range.getBoundingClientRect();
       if (r.width === 0) { setFmtBar(null); return; }
       setFmtBar({ x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)), y: Math.max(46, r.top - 34) });
     };
@@ -817,7 +830,7 @@ export function Editor({
       document.removeEventListener("selectionchange", onSel);
       document.removeEventListener("mouseup", onSel);
     };
-  }, [locked, blockSel]);
+  }, [blockSel]);
 
   const execFmt = (cmd: string) => {
     if (locked) return;
@@ -1376,7 +1389,7 @@ export function Editor({
                 regRef={(el) => { if (el) taRefs.current.set(b.id, el); else taRefs.current.delete(b.id); }}
               />
             )}
-            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={locked ? undefined : setFmtBar} />}
+            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setFmtBar} />}
             {b.type === "image" && <ImageBlock block={b} onPatch={(p) => patchBlock(b.id, p)} onDelete={() => deleteBlock(b.id)} />}
             {b.type === "bookmark" && <BookmarkCard block={b} onDelete={() => deleteBlock(b.id)} />}
 
@@ -1546,13 +1559,20 @@ export function Editor({
         );
       })()}
 
-      {!locked && toolbarPosition && (
-        <div class="fmt-bar" style={{ left: toolbarPosition.x, top: toolbarPosition.y }} onMouseDown={(e) => e.preventDefault()}>
-          <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
-          <button type="button" onClick={() => execFmt("italic")}><i>I</i></button>
-          <button type="button" onClick={() => execFmt("underline")}><u>U</u></button>
-          <button type="button" onClick={() => execFmt("strikeThrough")}><s>S</s></button>
-          <button type="button" title="Make copyable" onClick={() => execFmt("copy")}><IconCopy size={11} /></button>
+      {toolbarPosition && (
+        <div class="fmt-bar" role="toolbar" aria-label={locked ? "Locked text selection" : "Text formatting"}
+          style={{ left: toolbarPosition.x, top: toolbarPosition.y }} onMouseDown={(e) => e.preventDefault()}>
+          {locked ? (
+            <button type="button" onClick={unlockSelection}>Unlock to edit</button>
+          ) : (
+            <>
+              <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
+              <button type="button" onClick={() => execFmt("italic")}><i>I</i></button>
+              <button type="button" onClick={() => execFmt("underline")}><u>U</u></button>
+              <button type="button" onClick={() => execFmt("strikeThrough")}><s>S</s></button>
+              <button type="button" title="Make copyable" onClick={() => execFmt("copy")}><IconCopy size={11} /></button>
+            </>
+          )}
         </div>
       )}
 

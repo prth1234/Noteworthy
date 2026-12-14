@@ -26,6 +26,7 @@ interface Props {
   x: number;
   y: number;
   blockType: BlockType;
+  onUnlock?: () => void;
   onAction: (kind: InlineKind, arg?: string) => void;
   onTurnInto: (t: BlockType) => void;
 }
@@ -33,21 +34,30 @@ interface Props {
 const BTN =
   "flex h-6 min-w-6 items-center justify-center rounded-md px-1 text-[11.5px] font-medium text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]";
 
-export function FormatMenu({ x, y, blockType, onAction, onTurnInto }: Props) {
+export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false);
   const estH = colorsOpen ? 200 : 60;
   const left = Math.min(Math.max(8, x - 105), Math.max(8, window.innerWidth - 240));
   const below = y + 12;
   const top = below + estH > window.innerHeight - 8 ? Math.max(8, y - estH - 8) : below;
 
+  const frame = {
+    className: "fixed z-[90] rounded-lg border noto-border bg-[var(--noto-elevated)]/90 p-0.5 shadow-xl backdrop-blur-xl fade-enter",
+    style: { left, top },
+    onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+    role: "toolbar",
+  };
+
+  if (onUnlock) {
+    return (
+      <div {...frame} aria-label="Locked text selection">
+        <button type="button" className={`${BTN} px-2`} onClick={onUnlock}>Unlock to edit</button>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="fixed z-[90] rounded-lg border noto-border bg-[var(--noto-elevated)]/90 p-0.5 shadow-xl backdrop-blur-xl fade-enter"
-      style={{ left, top }}
-      onMouseDown={(e) => e.preventDefault()}
-      role="toolbar"
-      aria-label="Text formatting"
-    >
+    <div {...frame} aria-label="Text formatting">
       <div className="flex items-center gap-0.5">
         <Menu>
           <Menu.Trigger>

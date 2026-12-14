@@ -18,6 +18,7 @@ import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
 import { BookmarkPill } from "./LinkPreview";
 import { RichText } from "./RichText";
+import { preserveEditorSelection, readEditorSelection } from "@/lib/editorSelection";
 import { FormatMenu } from "./FormatMenu";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
@@ -765,8 +766,9 @@ export function editorLayoutClass(fullWidth: boolean | undefined, editorWidth: S
 
 export const editorTitleClass = "mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none";
 
-export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild }: {
+export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild, onUnlockNote }: {
   note: Note; settings: Settings;
+  onUnlockNote: () => void;
   onChange: (title: string, body: string) => void;
   autoFocusTitle?: number;
   notes?: Note[];
@@ -800,6 +802,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     setBlockSel(v && blocks.length > 0 ? { anchor: 0, focus: blocks.length - 1 } : null);
   }, [blocks.length]);
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const restoreSelection = useRef<(() => void) | null>(null);
+  const unlockSelection = () => {
+    restoreSelection.current = preserveEditorSelection(editorRef.current);
+    onUnlockNote();
+  };
+  useLayoutEffect(() => {
+    if (locked) return;
+    const restore = restoreSelection.current;
+    restoreSelection.current = null;
+    restore?.();
+  }, [locked]);
   const dragRef = useRef<{ anchorIdx: number; crossed: boolean } | null>(null);
   const justDraggedBlocks = useRef(false);
   // Which block's gutter menu is open — its buttons stay visible while open.
@@ -1908,22 +1921,15 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   // the format menu, so it can never go stale on another block's selection.
   useEffect(() => {
     const onSelChange = () => {
-      if (blockSel || locked) return;
-      const selection = window.getSelection();
-      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      if (blockSel) return;
+      const selection = readEditorSelection(editorRef.current);
+      setCellSel((cell) => cell?.el === selection?.host ? cell : null);
+      const id = selection?.host.dataset.richBlock;
+      if (!selection || !id) {
         setSel(null);
         return;
       }
-      const range = selection.getRangeAt(0);
-      const start = range.startContainer;
-      const host = (start instanceof Element ? start : start.parentElement)?.closest<HTMLElement>("[data-rich-block]");
-      const id = host?.dataset.richBlock;
-      if (!host || !id || !editorRef.current?.contains(host) ||
-        !host.contains(range.endContainer) || !selection.toString().trim()) {
-        setSel(null);
-        return;
-      }
-      const rect = range.getBoundingClientRect();
+      const rect = selection.range.getBoundingClientRect();
       setSel({ blockId: id, start: 0, end: 1, x: rect.right - 40, y: rect.bottom });
     };
     document.addEventListener("selectionchange", onSelChange);
@@ -1932,7 +1938,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       document.removeEventListener("selectionchange", onSelChange);
       document.removeEventListener("mouseup", onSelChange);
     };
-  }, [blockSel, locked]);
+  }, [blockSel]);
 
   // Dismiss the format menu on any scroll (it is viewport-anchored).
   useEffect(() => {
@@ -2556,7 +2562,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   className="min-h-[80px] w-full border-t noto-border bg-white" />
               </div>
             )}
-            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={locked ? undefined : setCellSel} />}
+            {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
             {b.type === "bookmark" && (
               <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
             )}
@@ -2623,9 +2629,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         </div>
         );
       })}
-      {!locked && cellSel && !sel && !blockSel && (
+      {cellSel && !sel && !blockSel && (
         <FormatMenu
           x={cellSel.x} y={cellSel.y} blockType="paragraph"
+          onUnlock={locked ? unlockSelection : undefined}
           onAction={(kind, arg) => {
             const s = window.getSelection();
             if (!s || s.rangeCount === 0) return;
@@ -2674,18 +2681,19 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           onTurnInto={() => {}}
         />
       )}
-      {!locked && sel && !blockSel && (() => {
+      {sel && !blockSel && (() => {
         const b = blocks.find((x) => x.id === sel.blockId);
         if (!b || !TEXT_BLOCK_TYPES.has(b.type)) return null;
         return (
           <FormatMenu
             x={sel.x} y={sel.y} blockType={b.type}
+            onUnlock={locked ? unlockSelection : undefined}
             onAction={(kind, arg) => applyInline(sel.blockId, kind, arg)}
             onTurnInto={(t) => morphBlock(sel.blockId, t)}
           />
         );
       })()}
-      {!locked && blockRange && (() => {
+      {blockRange && (() => {
         const first = blocks[blockRange.start];
         const lastEl = editorRef.current?.querySelector<HTMLElement>(`[data-block-idx="${blockRange.end}"]`);
         if (!first || !lastEl) return null;
@@ -2697,6 +2705,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             x={x}
             y={y}
             blockType={first.type}
+            onUnlock={locked ? unlockSelection : undefined}
             onAction={(kind, arg) => {
               const next = blocks.map((b, i) => {
                 if (i < blockRange.start || i > blockRange.end) return b;
