@@ -43,6 +43,8 @@ interface Props {
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
   dataDir?: string | null;
+  onLockAllNotes: () => void;
+  canLockAllNotes: boolean;
   onSyncNow?: () => void;
   onSignOutGoogle?: () => void;
   onChooseDataDir?: () => void;
@@ -892,6 +894,11 @@ export function SettingsDialog(p: Props) {
 
             {section === "Data" && (
               <div>
+                <Row label="Note locking" description="Make all notes read-only. You can unlock notes individually.">
+                  <Button color="secondary" variant="soft" size="xs" pill={false} disabled={!p.canLockAllNotes} onClick={p.onLockAllNotes}>
+                    Lock all notes
+                  </Button>
+                </Row>
                 <Row
                   label="Google Drive Sync"
                   description={

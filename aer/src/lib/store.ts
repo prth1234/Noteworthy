@@ -887,6 +887,20 @@ export function useStore() {
     markDirty([id]);
   }, [markDirty]);
 
+  const lockAllNotes = useCallback(() => {
+    const state = stateRef.current;
+    const unlocked = state.notes.filter((note) => !note.deletedAt && !note.locked);
+    if (!unlocked.length || unlocked.some((note) => note.pendingRemote)) return;
+    const ids = new Set(unlocked.map((note) => note.id));
+    const next = {
+      ...state,
+      notes: state.notes.map((note) => ids.has(note.id) ? { ...note, locked: true } : note),
+    };
+    stateRef.current = next;
+    setData(next);
+    markDirty([...ids], "upsert", true);
+  }, [markDirty]);
+
   const toggleLock = useCallback((id: string) => {
     const wasLocked = !!stateRef.current.notes.find((n) => n.id === id)?.locked;
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, locked: !n.locked } : n)) }));
@@ -952,7 +966,11 @@ export function useStore() {
     return out;
   }, [hydratingId, data.notes, auth?.accessToken, pendingSyncIds]);
 
+  const unlockedNotes = activeNotes.filter((note) => !note.locked);
+
   return {
+    lockAllNotes,
+    canLockAllNotes: unlockedNotes.length > 0 && unlockedNotes.every((note) => !note.pendingRemote),
     notes: activeNotes,
     trashedNotes,
     tags: data.tags,

@@ -738,6 +738,12 @@ export default function App() {
                   </Menu.Item>
                 </>
               )}
+              <Menu.Item disabled={!store.canLockAllNotes} onSelect={store.lockAllNotes}>
+                <span className="flex w-full items-center gap-2 text-[11.5px]">
+                  <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                  <span className="flex-1">Lock all notes</span>
+                </span>
+              </Menu.Item>
               <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
                   <Grid className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
@@ -869,6 +875,8 @@ export default function App() {
         syncStatus={store.syncStatus}
         syncError={store.syncError}
         dataDir={store.dataDir}
+        onLockAllNotes={store.lockAllNotes}
+        canLockAllNotes={store.canLockAllNotes}
         onSyncNow={() => { void store.syncDriveNow(); }}
         onSignOutGoogle={() => { void store.signOutGoogle(); }}
         onChooseDataDir={() => {
