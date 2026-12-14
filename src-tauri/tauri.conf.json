@@ -20,7 +20,7 @@
         "decorations": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "transparent": false
+        "transparent": true
       },
       {
         "label": "quick",

@@ -104,6 +104,7 @@ export default function App() {
       : settings.appearance === "dark" || (settings.appearance === "system" && systemDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
     document.documentElement.dataset.notoTheme = settings.theme;
+    document.documentElement.dataset.translucentSidebar = settings.translucentSidebar ? "true" : "false";
 
     const alpha = Math.min(0.5, Math.max(0.06, (settings.selectionOpacity ?? 14) / 100));
     const col = settings.selectionColor ?? "default";
@@ -397,8 +398,11 @@ export default function App() {
       else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         if (store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); }
       }
-      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "e") {
+      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
         if (store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); }
+      }
+      else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
+        if (store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); }
       }
       else if (mod && e.key.toLowerCase() === "w") {
         const id = store.activeId;
@@ -536,10 +540,18 @@ export default function App() {
   }
 
   return (
-    <div className={cn("flex h-full overflow-hidden text-[var(--noto-text)]", sidebarOpen ? "noto-sidebar" : "noto-canvas")}>
+    <div
+      className={cn(
+        "flex h-full overflow-hidden text-[var(--noto-text)]",
+        sidebarOpen ? (settings.translucentSidebar ? "bg-transparent" : "noto-sidebar") : "noto-canvas",
+      )}
+    >
       {/* Unified full-height ChatGPT-style sidebar panel */}
       <div
-        className="noto-sidebar flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out"
+        className={cn(
+          "flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out",
+          settings.translucentSidebar ? "noto-sidebar-translucent" : "noto-sidebar",
+        )}
         style={{ width: sidebarOpen ? sidebarWidth : 0 }}
         aria-hidden={!sidebarOpen}
       >
@@ -576,6 +588,7 @@ export default function App() {
             trashedNotes={store.trashedNotes}
             activeId={store.activeId}
             collapsed={!sidebarOpen}
+            translucent={settings.translucentSidebar}
             onToggle={() => setSidebarOpen((v) => !v)}
             onOpen={openNote}
             onNew={newNote}
@@ -719,7 +732,7 @@ export default function App() {
                       )}
                 </Button>
               </Tooltip>
-              <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
+              <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘L")} side="bottom" compact>
                 <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
                   {activeNote.locked ? (
                     <svg className="h-3.5 w-3.5 text-[var(--noto-text)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -776,7 +789,7 @@ export default function App() {
                         ? <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" />
                         : <Unlock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
                       <span className="flex-1">{activeNote.locked ? "Unlock" : "Lock"}</span>
-                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘E</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘L</span>
                     </span>
                   </Menu.Item>
                   <Menu.Item onSelect={() => store.duplicateNote(activeNote.id)}>
@@ -809,6 +822,7 @@ export default function App() {
                 <span className="flex w-full items-center gap-2 text-[11.5px]">
                   <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
                   <span className="flex-1">Lock all notes</span>
+                  <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘⇧L</span>
                 </span>
               </Menu.Item>
               <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>

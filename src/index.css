@@ -169,6 +169,20 @@
   --noto-active: rgb(255 255 255 / 12%);
 }
 
+.noto-sidebar-translucent {
+  background-color: color-mix(in srgb, var(--noto-sidebar) 64%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(115%);
+  backdrop-filter: blur(24px) saturate(115%);
+}
+
+[data-theme="dark"] .noto-sidebar-translucent {
+  background-color: color-mix(in srgb, var(--noto-sidebar) 58%, transparent);
+}
+
+html[data-translucent-sidebar="true"] body {
+  background: transparent;
+}
+
 [data-rich-block] {
   min-width: 0;
   min-height: 1.4em;

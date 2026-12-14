@@ -88,6 +88,8 @@ export interface Settings {
   sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
   showTabs: boolean;
   translucentSearch: boolean;
+  translucentSidebar: boolean;
+  translucentSettingsSidebar: boolean;
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
@@ -128,6 +130,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarDensity: "compact",
   showTabs: true,
   translucentSearch: true,
+  translucentSidebar: false,
+  translucentSettingsSidebar: false,
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",

@@ -240,13 +240,21 @@ export function SettingsDialog(p: Props) {
       onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
     >
       <div
-        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
+        className={cn(
+          "flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]",
+          s.translucentSettingsSidebar ? "bg-transparent" : "noto-sidebar",
+        )}
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
       >
         {/* Unified left sidebar — H1 Settings heading + Search + nav in one clean panel */}
-        <aside className="noto-sidebar flex w-[204px] shrink-0 flex-col px-3 pb-3 pt-4 select-none">
+        <aside
+          className={cn(
+            "flex w-[204px] shrink-0 flex-col px-3 pb-3 pt-4 select-none",
+            s.translucentSettingsSidebar ? "noto-sidebar-translucent" : "noto-sidebar",
+          )}
+        >
           <h1 className="px-2 pb-3 text-[22px] font-semibold tracking-tight text-[var(--noto-text)]">
             Settings
           </h1>
@@ -317,13 +325,11 @@ export function SettingsDialog(p: Props) {
                 >
                   <Switch checked={s.showTabs} onCheckedChange={(v) => set({ showTabs: v })} />
                 </Row>
-                <Row label="Translucent search palette">
-                  <Switch
-                    label="Translucent search palette"
-                    className="[&_label]:sr-only"
-                    checked={s.translucentSearch}
-                    onCheckedChange={(v) => set({ translucentSearch: v })}
-                  />
+                <Row
+                  label="Translucent"
+                  description="Choose any combination of frosted surfaces."
+                >
+                  <TranslucentDropdown settings={s} onChange={set} />
                 </Row>
                 <Row
                   label="App heading"
@@ -1054,6 +1060,93 @@ export function SettingsDialog(p: Props) {
           </div>
         </SettingsSearchCtx.Provider>
       </div>
+    </div>
+  );
+}
+
+const TRANSLUCENT_OPTIONS: { key: "translucentSearch" | "translucentSidebar" | "translucentSettingsSidebar"; label: string }[] = [
+  { key: "translucentSearch", label: "Search palette" },
+  { key: "translucentSidebar", label: "App sidebar" },
+  { key: "translucentSettingsSidebar", label: "Settings sidebar" },
+];
+
+function TranslucentDropdown({
+  settings,
+  onChange,
+}: {
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointer, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("mousedown", onPointer, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  const selected = TRANSLUCENT_OPTIONS.filter((opt) => !!settings[opt.key]);
+  const summary =
+    selected.length === 0
+      ? "None"
+      : selected.length === TRANSLUCENT_OPTIONS.length
+        ? "All (3)"
+        : selected.length === 1
+          ? selected[0].label
+          : `${selected.length} selected`;
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="flex h-7 min-w-[148px] items-center justify-between gap-2 rounded-lg bg-[var(--noto-hover)] px-2.5 text-[12.5px] font-medium text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-active)]"
+      >
+        <span className="truncate">{summary}</span>
+        <svg className={cn("h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-transform", open && "rotate-180")} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-multiselectable="true"
+          className="noto-elevated absolute right-0 top-full z-50 mt-1.5 w-48 rounded-xl p-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+        >
+          {TRANSLUCENT_OPTIONS.map((opt) => {
+            const checked = !!settings[opt.key];
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                role="option"
+                aria-selected={checked}
+                onClick={() => onChange({ [opt.key]: !checked })}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]"
+              >
+                <span>{opt.label}</span>
+                {checked && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text)]" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

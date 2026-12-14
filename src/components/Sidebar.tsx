@@ -37,6 +37,7 @@ interface Props {
   onSearch: () => void;
   onSettings: () => void;
   width: number;
+  translucent?: boolean;
   onWidth: (w: number) => void;
   density: Settings["sidebarDensity"];
   noteIconDefault: string;
@@ -184,7 +185,7 @@ export function Sidebar(p: Props) {
     );
 
   return (
-    <div className="noto-sidebar relative flex h-full w-full flex-col overflow-hidden select-none">
+    <div className={cn("relative flex h-full w-full flex-col overflow-hidden select-none", p.translucent ? "bg-transparent" : "noto-sidebar")}>
       {/* Top ChatGPT-style quick actions */}
       <div className="space-y-px px-2.5 pt-0.5 pb-1.5">
         <button type="button" onClick={p.onNew} className={navBtn(false)}>
@@ -492,7 +493,7 @@ export function Sidebar(p: Props) {
                           <span className="flex w-full items-center gap-2 text-[11.5px]">
                             {n.locked ? <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" /> : <Unlock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
                             <span className="flex-1">{n.locked ? "Unlock" : "Lock"}</span>
-                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘E</span>
+                            <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘L</span>
                           </span>
                         </Menu.Item>
                         <Menu.Item onSelect={() => p.onDuplicate(n.id)}>

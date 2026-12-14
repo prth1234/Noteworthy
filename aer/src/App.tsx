@@ -182,7 +182,8 @@ export function App() {
       const k = e.key.toLowerCase();
       if (k === "k") { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPaletteSession((n) => n + 1); return; }
       if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
-      if (k === "e" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
+      if (k === "l" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
+      if (k === "l" && e.shiftKey && !e.altKey && store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); return; }
       if (k === "n") { e.preventDefault(); handleNew(); return; }
       if (k === "b") {
         const s = window.getSelection();
@@ -641,7 +642,7 @@ export function App() {
               <button
                 type="button"
                 class="icon-btn"
-                title={store.activeNote.locked ? "Unlock note (⌘E)" : "Lock note (⌘E)"}
+                title={store.activeNote.locked ? "Unlock note (⌘L)" : "Lock note (⌘L)"}
                 onClick={() => store.toggleLock(store.activeNote!.id)}
               >
                 <IconLock locked={!!store.activeNote.locked} />
@@ -711,11 +712,11 @@ export function App() {
             {!!menuNote.wide && <IconCheck size={11} />}
           </button>
           <button type="button" class="menu-item" onClick={() => { store.toggleLock(menuNote.id); setMenu(null); }}>
-            <IconLock size={12} locked={!!menuNote.locked} /><span class="m-lbl">{menuNote.locked ? "Unlock" : "Lock"}</span><span class="m-key">⌘E</span>
+            <IconLock size={12} locked={!!menuNote.locked} /><span class="m-lbl">{menuNote.locked ? "Unlock" : "Lock"}</span><span class="m-key">⌘L</span>
           </button>
           {menu.toolbar && (
             <button type="button" class="menu-item" disabled={!store.canLockAllNotes} onClick={() => { store.lockAllNotes(); setMenu(null); }}>
-              <IconLock size={12} locked /><span class="m-lbl">Lock all notes</span>
+              <IconLock size={12} locked /><span class="m-lbl">Lock all notes</span><span class="m-key">⌘⇧L</span>
             </button>
           )}
           <button type="button" class="menu-item" onClick={() => { store.duplicateNote(menuNote.id); setMenu(null); showToast("Duplicated note"); }}>

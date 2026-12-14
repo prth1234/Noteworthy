@@ -6,6 +6,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "new-titled", label: "New page with title", keys: "⇧ ⌘ N", action: "In search: create a page titled with the query" },
   { id: "settings", label: "Settings", keys: "⌘ ,", action: "Open settings" },
   { id: "search", label: "Search", keys: "⌘ K", action: "Open search / command palette" },
+  { id: "lock-note", label: "Lock / unlock note", keys: "⌘ L", action: "Lock or unlock the active note" },
+  { id: "lock-all", label: "Lock all notes", keys: "⌘ ⇧ L", action: "Lock all unlocked notes" },
   { id: "note-back", label: "Back", keys: "⌘ [", action: "Go back in note history" },
   { id: "note-forward", label: "Forward", keys: "⌘ ]", action: "Go forward in note history" },
   { id: "sidebar", label: "Toggle sidebar", keys: "⌘ \\", action: "Show / hide sidebar" },
