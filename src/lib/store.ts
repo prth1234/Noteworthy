@@ -632,20 +632,6 @@ export function useStore() {
     return next;
   }, [syncDriveNow]);
 
-  const continueOffline = useCallback(async () => {
-    const next: GoogleAuthState = {
-      clientId: authRef.current?.clientId ?? "",
-      clientSecret: authRef.current?.clientSecret,
-      accessToken: "",
-      refreshToken: "",
-      expiresAt: 0,
-      email: "",
-      offlineMode: true,
-    };
-    await writeGoogleAuth(next);
-    setAuth(next);
-  }, []);
-
   const signOutGoogle = useCallback(async () => {
     await clearGoogleAuth();
     setAuth(null);
@@ -979,7 +965,7 @@ export function useStore() {
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
     auth, authLoaded, syncStatus, syncError, hydratingId, updatingNoteIds, dataDir,
-    signInGoogle, signOutGoogle, continueOffline, syncDriveNow, chooseDataDir, resetDataDir,
+    signInGoogle, signOutGoogle, syncDriveNow, chooseDataDir, resetDataDir,
   };
 }
 

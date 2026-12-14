@@ -9,7 +9,6 @@ interface Props {
   initialClientId?: string;
   initialClientSecret?: string;
   onSignIn: (clientId: string, clientSecret?: string) => Promise<unknown>;
-  onContinueOffline: () => void;
 }
 
 export function GoogleLoginScreen({
@@ -17,7 +16,6 @@ export function GoogleLoginScreen({
   initialClientId = "",
   initialClientSecret = "",
   onSignIn,
-  onContinueOffline,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,16 +142,6 @@ export function GoogleLoginScreen({
               <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
             </svg>
             {busy ? "Waiting for Google…" : "Continue with Google"}
-          </button>
-
-          <button
-            type="button"
-            onClick={onContinueOffline}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "underline"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.textDecoration = "none"; }}
-            style={{ alignSelf: "center", fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.9)", textShadow: "0 1px 8px rgba(0,0,0,0.85)", textUnderlineOffset: 2 }}
-          >
-            Continue offline
           </button>
         </div>
       </div>

@@ -278,14 +278,13 @@ export function App() {
     setMenu({ noteId, x: Math.min(window.innerWidth - 180, r.left), y: Math.min(window.innerHeight - 240, r.bottom + 4) });
   };
 
-  if (store.authLoaded && !store.auth?.accessToken && !store.auth?.offlineMode) {
+  if (store.authLoaded && !store.auth?.accessToken) {
     return (
       <GoogleLoginScreen
         appName="Noteworthy Aer"
         initialClientId={store.auth?.clientId ?? ""}
         initialClientSecret={store.auth?.clientSecret ?? ""}
         onSignIn={store.signInGoogle}
-        onContinueOffline={() => { void store.continueOffline(); }}
       />
     );
   }

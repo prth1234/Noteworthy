@@ -469,14 +469,13 @@ export default function App() {
   // Floating quick-search window: entirely different shell, same data.
   if (isQuick) return <QuickSearch />;
 
-  if (store.authLoaded && !store.auth?.accessToken && !store.auth?.offlineMode) {
+  if (store.authLoaded && !store.auth?.accessToken) {
     return (
       <GoogleLoginScreen
         appName="Noteworthy"
         initialClientId={store.auth?.clientId ?? ""}
         initialClientSecret={store.auth?.clientSecret ?? ""}
         onSignIn={store.signInGoogle}
-        onContinueOffline={() => { void store.continueOffline(); }}
       />
     );
   }
