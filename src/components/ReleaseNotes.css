@@ -3,8 +3,9 @@
   inset: 0;
   z-index: 1200;
   width: min(640px, calc(100% - 32px));
+  height: min(400px, calc(100vh - 36px));
   max-width: none;
-  max-height: min(520px, calc(100vh - 36px));
+  max-height: calc(100vh - 36px);
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -74,8 +75,9 @@
   z-index: 3;
   display: flex;
   flex-direction: column;
+  height: 100%;
   max-height: inherit;
-  padding: 34px 92px 26px;
+  padding: 36px 92px 28px;
 }
 
 .release-notes-header {
@@ -107,6 +109,7 @@
 }
 
 .release-notes-body {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
