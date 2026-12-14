@@ -292,7 +292,7 @@ function cellElementText(el: Element): string {
     if (tag === "a") {
       const href = elem.getAttribute("href") ?? "";
       const label = (elem.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (/^https?:\/\//i.test(href) && label && label !== href) {
+      if (/^(https?:\/\/|noto:\/\/note\/)/i.test(href) && label && label !== href) {
         parts.push(`[${label}](${href})`);
         return;
       }
@@ -404,6 +404,7 @@ export function renderInline(text: string): string {
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/~~(.+?)~~/g, "<del>$1</del>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;!?]|$)/g, "$1<em>$2</em>");
+  out = out.replace(/\[([^\]]+)\]\((noto:\/\/note\/([^)\s]+))\)/g, `<a href="$2" data-note-link="$3" class="noto-page-link">$1</a>`);
   out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, `<a href="$2" class="underline decoration-primary/40 underline-offset-2">$1</a>`);
   out = out.replace(/(^|\s)(https?:\/\/[^\s<]+)(?![^<]*>)/g, `$1<a href="$2" class="underline decoration-primary/40 underline-offset-2">$2</a>`);
   // Equations ($…$, tight): math-styled text.

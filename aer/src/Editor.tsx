@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   BARE_URL_RE, blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, domainOf, emptyBlock,
   enhancePastedBlocks, extractHtmlTable, htmlToInline, inlineToHtml, markdownShortcut, markdownToBlocks, uid,
@@ -9,8 +9,9 @@ import { IconCheck, IconCopy, IconDotsSixVertical, IconPlus, IconTrash } from ".
 const LANGS = ["text", "typescript", "javascript", "python", "bash", "json", "sql", "html", "css", "go", "rust", "docker", "markdown"];
 const HEIGHTS = [0, 120, 180, 260, 380, 520];
 
-const SLASH: { id: BlockType; label: string; hint: string; kw?: string }[] = [
+const SLASH: { id: BlockType | "page"; label: string; hint: string; kw?: string }[] = [
   { id: "paragraph", label: "Text", hint: "", kw: "p plain" },
+  { id: "page", label: "Page", hint: "[[", kw: "page subpage child note link" },
   { id: "h1", label: "Heading 1", hint: "#", kw: "h1 title" },
   { id: "h2", label: "Heading 2", hint: "##", kw: "h2 subtitle" },
   { id: "h3", label: "Heading 3", hint: "###", kw: "h3" },
@@ -398,16 +399,20 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
 }
 
 export function Editor({
-  note, autoFocusTitle, onChange,
+  note, autoFocusTitle, onChange, notes, onOpenNote, onCreateChild,
 }: {
   note: Note;
   autoFocusTitle: number;
   onChange: (title: string, body: string) => void;
+  notes?: Note[];
+  onOpenNote?: (id: string) => void;
+  onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
 }) {
   const locked = !!note.locked;
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
   const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
+  const [linkPick, setLinkPick] = useState<{ id: string; q: string; idx: number } | null>(null);
   const [blockSel, setBlockSel] = useState<{ a: number; b: number } | null>(null);
   const [fmtBar, setFmtBar] = useState<{ x: number; y: number } | null>(null);
   const [blockMenu, setBlockMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -727,12 +732,23 @@ export function Editor({
     }
   };
 
-  const applySlash = (id: string, type: BlockType) => {
+  const applySlash = (id: string, type: BlockType | "page") => {
     setSlash(null);
     const i = blocks.findIndex((b) => b.id === id);
     if (i < 0) return;
     const cur = blocks[i];
     const prefix = cur.text.replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
+    if (type === "page") {
+      if (!onCreateChild) return;
+      const childId = onCreateChild(note.id, "", false);
+      const linkMd = `[Untitled](noto://note/${childId})`;
+      const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
+      commit(title, blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b)));
+      const el = richRefs.current.get(id);
+      if (el) el.innerHTML = inlineToHtml(nextText);
+      onOpenNote?.(childId);
+      return;
+    }
     const nonText = type === "table" || type === "divider" || type === "code" || type === "image" || type === "bookmark";
     if (prefix && nonText) {
       const nb = emptyBlock(type);
@@ -825,12 +841,57 @@ export function Editor({
     ? SLASH.filter((s) => `${s.label} ${s.kw ?? ""} ${s.hint}`.toLowerCase().includes(slash.q.toLowerCase()))
     : [];
 
+  const linkItems = useMemo(() => {
+    if (!linkPick) return [];
+    const q = linkPick.q.trim().toLowerCase();
+    return (notes ?? [])
+      .filter((n) => !n.deletedAt && n.id !== note.id && (n.title || "Untitled").toLowerCase().includes(q))
+      .slice(0, 12);
+  }, [linkPick, notes, note.id]);
+
+  const insertNoteLink = (blockId: string, target: { id: string; title: string }) => {
+    const i = blocks.findIndex((b) => b.id === blockId);
+    if (i < 0) return;
+    const prefix = blocks[i].text.replace(/(?:^|\s)\[\[[^\]\n]*$/, "").trimEnd();
+    const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
+    const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
+    commit(title, blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b)));
+    setLinkPick(null);
+    const el = richRefs.current.get(blockId);
+    if (el) el.innerHTML = inlineToHtml(nextText);
+    focusBlock(blockId, "end");
+  };
+
+  const ancestors = useMemo(() => {
+    if (!notes || !note.parentId) return [];
+    const byId = new Map(notes.filter((n) => !n.deletedAt).map((n) => [n.id, n]));
+    const out: Note[] = [];
+    const seen = new Set<string>([note.id]);
+    let curId: string | null | undefined = note.parentId;
+    while (curId && !seen.has(curId)) {
+      seen.add(curId);
+      const p = byId.get(curId);
+      if (!p) break;
+      out.unshift(p);
+      curId = p.parentId;
+    }
+    return out;
+  }, [notes, note.id, note.parentId]);
+
   return (
     <div
       ref={edRef}
       tabIndex={-1}
       class="editor"
       onClickCapture={(e) => {
+        const a = (e.target as HTMLElement | null)?.closest?.("a[data-note-link]") as HTMLElement | null;
+        if (a) {
+          e.preventDefault();
+          e.stopPropagation();
+          const nid = a.getAttribute("data-note-link");
+          if (nid) onOpenNote?.(nid);
+          return;
+        }
         const btn = (e.target as HTMLElement | null)?.closest?.("[data-copy-btn]") as HTMLElement | null;
         if (!btn) return;
         e.preventDefault();
@@ -855,6 +916,19 @@ export function Editor({
         if (host && blocks.length > 1) dragRef.current = { anchor: Number(host.dataset.bidx), crossed: false };
       }}
     >
+      {ancestors.length > 0 && (
+        <nav class="noto-bc" aria-label="Breadcrumb">
+          {ancestors.map((a) => (
+            <span key={a.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <button type="button" onClick={() => onOpenNote?.(a.id)}>
+                {a.title.trim() || "Untitled"}
+              </button>
+              <span style={{ opacity: 0.5 }}>/</span>
+            </span>
+          ))}
+          <span style={{ color: "var(--text-2)", padding: "2px 4px" }}>{title.trim() || "Untitled"}</span>
+        </nav>
+      )}
       <input
         ref={titleRef}
         class="doc-title"
@@ -900,8 +974,11 @@ export function Editor({
           if (!el) return;
           const md = htmlToInline(el.innerHTML);
           const sm = md.match(/(?:^|\s)\/([^\s/]{0,20})$/);
-          if (sm) setSlash({ id: b.id, q: sm[1], idx: 0 });
+          if (sm) { setSlash({ id: b.id, q: sm[1], idx: 0 }); setLinkPick(null); }
           else if (slash?.id === b.id) setSlash(null);
+          const lm = md.match(/(?:^|\s)\[\[([^\]\n]{0,40})$/);
+          if (lm) { setLinkPick({ id: b.id, q: lm[1], idx: 0 }); setSlash(null); }
+          else if (linkPick?.id === b.id) setLinkPick(null);
           const sc = b.type === "paragraph" ? markdownShortcut(md) : null;
           if (sc) {
             el.innerHTML = inlineToHtml(sc.rest);
@@ -922,6 +999,23 @@ export function Editor({
             if (e.key === "ArrowUp") { e.preventDefault(); setSlash((s) => s ? { ...s, idx: Math.max(0, s.idx - 1) } : null); return; }
             if (e.key === "Enter" && slashItems[slash.idx]) { e.preventDefault(); applySlash(b.id, slashItems[slash.idx].id); return; }
             if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
+          }
+          if (linkPick?.id === b.id) {
+            const total = linkItems.length + (onCreateChild ? 1 : 0);
+            if (e.key === "ArrowDown") { e.preventDefault(); setLinkPick((s) => s ? { ...s, idx: Math.min(Math.max(0, total - 1), s.idx + 1) } : null); return; }
+            if (e.key === "ArrowUp") { e.preventDefault(); setLinkPick((s) => s ? { ...s, idx: Math.max(0, s.idx - 1) } : null); return; }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (linkItems[linkPick.idx]) insertNoteLink(b.id, linkItems[linkPick.idx]);
+              else if (onCreateChild) {
+                const ct = linkPick.q.trim();
+                const cid = onCreateChild(note.id, ct, false);
+                insertNoteLink(b.id, { id: cid, title: ct || "Untitled" });
+                onOpenNote?.(cid);
+              }
+              return;
+            }
+            if (e.key === "Escape") { e.preventDefault(); setLinkPick(null); return; }
           }
           const mod = e.metaKey || e.ctrlKey;
           if (mod && e.altKey && e.code === "KeyT") { e.preventDefault(); patchBlock(b.id, { type: "todo", checked: b.checked ?? false }); focusBlock(b.id, "end"); return; }
@@ -1100,6 +1194,36 @@ export function Editor({
                     {it.hint && <span class="slash-hint">{it.hint}</span>}
                   </button>
                 ))}
+              </div>
+            )}
+            {linkPick?.id === b.id && (
+              <div class="slash" onMouseDown={(e) => e.preventDefault()}>
+                {linkItems.map((n, li) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    class={`slash-item ${li === linkPick.idx ? "active" : ""}`}
+                    onMouseEnter={() => setLinkPick((s) => s ? { ...s, idx: li } : null)}
+                    onClick={() => insertNoteLink(b.id, n)}
+                  >
+                    <span>{n.title.trim() || "Untitled"}</span>
+                  </button>
+                ))}
+                {onCreateChild && (
+                  <button
+                    type="button"
+                    class={`slash-item ${linkPick.idx === linkItems.length ? "active" : ""}`}
+                    onMouseEnter={() => setLinkPick((s) => s ? { ...s, idx: linkItems.length } : null)}
+                    onClick={() => {
+                      const ct = linkPick.q.trim();
+                      const cid = onCreateChild(note.id, ct, false);
+                      insertNoteLink(b.id, { id: cid, title: ct || "Untitled" });
+                      onOpenNote?.(cid);
+                    }}
+                  >
+                    <span>+ {linkPick.q.trim() ? `New child “${linkPick.q.trim()}”` : "New child page"}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

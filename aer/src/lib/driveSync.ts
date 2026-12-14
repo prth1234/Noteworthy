@@ -30,6 +30,7 @@ export interface DriveIndexEntry {
   wide?: boolean;
   locked?: boolean;
   icon?: string | null;
+  parentId?: string | null;
   hash: string;
 }
 

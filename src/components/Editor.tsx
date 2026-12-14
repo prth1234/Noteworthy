@@ -265,6 +265,74 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
   );
 }
 
+function NoteLinkMenu({
+  query, notes, onPick, onCreateNew, onClose,
+}: {
+  query: string;
+  notes: Note[];
+  onPick: (note: { id: string; title: string }) => void;
+  onCreateNew?: () => void;
+  onClose: () => void;
+}) {
+  const q = query.trim().toLowerCase();
+  const items = useMemo(() => {
+    const matched = notes.filter((n) => (n.title || "Untitled").toLowerCase().includes(q));
+    return matched.slice(0, 12);
+  }, [notes, q]);
+  const total = items.length + (onCreateNew ? 1 : 0);
+  const [index, setIndex] = useState(0);
+  useEffect(() => setIndex(0), [query]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(i + 1, Math.max(0, total - 1))); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        if (index < items.length) onPick(items[index]);
+        else if (onCreateNew) onCreateNew();
+      } else if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [items, index, total, onPick, onCreateNew, onClose]);
+
+  return (
+    <div className="max-h-[220px] w-[236px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/90 p-[3px] shadow-2xl backdrop-blur-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
+      <div className="px-2 pb-0.5 pt-1 text-[10px] font-medium text-[var(--noto-text-tertiary)]">Link page</div>
+      {items.map((n, idx) => (
+        <button
+          key={n.id}
+          type="button"
+          onMouseEnter={() => setIndex(idx)}
+          onClick={() => onPick(n)}
+          className={cn(
+            "flex min-h-[24px] w-full items-center gap-2 rounded-[6px] px-2 py-[3px] text-left text-[11.5px] transition-colors",
+            idx === index ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)]",
+          )}
+        >
+          <span className="text-[12px] opacity-75">{n.icon && !/^[a-z0-9-]+$/i.test(n.icon) ? n.icon : "📄"}</span>
+          <span className="flex-1 truncate">{n.title.trim() || "Untitled"}</span>
+        </button>
+      ))}
+      {onCreateNew && (
+        <button
+          type="button"
+          onMouseEnter={() => setIndex(items.length)}
+          onClick={onCreateNew}
+          className={cn(
+            "mt-0.5 flex min-h-[24px] w-full items-center gap-2 rounded-[6px] border-t noto-border px-2 py-[4px] text-left text-[11.5px] transition-colors",
+            index === items.length ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]",
+          )}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span className="flex-1 truncate">{query.trim() ? `New child “${query.trim()}”` : "New child page"}</span>
+        </button>
+      )}
+      {total === 0 && <div className="px-3 py-3 text-center text-[11px] text-[var(--noto-text-tertiary)]">No matching pages</div>}
+    </div>
+  );
+}
+
 const GLYPH_MAP: Partial<Record<BlockType, typeof Text>> = {
   paragraph: Text,
   todo: SquareCheckCheckboxChecked,
@@ -669,15 +737,19 @@ function TableBlock({
 /* ------------------------------------------------------------------ */
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
-export function Editor({ note, settings, onChange, autoFocusTitle }: {
+export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild }: {
   note: Note; settings: Settings;
   onChange: (title: string, body: string) => void;
   autoFocusTitle?: number;
+  notes?: Note[];
+  onOpenNote?: (id: string) => void;
+  onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
 }) {
   const locked = !!note.locked;
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
+  const [linkPicker, setLinkPicker] = useState<{ blockId: string; query: string } | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
   const [cellSel, setCellSel] = useState<{ el: HTMLDivElement; x: number; y: number; onSync: () => void } | null>(null);
   // Multi-block selection range (inclusive indices). Covers both mouse drag
@@ -976,6 +1048,21 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     // Auto-clears: only the in-flight confirmation keystroke is consumed.
     setTimeout(() => { slashGuard.current = false; }, 0);
     const cur = snapRef.current.blocks.find((b) => b.id === blockId);
+    if (item.id === "page" && onCreateChild) {
+      const prefix = (cur?.text ?? "").replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
+      const childId = onCreateChild(note.id, "", false);
+      const linkMd = `[Untitled](noto://note/${childId})`;
+      const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
+      const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: nextText } : b));
+      commit(snapRef.current.title, next);
+      setSlash(null);
+      requestAnimationFrame(() => {
+        const el = richRefs.current.get(blockId);
+        if (el) el.innerHTML = renderInline(nextText);
+      });
+      onOpenNote?.(childId);
+      return;
+    }
     const prefix = (cur?.text ?? "").replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
     const made = item.make();
     const nonText = made.type === "table" || made.type === "divider" || made.type === "code" || made.type === "html" || made.type === "image" || made.type === "bookmark";
@@ -1002,7 +1089,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       return;
     }
     morphBlock(blockId, made.type, { seed: { ...made, text: prefix }, focus: "end" });
-  }, [commit, focusBlock, morphBlock]);
+  }, [commit, focusBlock, morphBlock, note.id, onCreateChild, onOpenNote]);
 
   const turnInto = useCallback((id: string, type: BlockType) => {
     morphBlock(id, type);
@@ -1095,11 +1182,63 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     const sm = md.match(/(?:^|\s)(\/[^\s/]{0,20})$/);
     if (sm) {
       setSlash({ blockId: id, query: sm[1] });
+      setLinkPicker(null);
     } else if (slash?.blockId === id) {
       setSlash(null);
     }
+    const lm = md.match(/(?:^|\s)\[\[([^\]\n]{0,40})$/);
+    if (lm) {
+      setLinkPicker({ blockId: id, query: lm[1] });
+      setSlash(null);
+    } else if (linkPicker?.blockId === id) {
+      setLinkPicker(null);
+    }
     patchBlock(id, { text: md });
-  }, [patchBlock, slash]);
+  }, [patchBlock, slash, linkPicker]);
+
+  const insertNoteLink = useCallback((blockId: string, target: { id: string; title: string }) => {
+    const cur = snapRef.current.blocks.find((b) => b.id === blockId);
+    const prefix = (cur?.text ?? "").replace(/(?:^|\s)\[\[[^\]\n]*$/, "").trimEnd();
+    const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
+    const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
+    const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: nextText } : b));
+    commit(snapRef.current.title, next);
+    setLinkPicker(null);
+    requestAnimationFrame(() => {
+      const el = richRefs.current.get(blockId);
+      if (el) el.innerHTML = renderInline(nextText);
+    });
+    focusBlock(blockId, "end");
+  }, [commit, focusBlock]);
+
+  const resolveNoteLink = useCallback((id: string) => {
+    const target = notes?.find((n) => n.id === id && !n.deletedAt);
+    return target ? { title: target.title, icon: target.icon } : null;
+  }, [notes]);
+
+  const handleRichLinkClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const a = (e.target as HTMLElement).closest?.("a");
+    if (!a) return;
+    e.preventDefault();
+    const noteId = a.getAttribute("data-note-link");
+    if (noteId) onOpenNote?.(noteId);
+  }, [onOpenNote]);
+
+  const ancestors = useMemo(() => {
+    if (!notes || !note.parentId) return [];
+    const byId = new Map(notes.filter((n) => !n.deletedAt).map((n) => [n.id, n]));
+    const out: Note[] = [];
+    const seen = new Set<string>([note.id]);
+    let curId: string | null | undefined = note.parentId;
+    while (curId && !seen.has(curId)) {
+      seen.add(curId);
+      const p = byId.get(curId);
+      if (!p) break;
+      out.unshift(p);
+      curId = p.parentId;
+    }
+    return out;
+  }, [notes, note.id, note.parentId]);
 
   const handleRichKey = useCallback((id: string, e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = richRefs.current.get(id);
@@ -1111,7 +1250,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       e.preventDefault();
       return;
     }
-    if (slash?.blockId === id && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) {
+    if ((slash?.blockId === id || linkPicker?.blockId === id) && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) {
       if (e.key !== "Escape") e.preventDefault();
       return;
     }
@@ -1961,6 +2100,25 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       }}
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
+      {ancestors.length > 0 && (
+        <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-[12.5px] text-[var(--noto-text-tertiary)]">
+          {ancestors.map((a) => (
+            <span key={a.id} className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onOpenNote?.(a.id)}
+                className="max-w-[180px] truncate rounded px-1 py-0.5 transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              >
+                {a.title.trim() || "Untitled"}
+              </button>
+              <span className="opacity-50">/</span>
+            </span>
+          ))}
+          <span className="max-w-[200px] truncate px-1 py-0.5 text-[var(--noto-text-secondary)]">
+            {title.trim() || "Untitled"}
+          </span>
+        </nav>
+      )}
       <input
         ref={titleRef}
         value={title}
@@ -2135,7 +2293,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                 onKeyDown={(e) => handleRichKey(b.id, e)}
                 onPaste={(e) => handleRichPaste(b.id, e)}
                 {...focusHandlers(b.id)}
-                onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                onClickLink={handleRichLinkClick}
+                resolveNoteLink={resolveNoteLink}
                 className={HEADING_CLS[b.type]}
               />
             )}
@@ -2170,7 +2329,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                     onInput={() => handleRichInput(b.id)}
                     onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                     {...focusHandlers(b.id)}
-                    onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                    onClickLink={handleRichLinkClick}
+                    resolveNoteLink={resolveNoteLink}
                   />
                 </div>
               );
@@ -2185,7 +2345,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
-                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                  onClickLink={handleRichLinkClick}
+                  resolveNoteLink={resolveNoteLink}
                   className={cn(b.checked && "text-[var(--noto-text-tertiary)] line-through")} />
               </div>
             )}
@@ -2198,7 +2359,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
-                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                  onClickLink={handleRichLinkClick}
+                  resolveNoteLink={resolveNoteLink}
                   className="italic text-[var(--noto-text-secondary)]" />
               </div>
             )}
@@ -2211,7 +2373,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
                   onInput={() => handleRichInput(b.id)}
                   onKeyDown={(e) => handleRichKey(b.id, e)} onPaste={(e) => handleRichPaste(b.id, e)}
                   {...focusHandlers(b.id)}
-                  onClickLink={(e) => { if ((e.target as HTMLElement).closest?.("a")) e.preventDefault(); }}
+                  onClickLink={handleRichLinkClick}
+                  resolveNoteLink={resolveNoteLink}
                 />
               </div>
             )}
@@ -2261,6 +2424,26 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
             return (
               <div className={cn("absolute left-0 z-30", openUp ? "bottom-full mb-1" : "top-full mt-1")}>
                 <SlashMenu query={slash.query} onPick={(i) => applySlash(b.id, i)} onClose={() => setSlash(null)} />
+              </div>
+            );
+          })()}
+          {linkPicker?.blockId === b.id && (() => {
+            const rect = richRefs.current.get(b.id)?.getBoundingClientRect();
+            const openUp = rect ? window.innerHeight - rect.bottom < 280 : false;
+            return (
+              <div className={cn("absolute left-0 z-30", openUp ? "bottom-full mb-1" : "top-full mt-1")}>
+                <NoteLinkMenu
+                  query={linkPicker.query}
+                  notes={(notes ?? []).filter((n) => !n.deletedAt && n.id !== note.id)}
+                  onPick={(target) => insertNoteLink(b.id, target)}
+                  onCreateNew={onCreateChild ? () => {
+                    const childTitle = linkPicker.query.trim();
+                    const childId = onCreateChild(note.id, childTitle, false);
+                    insertNoteLink(b.id, { id: childId, title: childTitle || "Untitled" });
+                    onOpenNote?.(childId);
+                  } : undefined}
+                  onClose={() => setLinkPicker(null)}
+                />
               </div>
             );
           })()}

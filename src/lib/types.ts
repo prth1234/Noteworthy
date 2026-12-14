@@ -46,6 +46,7 @@ export interface Note {
   fullWidth?: boolean;
   locked?: boolean;
   folderId: string | null;
+  parentId?: string | null;
   createdAt: number;
   updatedAt: number;
   /** Timestamp when moved to Trash; purged permanently after 24h. */

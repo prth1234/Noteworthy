@@ -16,6 +16,7 @@ interface Props {
   onFocus: () => void;
   onBlur: () => void;
   onClickLink: (e: React.MouseEvent<HTMLDivElement>) => void;
+  resolveNoteLink?: (id: string) => { title: string; icon?: string | null } | null;
 }
 
 /**
@@ -37,11 +38,24 @@ export function RichText(p: Props) {
     if (initializedFor.current !== p.blockId) {
       initializedFor.current = p.blockId;
       el.innerHTML = html;
-      return;
+    } else if (document.activeElement !== el && el.innerHTML !== html) {
+      el.innerHTML = html;
     }
-    if (document.activeElement === el) return;
-    if (el.innerHTML !== html) el.innerHTML = html;
-  }, [p.blockId, html]);
+    if (p.resolveNoteLink) {
+      el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((a) => {
+        const id = a.getAttribute("data-note-link");
+        if (!id) return;
+        const target = p.resolveNoteLink?.(id);
+        if (!target) return;
+        const ico = target.icon && !/^[a-z0-9-]+$/i.test(target.icon) ? target.icon : null;
+        if (ico) a.setAttribute("data-note-emoji", ico);
+        else a.removeAttribute("data-note-emoji");
+        if (document.activeElement !== el && target.title.trim() && (a.textContent === "Untitled" || !a.textContent)) {
+          a.textContent = target.title.trim();
+        }
+      });
+    }
+  }, [p.blockId, html, p.resolveNoteLink]);
 
   return (
     <div

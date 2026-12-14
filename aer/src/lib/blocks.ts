@@ -33,6 +33,7 @@ export interface Note {
   tags: string[];
   favorite: boolean;
   pinned: boolean;
+  parentId?: string | null;
   wide?: boolean | null;
   locked?: boolean;
   createdAt: number;
@@ -179,7 +180,7 @@ function cellElementText(el: Element): string {
     if (tag === "a") {
       const href = elem.getAttribute("href") ?? "";
       const label = (elem.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (/^https?:\/\//i.test(href) && label && label !== href) { parts.push(`[${label}](${href})`); return; }
+      if (/^(https?:\/\/|noto:\/\/note\/)/i.test(href) && label && label !== href) { parts.push(`[${label}](${href})`); return; }
     }
     const isBlock = tag === "p" || tag === "div" || tag === "li";
     if (isBlock && parts.length > 0 && !parts[parts.length - 1].endsWith("\n")) parts.push("\n");
@@ -377,6 +378,7 @@ export function inlineToHtml(md: string): string {
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/~~(.+?)~~/g, "<del>$1</del>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;!?]|$)/g, "$1<em>$2</em>");
+  out = out.replace(/\[([^\]]+)\]\((noto:\/\/note\/([^)\s]+))\)/g, '<a href="$2" data-note-link="$3" class="noto-page-link">$1</a>');
   out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
   out = out.replace(/&lt;(\/?)(u)&gt;/g, "<$1$2>");
   out = out.replace(

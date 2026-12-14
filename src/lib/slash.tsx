@@ -16,6 +16,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "code", title: "Code", hint: "```", keywords: "code block snippet pre", group: "Suggested", make: () => ({ type: "code", text: "", language: "typescript" }) },
   { id: "h2", title: "Heading 2", hint: "##", keywords: "h2 heading title subtitle", group: "Suggested", make: () => ({ type: "h2", text: "" }) },
   { id: "text", title: "Text", hint: "", keywords: "text paragraph plain", group: "Basic blocks", make: () => ({ type: "paragraph", text: "" }) },
+  { id: "page", title: "Page", hint: "[[", keywords: "page subpage child note link", group: "Basic blocks", make: () => ({ type: "paragraph", text: "" }) },
   { id: "h1", title: "Heading 1", hint: "#", keywords: "h1 heading title", group: "Basic blocks", make: () => ({ type: "h1", text: "" }) },
   { id: "h2b", title: "Heading 2", hint: "##", keywords: "h2 heading", group: "Basic blocks", make: () => ({ type: "h2", text: "" }) },
   { id: "h3", title: "Heading 3", hint: "###", keywords: "h3 heading", group: "Basic blocks", make: () => ({ type: "h3", text: "" }) },

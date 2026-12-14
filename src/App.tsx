@@ -733,6 +733,9 @@ export default function App() {
                 note={activeNote}
                 settings={settings}
                 autoFocusTitle={autoFocusTitle?.id === activeNote.id ? autoFocusTitle.seq : 0}
+                notes={store.notes}
+                onOpenNote={openNote}
+                onCreateChild={store.createChildNote}
                 onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
               />
             )
