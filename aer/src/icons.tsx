@@ -87,9 +87,9 @@ export const IconDot = ({ size = 15, class: c }: P) => (
     <circle cx="8" cy="8" r="5" />
   </svg>
 );
-export const IconSaved = ({ size = 13, class: c }: P) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
-    <path d="M4 2.5A1.5 1.5 0 0 1 5.5 1h5A1.5 1.5 0 0 1 12 2.5v11.8a.4.4 0 0 1-.65.31L8 12l-3.35 2.61a.4.4 0 0 1-.65-.31V2.5Z" />
+export const IconSaved = ({ size = 14, class: c }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" class={c}>
+    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="#facc15" />
   </svg>
 );
 export const IconSpinner = ({ size = 13, class: c }: P) => (

@@ -612,7 +612,7 @@ export function App() {
                   ? <IconSpinner size={13} />
                   : store.updatingNoteIds.has(store.activeNote.id)
                     ? <IconDot size={16} />
-                    : <IconSaved size={13} />}
+                    : <IconSaved />}
               </button>
               <button
                 type="button"
