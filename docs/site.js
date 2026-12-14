@@ -27,8 +27,8 @@ const screenshotDetails = {
   },
   customize: {
     title: "Customization",
-    description: "Fine-tune selection highlights, link icons, and note icons.",
-    alt: "Noteworthy’s customization settings showing selection and icon controls",
+    description: "Pick the highlight color and opacity that work for you.",
+    alt: "Noteworthy’s appearance settings filtered to highlight color and opacity controls",
   },
 };
 
@@ -118,6 +118,7 @@ for (const tab of tabs) {
 setTabState(selectedTab);
 
 tablist.addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
   const index = tabs.indexOf(event.target);
   const nextIndex = {
     ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -203,10 +204,21 @@ const searchStatus = document.querySelector("#search-status");
 const notePreview = document.querySelector("#sample-note-preview");
 let openSample = null;
 
+function closeSample() {
+  openSample?.querySelector("button").setAttribute("aria-expanded", "false");
+  openSample = null;
+  notePreview.hidden = true;
+}
+
 for (const { item } of results) {
   const button = item.querySelector("button");
+  button.setAttribute("aria-expanded", "false");
   button.addEventListener("click", () => {
+    const wasOpen = openSample === item;
+    closeSample();
+    if (wasOpen) return;
     openSample = item;
+    button.setAttribute("aria-expanded", "true");
     notePreview.querySelector("strong").textContent = button.querySelector("span").textContent;
     notePreview.querySelector("p").textContent = item.dataset.excerpt;
     notePreview.hidden = false;
@@ -221,10 +233,7 @@ function filterExampleNotes() {
     matchCount += Number(!item.hidden);
   }
   empty.hidden = matchCount > 0;
-  if (openSample?.hidden) {
-    openSample = null;
-    notePreview.hidden = true;
-  }
+  if (openSample?.hidden) closeSample();
   searchStatus.textContent = matchCount === 1 ? "1 sample note found." : `${matchCount} sample notes found.`;
 }
 
@@ -234,6 +243,7 @@ searchDemo.addEventListener("submit", (event) => {
   filterExampleNotes();
 });
 filterExampleNotes();
+searchDemo.hidden = false;
 
 const syncPreview = document.querySelector("#sync-preview");
 const syncToggle = syncPreview.querySelector(".sync-toggle");
@@ -242,6 +252,20 @@ const syncMessage = document.querySelector("#sync-message");
 const syncEdit = document.querySelector("#sync-edit");
 let connection = "online";
 let pendingEdits = 0;
+const syncLinks = [...syncPreview.querySelectorAll(".sync-node")].slice(0, 2);
+
+syncPreview.addEventListener("animationend", (event) => {
+  const lastLink = syncLinks[connection === "offline" ? 0 : 1];
+  if (event.animationName === "sync-path" && event.target === lastLink) {
+    syncPreview.classList.remove("is-flowing");
+  }
+});
+
+function showSyncPath() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  syncPreview.classList.remove("is-flowing");
+  requestAnimationFrame(() => syncPreview.classList.add("is-flowing"));
+}
 
 function describeEdits(count) {
   return count === 1 ? "1 sample edit" : `${count} sample edits`;
@@ -260,6 +284,7 @@ for (const button of connectionButtons) {
     } else if (pendingEdits > 0) {
       syncMessage.textContent = `Back online · ${describeEdits(pendingEdits)} would now sync to Google Drive.`;
       pendingEdits = 0;
+      showSyncPath();
     } else {
       syncMessage.textContent = "Online · Notes save on this Mac and sync to Google Drive.";
     }
@@ -272,6 +297,28 @@ syncEdit.addEventListener("click", () => {
   } else {
     syncMessage.textContent = "Online · A sample edit would save here and sync to Google Drive.";
   }
+  showSyncPath();
 });
 syncToggle.hidden = false;
 syncEdit.hidden = false;
+
+
+if ("IntersectionObserver" in window) {
+  const navigation = [...document.querySelectorAll(".site-header nav a")];
+  const sections = new Map(navigation.map((link) => [
+    document.getElementById(link.hash.slice(1)), link,
+  ]));
+  const visibleSections = new Set();
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visibleSections.add(entry.target);
+      else visibleSections.delete(entry.target);
+    }
+    const current = [...sections.keys()].find((section) => visibleSections.has(section));
+    for (const [section, link] of sections) {
+      if (section === current) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }, { rootMargin: "-21% 0px -58% 0px" });
+  for (const section of sections.keys()) observer.observe(section);
+}
