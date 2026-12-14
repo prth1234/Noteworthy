@@ -28,7 +28,37 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
+      metadata: ${{ steps.notes.outputs.metadata }}
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test release note generation
+        run: node --test scripts/prepare-release-notes.test.mjs
+      - name: Collect release highlights
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: 0.1.${{ github.run_number }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          PREVIOUS_MANIFEST="$RUNNER_TEMP/previous-noteworthy.json"
+          if ! gh release download latest --pattern latest.json --output "$PREVIOUS_MANIFEST"; then
+            echo "::warning::Previous release manifest unavailable. Using repository history."
+          fi
+          node scripts/prepare-release-notes.mjs "$RELEASE_VERSION" "$PREVIOUS_MANIFEST" "$PUSH_BEFORE"
+
   build-noteworthy:
+    needs: prepare
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -60,6 +90,8 @@ jobs:
 
       - name: Stamp CI version & build universal macOS DMG + Updater
         env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -69,12 +101,15 @@ jobs:
             const fs = require("fs");
             const p = "src-tauri/tauri.conf.json";
             const c = JSON.parse(fs.readFileSync(p, "utf8"));
-            c.version = "0.1.${{ github.run_number }}";
+            c.version = process.env.RELEASE_VERSION;
             fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
           '
           npx tauri build --target universal-apple-darwin --bundles app,dmg
 
       - name: Prepare DMG & updater manifest
+        env:
+          RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
+          RELEASE_BODY: ${{ needs.prepare.outputs.body }}
         run: |
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy.dmg
@@ -86,9 +121,12 @@ jobs:
             const fs = require("fs");
             const sig = fs.readFileSync(process.argv[1], "utf8").trim();
             const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy.app.tar.gz";
+            const release = JSON.parse(process.env.RELEASE_METADATA);
             const manifest = {
-              version: "0.1.${{ github.run_number }}",
-              notes: "Latest build from main (${{ github.sha }})",
+              version: release.version,
+              commit: release.commit,
+              release_notes: release,
+              notes: process.env.RELEASE_BODY,
               pub_date: new Date().toISOString(),
               platforms: {
                 "darwin-universal": { signature: sig, url },
@@ -108,6 +146,7 @@ jobs:
           compression-level: 0
 
   build-aer:
+    needs: prepare
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -139,6 +178,8 @@ jobs:
       - name: Stamp CI version & build universal macOS DMG + Updater
         working-directory: aer
         env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -148,13 +189,16 @@ jobs:
             const fs = require("fs");
             const p = "src-tauri/tauri.conf.json";
             const c = JSON.parse(fs.readFileSync(p, "utf8"));
-            c.version = "0.1.${{ github.run_number }}";
+            c.version = process.env.RELEASE_VERSION;
             fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
           '
           npx tauri build --target universal-apple-darwin --bundles app,dmg
 
       - name: Prepare DMG & updater manifest
         working-directory: aer
+        env:
+          RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
+          RELEASE_BODY: ${{ needs.prepare.outputs.body }}
         run: |
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy-Aer.dmg
@@ -165,9 +209,12 @@ jobs:
             const fs = require("fs");
             const sig = fs.readFileSync(process.argv[1], "utf8").trim();
             const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy-Aer.app.tar.gz";
+            const release = JSON.parse(process.env.RELEASE_METADATA);
             const manifest = {
-              version: "0.1.${{ github.run_number }}",
-              notes: "Latest Aer build from main (${{ github.sha }})",
+              version: release.version,
+              commit: release.commit,
+              release_notes: release,
+              notes: process.env.RELEASE_BODY,
               pub_date: new Date().toISOString(),
               platforms: {
                 "darwin-universal": { signature: sig, url },
@@ -187,7 +234,7 @@ jobs:
           compression-level: 0
 
   release:
-    needs: [build-noteworthy, build-aer]
+    needs: [prepare, build-noteworthy, build-aer]
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -203,7 +250,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dmgs/*
-          generate_release_notes: true
+          body: ${{ needs.prepare.outputs.body }}
 
       - name: Update 'latest' GitHub Release (main)
         if: "!startsWith(github.ref, 'refs/tags/')"
@@ -211,5 +258,6 @@ jobs:
         with:
           tag_name: latest
           name: Noteworthy
+          body: ${{ needs.prepare.outputs.body }}
           files: dmgs/*
           make_latest: "true"

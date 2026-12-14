@@ -143,6 +143,14 @@ macOS .app (Tauri 2)
 
 </details>
 
+## Release notes
+
+The release workflow collects highlights since the last published build and puts them in both apps and on GitHub. Each app shows its current version’s highlights once after sign-in.
+
+- Use `Release-note:` in a commit body for a short highlight. An em dash followed by a sentence adds detail.
+- Use `Release-note-main:` or `Release-note-aer:` for a change specific to one edition.
+- Descriptive `feat:` and `fix:` subjects are used when a commit has no trailer. Use scopes such as `fix(ci):` for changes users do not need to see.
+
 ## Run locally
 
 <p align="center">

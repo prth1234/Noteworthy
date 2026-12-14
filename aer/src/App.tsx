@@ -11,6 +11,8 @@ import {
   IconCheck, IconChevron, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
   IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSpinner, IconTag, IconTrash,
 } from "./icons";
+import { showReleaseNotes } from "../../src/lib/releaseNotes";
+import "../../src/components/ReleaseNotes.css";
 
 export function App() {
   const store = useStore();
@@ -293,6 +295,11 @@ export function App() {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ noteId, toolbar, x: Math.min(window.innerWidth - 180, r.left), y: Math.min(window.innerHeight - 240, r.bottom + 4) });
   };
+
+  const canShowReleaseNotes = store.authLoaded && !!store.auth?.accessToken && !palette;
+  useEffect(() => {
+    if (canShowReleaseNotes) return showReleaseNotes("aer");
+  }, [canShowReleaseNotes]);
 
   if (store.authLoaded && !store.auth?.accessToken) {
     return (

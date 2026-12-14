@@ -26,6 +26,8 @@ import { Tabs } from "@/components/Tabs";
 import { searchNotes, SearchPalette } from "@/components/SearchPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { GoogleLoginScreen } from "@/components/GoogleLoginScreen";
+import { showReleaseNotes } from "@/lib/releaseNotes";
+import "@/components/ReleaseNotes.css";
 
 const tip = (label: string, shortcut?: string) => (
   <span className="inline-flex items-center gap-1.5">
@@ -516,6 +518,11 @@ export default function App() {
       },
     });
   }, [emptyNotes, store]);
+
+  const canShowReleaseNotes = store.authLoaded && !!store.auth?.accessToken && activeModal === null;
+  useEffect(() => {
+    if (canShowReleaseNotes) return showReleaseNotes("main");
+  }, [canShowReleaseNotes]);
 
   if (store.authLoaded && !store.auth?.accessToken) {
     return (
