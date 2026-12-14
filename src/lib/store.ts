@@ -185,7 +185,7 @@ export function useStore() {
           icon: n.icon ?? null,
           fullWidth: n.fullWidth,
           locked: !!n.locked,
-          folderId: n.folderId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
+          folderId: n.folderId ?? null, parentId: n.parentId ?? null, createdAt: n.createdAt, updatedAt: n.updatedAt,
           pendingRemote: n.pendingRemote,
           blocks: markdownToBlocks(n.body ?? "", n.title),
         })),

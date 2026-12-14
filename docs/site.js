@@ -6,17 +6,24 @@ const screenshot = document.querySelector("#product-screenshot");
 const title = document.querySelector("#gallery-title");
 const description = document.querySelector("#gallery-description");
 const enlarge = document.querySelector("#enlarge-screenshot");
+const imageMat = screenshot.parentElement;
+imageMat.addEventListener("animationend", () => imageMat.classList.remove("is-changing"));
 
 const screenshotDetails = {
   editor: {
     title: "Block editor",
-    description: "Notes, tables, code, and checklists in one workspace.",
+    description: "Tabs, tags, and a launch checklist in Dark Graphite.",
     alt: screenshot.alt,
+  },
+  search: {
+    title: "Quick search",
+    description: "Find notes by what you wrote or the tags you added.",
+    alt: "Noteworthy’s search palette showing three results for studio",
   },
   themes: {
     title: "Theme settings",
-    description: "Choose from 16 themes and adjust the typography.",
-    alt: "Noteworthy’s appearance settings showing theme and typography controls",
+    description: "Choose from 16 themes and customize the sidebar heading.",
+    alt: "Noteworthy’s appearance settings showing sidebar controls and light and dark themes",
   },
   customize: {
     title: "Customization",
@@ -56,6 +63,7 @@ async function selectScreenshot(tab) {
   setTabState(tab);
 
   if (selectedTab === tab) {
+    description.textContent = screenshotDetails[tab.dataset.view].description;
     panel.removeAttribute("aria-busy");
     return;
   }
@@ -84,10 +92,9 @@ async function selectScreenshot(tab) {
   panel.dataset.view = view;
   panel.removeAttribute("aria-busy");
 
-  const mat = screenshot.parentElement;
-  mat.classList.remove("is-changing");
+  imageMat.classList.remove("is-changing");
   requestAnimationFrame(() => {
-    if (request === selectionRequest) mat.classList.add("is-changing");
+    if (request === selectionRequest) imageMat.classList.add("is-changing");
   });
 }
 
@@ -138,14 +145,26 @@ const dialog = document.querySelector("#screenshot-dialog");
 if (typeof dialog.showModal === "function") {
   const largeScreenshot = document.querySelector("#large-screenshot");
   const dialogTitle = document.querySelector("#screenshot-dialog-title");
+  const screenshotViewport = document.querySelector("#screenshot-viewport");
+  const scaleButton = document.querySelector("#screenshot-scale");
+
+  function setZoom(zoomed) {
+    screenshotViewport.classList.toggle("is-zoomed", zoomed);
+    scaleButton.textContent = zoomed ? "Fit to screen" : "Zoom in";
+    screenshotViewport.scrollTop = 0;
+    screenshotViewport.scrollLeft = zoomed ? (screenshotViewport.scrollWidth - screenshotViewport.clientWidth) / 2 : 0;
+  }
+
+  scaleButton.addEventListener("click", () => setZoom(!screenshotViewport.classList.contains("is-zoomed")));
 
   enlarge.addEventListener("click", (event) => {
     if (!isPlainClick(event)) return;
     event.preventDefault();
-    largeScreenshot.src = screenshot.currentSrc || screenshot.src;
+    largeScreenshot.src = selectedTab.href;
     largeScreenshot.alt = screenshot.alt;
     dialogTitle.textContent = title.textContent;
     dialog.showModal();
+    setZoom(false);
   });
 
   dialog.addEventListener("click", (event) => {
@@ -158,6 +177,21 @@ if (typeof dialog.showModal === "function") {
   dialog.addEventListener("close", () => enlarge.focus({ preventScroll: true }));
 }
 
+const blockOptions = document.querySelector(".block-options");
+const blockButtons = [...blockOptions.querySelectorAll("[data-block]")];
+const examples = document.querySelectorAll("[data-example]");
+for (const button of blockButtons) {
+  button.addEventListener("click", () => {
+    for (const option of blockButtons) {
+      option.setAttribute("aria-pressed", String(option === button));
+    }
+    for (const example of examples) {
+      example.hidden = example.dataset.example !== button.dataset.block;
+    }
+  });
+}
+blockOptions.hidden = false;
+
 const searchDemo = document.querySelector("#search-demo");
 const search = document.querySelector("#demo-search");
 const results = [...document.querySelectorAll("#demo-results li")].map((item) => ({
@@ -166,6 +200,18 @@ const results = [...document.querySelectorAll("#demo-results li")].map((item) =>
 }));
 const empty = document.querySelector("#empty-results");
 const searchStatus = document.querySelector("#search-status");
+const notePreview = document.querySelector("#sample-note-preview");
+let openSample = null;
+
+for (const { item } of results) {
+  const button = item.querySelector("button");
+  button.addEventListener("click", () => {
+    openSample = item;
+    notePreview.querySelector("strong").textContent = button.querySelector("span").textContent;
+    notePreview.querySelector("p").textContent = item.dataset.excerpt;
+    notePreview.hidden = false;
+  });
+}
 
 function filterExampleNotes() {
   const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -175,6 +221,10 @@ function filterExampleNotes() {
     matchCount += Number(!item.hidden);
   }
   empty.hidden = matchCount > 0;
+  if (openSample?.hidden) {
+    openSample = null;
+    notePreview.hidden = true;
+  }
   searchStatus.textContent = matchCount === 1 ? "1 sample note found." : `${matchCount} sample notes found.`;
 }
 
@@ -189,18 +239,39 @@ const syncPreview = document.querySelector("#sync-preview");
 const syncToggle = syncPreview.querySelector(".sync-toggle");
 const connectionButtons = [...syncToggle.querySelectorAll("[data-connection]")];
 const syncMessage = document.querySelector("#sync-message");
-const connectionMessages = {
-  online: "Online · Notes save on this Mac and sync to Google Drive.",
-  offline: "Offline · Keep editing on this Mac. Changes sync when you reconnect.",
-};
+const syncEdit = document.querySelector("#sync-edit");
+let connection = "online";
+let pendingEdits = 0;
+
+function describeEdits(count) {
+  return count === 1 ? "1 sample edit" : `${count} sample edits`;
+}
+
 for (const button of connectionButtons) {
   button.addEventListener("click", () => {
-    const connection = button.dataset.connection;
+    if (connection === button.dataset.connection) return;
+    connection = button.dataset.connection;
     syncPreview.dataset.connection = connection;
-    syncMessage.textContent = connectionMessages[connection];
     for (const option of connectionButtons) {
       option.setAttribute("aria-pressed", String(option === button));
     }
+    if (connection === "offline") {
+      syncMessage.textContent = "Offline · You can still open, search, and edit cached notes.";
+    } else if (pendingEdits > 0) {
+      syncMessage.textContent = `Back online · ${describeEdits(pendingEdits)} would now sync to Google Drive.`;
+      pendingEdits = 0;
+    } else {
+      syncMessage.textContent = "Online · Notes save on this Mac and sync to Google Drive.";
+    }
   });
 }
+syncEdit.addEventListener("click", () => {
+  if (connection === "offline") {
+    pendingEdits += 1;
+    syncMessage.textContent = `Offline · Saved here. ${describeEdits(pendingEdits)} waiting to sync.`;
+  } else {
+    syncMessage.textContent = "Online · A sample edit would save here and sync to Google Drive.";
+  }
+});
 syncToggle.hidden = false;
+syncEdit.hidden = false;

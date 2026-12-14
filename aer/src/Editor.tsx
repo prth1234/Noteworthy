@@ -413,6 +413,12 @@ export function Editor({
   const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
   const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
   const [linkPick, setLinkPick] = useState<{ id: string; q: string; idx: number } | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [findQ, setFindQ] = useState("");
+  const [replaceQ, setReplaceQ] = useState("");
+  const [findIdx, setFindIdx] = useState(0);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
   const [blockSel, setBlockSel] = useState<{ a: number; b: number } | null>(null);
   const [fmtBar, setFmtBar] = useState<{ x: number; y: number } | null>(null);
   const [blockMenu, setBlockMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -442,6 +448,80 @@ export function Editor({
   snapRef.current = { title, blocks };
   const noteIdRef = useRef(note.id);
   noteIdRef.current = note.id;
+
+  const findMatches = useMemo(() => {
+    const q = findQ.trim().toLowerCase();
+    if (!findOpen || !q) return [] as { blockId: string; start: number; end: number }[];
+    const out: { blockId: string; start: number; end: number }[] = [];
+    for (const b of blocks) {
+      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") continue;
+      const lower = b.text.toLowerCase();
+      let from = 0;
+      while (true) {
+        const at = lower.indexOf(q, from);
+        if (at < 0) break;
+        out.push({ blockId: b.id, start: at, end: at + q.length });
+        from = at + Math.max(1, q.length);
+      }
+    }
+    return out;
+  }, [blocks, findOpen, findQ]);
+
+  const activeMatchIdx = findMatches.length > 0 ? ((findIdx % findMatches.length) + findMatches.length) % findMatches.length : 0;
+
+  useEffect(() => {
+    const m = findMatches[activeMatchIdx];
+    if (!m) return;
+    const el = richRefs.current.get(m.blockId) ?? taRefs.current.get(m.blockId);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [activeMatchIdx, findMatches]);
+
+  useEffect(() => {
+    const onFindKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFindOpen(true);
+        if (e.altKey) setReplaceOpen(true);
+        requestAnimationFrame(() => { findInputRef.current?.focus(); findInputRef.current?.select(); });
+      }
+    };
+    window.addEventListener("keydown", onFindKey);
+    return () => window.removeEventListener("keydown", onFindKey);
+  }, []);
+
+  const replaceOne = () => {
+    if (locked || findMatches.length === 0) return;
+    const m = findMatches[activeMatchIdx];
+    const next = blocks.map((b) => {
+      if (b.id !== m.blockId) return b;
+      return { ...b, text: b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end) };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      const updated = next.find((b) => b.id === m.blockId);
+      const rd = richRefs.current.get(m.blockId);
+      if (rd && updated) rd.innerHTML = inlineToHtml(updated.text);
+    });
+  };
+
+  const replaceAll = () => {
+    const q = findQ.trim();
+    if (locked || !q || findMatches.length === 0) return;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const next = blocks.map((b) => {
+      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") return b;
+      return { ...b, text: b.text.replace(re, () => replaceQ) };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      for (const b of next) {
+        const rd = richRefs.current.get(b.id);
+        if (rd) rd.innerHTML = inlineToHtml(b.text);
+      }
+    });
+    setFindIdx(0);
+  };
   const undoMapRef = useRef<Record<string, { title: string; blocks: Block[]; ts: number }[]>>({});
   const redoMapRef = useRef<Record<string, { title: string; blocks: Block[] }[]>>({});
 
@@ -900,6 +980,74 @@ export function Editor({
         if (host && blocks.length > 1) dragRef.current = { anchor: Number(host.dataset.bidx), crossed: false };
       }}
     >
+      {findOpen && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{
+            position: "fixed", right: 24, top: 52, zIndex: 40, width: 296,
+            borderRadius: 10, border: "1px solid var(--border)",
+            background: "var(--bg-elev)", padding: 8,
+            boxShadow: "0 16px 40px rgba(0,0,0,0.45)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {!locked && (
+              <button
+                type="button"
+                aria-label="Toggle replace"
+                onClick={() => setReplaceOpen((v) => !v)}
+                style={{ width: 20, height: 24, color: "var(--text-3)", fontSize: 11 }}
+              >
+                {replaceOpen ? "▾" : "▸"}
+              </button>
+            )}
+            <input
+              ref={findInputRef}
+              value={findQ}
+              placeholder="Find in note…"
+              onInput={(e) => { setFindQ((e.currentTarget as HTMLInputElement).value); setFindIdx(0); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
+                else if (e.key === "Enter" && findMatches.length > 0) {
+                  e.preventDefault();
+                  setFindIdx((i) => i + (e.shiftKey ? -1 : 1));
+                }
+              }}
+              style={{
+                flex: 1, minWidth: 0, height: 26, borderRadius: 6,
+                border: "1px solid var(--border)", background: "var(--bg)",
+                padding: "0 8px", fontSize: 12, color: "var(--text)", outline: "none",
+              }}
+            />
+            <span style={{ minWidth: 32, textAlign: "right", fontSize: 10.5, color: "var(--text-3)", fontFamily: "ui-monospace, SF Mono, monospace" }}>
+              {findMatches.length > 0 ? `${activeMatchIdx + 1}/${findMatches.length}` : "0/0"}
+            </span>
+            <button type="button" aria-label="Previous match" disabled={findMatches.length === 0} onClick={() => setFindIdx((i) => i - 1)} style={{ width: 22, height: 24, color: "var(--text-2)", opacity: findMatches.length === 0 ? 0.35 : 1 }}>↑</button>
+            <button type="button" aria-label="Next match" disabled={findMatches.length === 0} onClick={() => setFindIdx((i) => i + 1)} style={{ width: 22, height: 24, color: "var(--text-2)", opacity: findMatches.length === 0 ? 0.35 : 1 }}>↓</button>
+            <button type="button" aria-label="Close find" onClick={() => setFindOpen(false)} style={{ width: 22, height: 24, color: "var(--text-3)" }}>×</button>
+          </div>
+          {replaceOpen && !locked && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, paddingLeft: 26 }}>
+              <input
+                value={replaceQ}
+                placeholder="Replace…"
+                onInput={(e) => setReplaceQ((e.currentTarget as HTMLInputElement).value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
+                  else if (e.key === "Enter") { e.preventDefault(); replaceOne(); }
+                }}
+                style={{
+                  flex: 1, minWidth: 0, height: 26, borderRadius: 6,
+                  border: "1px solid var(--border)", background: "var(--bg)",
+                  padding: "0 8px", fontSize: 12, color: "var(--text)", outline: "none",
+                }}
+              />
+              <button type="button" disabled={findMatches.length === 0} onClick={replaceOne} style={{ height: 26, padding: "0 8px", borderRadius: 6, border: "1px solid var(--border)", fontSize: 11, color: "var(--text-2)", opacity: findMatches.length === 0 ? 0.35 : 1 }}>Replace</button>
+              <button type="button" disabled={findMatches.length === 0} onClick={replaceAll} style={{ height: 26, padding: "0 8px", borderRadius: 6, border: "1px solid var(--border)", fontSize: 11, color: "var(--text-2)", opacity: findMatches.length === 0 ? 0.35 : 1 }}>All</button>
+            </div>
+          )}
+        </div>
+      )}
       <input
         ref={titleRef}
         class="doc-title"

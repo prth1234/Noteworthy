@@ -750,6 +750,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
   const [linkPicker, setLinkPicker] = useState<{ blockId: string; query: string } | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [findQ, setFindQ] = useState("");
+  const [replaceQ, setReplaceQ] = useState("");
+  const [findIdx, setFindIdx] = useState(0);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
   const [cellSel, setCellSel] = useState<{ el: HTMLDivElement; x: number; y: number; onSync: () => void } | null>(null);
   // Multi-block selection range (inclusive indices). Covers both mouse drag
@@ -783,6 +789,81 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   // Consumes the keystroke already in flight when a / pick is confirmed,
   // so it can't ALSO trigger block creation via a stale handler closure.
   const slashGuard = useRef(false);
+
+  const findMatches = useMemo(() => {
+    const q = findQ.trim().toLowerCase();
+    if (!findOpen || !q) return [] as { blockId: string; start: number; end: number }[];
+    const out: { blockId: string; start: number; end: number }[] = [];
+    for (const b of blocks) {
+      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") continue;
+      const lower = b.text.toLowerCase();
+      let from = 0;
+      while (true) {
+        const at = lower.indexOf(q, from);
+        if (at < 0) break;
+        out.push({ blockId: b.id, start: at, end: at + q.length });
+        from = at + Math.max(1, q.length);
+      }
+    }
+    return out;
+  }, [blocks, findOpen, findQ]);
+
+  const activeMatchIdx = findMatches.length > 0 ? ((findIdx % findMatches.length) + findMatches.length) % findMatches.length : 0;
+
+  useEffect(() => {
+    const m = findMatches[activeMatchIdx];
+    if (!m) return;
+    const el = richRefs.current.get(m.blockId) ?? refs.current.get(m.blockId);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [activeMatchIdx, findMatches]);
+
+  useEffect(() => {
+    const onFindKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFindOpen(true);
+        if (e.altKey) setReplaceOpen(true);
+        requestAnimationFrame(() => { findInputRef.current?.focus(); findInputRef.current?.select(); });
+      }
+    };
+    window.addEventListener("keydown", onFindKey);
+    return () => window.removeEventListener("keydown", onFindKey);
+  }, []);
+
+  const replaceOne = useCallback(() => {
+    if (locked || findMatches.length === 0) return;
+    const m = findMatches[activeMatchIdx];
+    const next = blocks.map((b) => {
+      if (b.id !== m.blockId) return b;
+      const text = b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end);
+      return { ...b, text };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      const updated = next.find((b) => b.id === m.blockId);
+      const rd = richRefs.current.get(m.blockId);
+      if (rd && updated) rd.innerHTML = renderInline(updated.text);
+    });
+  }, [locked, findMatches, activeMatchIdx, blocks, replaceQ, commit, title]);
+
+  const replaceAll = useCallback(() => {
+    const q = findQ.trim();
+    if (locked || !q || findMatches.length === 0) return;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const next = blocks.map((b) => {
+      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") return b;
+      return { ...b, text: b.text.replace(re, () => replaceQ) };
+    });
+    commit(title, next);
+    requestAnimationFrame(() => {
+      for (const b of next) {
+        const rd = richRefs.current.get(b.id);
+        if (rd) rd.innerHTML = renderInline(b.text);
+      }
+    });
+    setFindIdx(0);
+  }, [locked, findQ, findMatches.length, blocks, replaceQ, commit, title]);
   // Dead-zone click tracking: only a clean click (no drag) appends a block.
   const deadDown = useRef<{ x: number; y: number; hadSelection: boolean } | null>(null);
 
@@ -2084,6 +2165,98 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       }}
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
+      {findOpen && (
+        <div
+          className="fixed right-6 top-14 z-40 w-[300px] rounded-xl border noto-border bg-[var(--noto-elevated)]/95 p-2 shadow-2xl backdrop-blur-xl"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-1.5">
+            {!locked && (
+              <button
+                type="button"
+                aria-label="Toggle replace"
+                onClick={() => setReplaceOpen((v) => !v)}
+                className="flex h-6 w-5 shrink-0 items-center justify-center rounded text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+              >
+                <ChevronDown className={cn("h-3 w-3 transition-transform", !replaceOpen && "-rotate-90")} />
+              </button>
+            )}
+            <input
+              ref={findInputRef}
+              value={findQ}
+              placeholder="Find in note…"
+              onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
+                else if (e.key === "Enter" && findMatches.length > 0) {
+                  e.preventDefault();
+                  setFindIdx((i) => i + (e.shiftKey ? -1 : 1));
+                }
+              }}
+              className="h-7 min-w-0 flex-1 rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+            />
+            <span className="min-w-[34px] text-right font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
+              {findMatches.length > 0 ? `${activeMatchIdx + 1}/${findMatches.length}` : "0/0"}
+            </span>
+            <button
+              type="button"
+              aria-label="Previous match"
+              disabled={findMatches.length === 0}
+              onClick={() => setFindIdx((i) => i - 1)}
+              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
+            >
+              <ArrowUp className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next match"
+              disabled={findMatches.length === 0}
+              onClick={() => setFindIdx((i) => i + 1)}
+              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
+            >
+              <ArrowDown className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Close find"
+              onClick={() => setFindOpen(false)}
+              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+            >
+              <span className="text-xs leading-none">×</span>
+            </button>
+          </div>
+          {replaceOpen && !locked && (
+            <div className="mt-1.5 flex items-center gap-1.5 pl-6">
+              <input
+                value={replaceQ}
+                placeholder="Replace…"
+                onChange={(e) => setReplaceQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
+                  else if (e.key === "Enter") { e.preventDefault(); replaceOne(); }
+                }}
+                className="h-7 min-w-0 flex-1 rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+              />
+              <button
+                type="button"
+                disabled={findMatches.length === 0}
+                onClick={replaceOne}
+                className="h-7 rounded-md border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] disabled:opacity-35"
+              >
+                Replace
+              </button>
+              <button
+                type="button"
+                disabled={findMatches.length === 0}
+                onClick={replaceAll}
+                className="h-7 rounded-md border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] disabled:opacity-35"
+              >
+                All
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <input
         ref={titleRef}
         value={title}

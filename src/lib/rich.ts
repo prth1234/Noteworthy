@@ -116,7 +116,7 @@ export function htmlToMarkdown(html: string): string {
   s = s.replace(/<span style="[^"]*Georgia[^"]*">(.*?)<\/span>/gis, (_m, inner: string) => `$${inner}$`);
   s = s.replace(/<font color="([^"]*)">(.*?)<\/font>/gis, (_m, color: string, inner: string) => `<span style="color:${color}">${inner}</span>`);
   s = s.replace(/<a href="([^"]*)">(.*?)<\/a>/gis, (_m, href: string, inner: string) =>
-    /^https?:\/\//i.test(href) ? `[${inner}](${href})` : inner,
+    /^(https?:\/\/|noto:\/\/note\/)/i.test(href) ? `[${inner}](${href})` : inner,
   );
   // Styled spans are storage-compatible: shelter them, strip everything else.
   // <u> survives too (underline has no Markdown equivalent — it IS the storage).

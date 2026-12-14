@@ -6,7 +6,7 @@
   <meta name="description" content="Noteworthy is a free Markdown workspace for Mac. Write in blocks, find notes fast, and sync through your own Google Drive.">
   <meta name="theme-color" content="#f9f4eb">
   <link rel="canonical" href="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/">
-  <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/screenshot-editor.png">
+  <meta property="og:image" content="https://noteworthy-for-mac.gleamingcurry16.chatgpt.site/assets/gallery-editor.webp">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Noteworthy — Your notes. Your Drive.">
   <meta property="og:description" content="A free Markdown workspace for Mac, with offline editing and sync through your own Google Drive.">
@@ -64,22 +64,23 @@
         <div class="gallery-top">
           <p class="gallery-label"><svg class="icon" aria-hidden="true"><use href="#icon-mac"/></svg> Inside Noteworthy</p>
           <div class="gallery-tabs" data-gallery-tabs aria-label="Noteworthy screenshots">
-            <a href="assets/screenshot-editor.png" id="view-editor" data-view="editor">Editor</a>
-            <a href="assets/screenshot-settings-themes.png" id="view-themes" data-view="themes">Themes</a>
+            <a href="assets/gallery-editor.webp" id="view-editor" data-view="editor">Editor</a>
+            <a href="assets/gallery-search.webp" id="view-search" data-view="search">Search</a>
+            <a href="assets/gallery-themes.webp" id="view-themes" data-view="themes">Themes</a>
             <a href="assets/screenshot-settings-customize.png" id="view-customize" data-view="customize">Customize</a>
           </div>
-          <a class="gallery-enlarge" id="enlarge-screenshot" href="assets/screenshot-editor.png" aria-label="Enlarge screenshot">
+          <a class="gallery-enlarge" id="enlarge-screenshot" href="assets/gallery-editor.webp" aria-label="Enlarge screenshot">
             <svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg><span>Enlarge</span>
           </a>
         </div>
         <div class="showcase" id="gallery-panel">
           <div class="showcase-mat">
-            <img id="product-screenshot" src="assets/screenshot-editor.png" width="1024" height="670" fetchpriority="high" alt="Noteworthy’s Dark Graphite editor showing the notes sidebar, a table, a code block, and a checklist">
+            <img id="product-screenshot" src="assets/gallery-editor.webp" width="1920" height="1080" fetchpriority="high" alt="Noteworthy’s Dark Graphite editor showing open tabs, tagged notes, and a launch checklist and table">
           </div>
         </div>
         <figcaption class="gallery-caption">
           <strong id="gallery-title">Block editor</strong>
-          <span id="gallery-description">Notes, tables, code, and checklists in one workspace.</span>
+          <span id="gallery-description">Tabs, tags, and a launch checklist in Dark Graphite.</span>
         </figcaption>
       </figure>
     </section>
@@ -101,13 +102,31 @@
             <p>Type <kbd>/</kbd> to add a block, from a quick checklist to a table or code snippet. Lock a finished note from its toolbar to keep it as a reference.</p>
           </div>
           <div class="note-sample">
-            <div class="note-sample__top"><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg><span>Release checklist</span></div>
-            <ul class="note-list">
-              <li><span class="note-check note-check--done"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span class="sr-only">Complete</span></span> Review the first draft</li>
-              <li><span class="note-check"><span class="sr-only">Incomplete</span></span> Test the download</li>
-              <li><span class="note-check"><span class="sr-only">Incomplete</span></span> Publish release notes</li>
-            </ul>
-            <div class="block-options"><span>Table</span><span>Quote</span><span>Callout</span><span>Code</span></div>
+            <div class="note-sample__top"><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg><span>Try a block</span></div>
+            <div class="block-options" role="group" aria-label="Sample block" hidden>
+              <button type="button" data-block="checklist" aria-pressed="true">Checklist</button>
+              <button type="button" data-block="table" aria-pressed="false">Table</button>
+              <button type="button" data-block="code" aria-pressed="false">Code</button>
+            </div>
+            <div class="block-example" data-example="checklist">
+              <ul class="note-list" aria-label="Example release checklist">
+                <li><label><input type="checkbox" checked> Review the first draft</label></li>
+                <li><label><input type="checkbox"> Test the download</label></li>
+                <li><label><input type="checkbox"> Publish release notes</label></li>
+              </ul>
+            </div>
+            <div class="block-example" data-example="table" hidden>
+              <table class="sample-table">
+                <caption class="sr-only">Example release plan</caption>
+                <thead><tr><th scope="col">Area</th><th scope="col">Next step</th></tr></thead>
+                <tbody><tr><th scope="row">Design</th><td>Review the changelog</td></tr><tr><th scope="row">Release</th><td>Verify the installers</td></tr></tbody>
+              </table>
+            </div>
+            <div class="block-example" data-example="code" hidden>
+              <div class="sample-code"><span>Markdown</span><pre><code>## Release notes
+- [x] Review the changelog
+- [ ] Verify the installers</code></pre></div>
+            </div>
           </div>
         </article>
 
@@ -124,11 +143,14 @@
               <input id="demo-search" type="search" placeholder="Try “release” or “design”">
             </div>
             <ul id="demo-results" aria-label="Matching sample notes">
-              <li data-content="publish build milestones"><span>Release checklist</span><small>Project</small></li>
-              <li data-content="colors typography palette"><span>Design system notes</span><small>Design</small></li>
-              <li data-content="markdown code editor"><span>Architecture overview</span><small>Engineering</small></li>
+              <li data-content="publish build milestones" data-excerpt="Review the changelog, verify both Mac installers, then publish the release."><button type="button" aria-controls="sample-note-preview"><span>Release checklist</span><small>Project</small></button></li>
+              <li data-content="colors typography palette" data-excerpt="Use cream and yellow for shared pages. Test body copy in Dark Graphite and Warm Paper."><button type="button" aria-controls="sample-note-preview"><span>Design system notes</span><small>Design</small></button></li>
+              <li data-content="markdown code editor" data-excerpt="Keep a Markdown draft and its reference links together in one workspace."><button type="button" aria-controls="sample-note-preview"><span>Architecture overview</span><small>Engineering</small></button></li>
             </ul>
             <p id="empty-results" hidden>No sample notes match.</p>
+            <div id="sample-note-preview" class="sample-note-preview" aria-live="polite" hidden>
+              <strong></strong><p></p>
+            </div>
             <span id="search-status" class="sr-only" role="status"></span>
           </form>
         </article>
@@ -139,7 +161,7 @@
           <span></span><span></span><span></span><span></span><span></span><span></span>
         </div>
         <div><h3 class="sq-h3">Make it feel like yours.</h3><p>Choose from 16 themes and adjust your type size, highlights, and note icons.</p></div>
-        <a class="text-link" href="assets/screenshot-settings-themes.png" data-show-themes>See theme settings</a>
+        <a class="text-link" href="assets/gallery-themes.webp" data-show-themes>See theme settings</a>
       </div>
     </section>
 
@@ -165,6 +187,7 @@
             <div class="sync-node sync-node--drive"><span><svg class="icon"><use href="#icon-drive"/></svg></span>Google Drive</div>
           </div>
           <p id="sync-message" role="status">Online · Notes save on this Mac and sync to Google Drive.</p>
+          <button type="button" class="sync-edit" id="sync-edit" hidden>Save a sample edit</button>
         </div>
 
         <ul class="sync-benefits">
@@ -235,9 +258,14 @@
   <dialog class="screenshot-dialog" id="screenshot-dialog" aria-labelledby="screenshot-dialog-title">
     <div class="screenshot-dialog__bar">
       <h2 id="screenshot-dialog-title">Block editor</h2>
-      <form method="dialog"><button type="submit" class="close-dialog" autofocus>Close</button></form>
+      <div class="screenshot-dialog__actions">
+        <button type="button" id="screenshot-scale">Zoom in</button>
+        <form method="dialog"><button type="submit" class="close-dialog" autofocus>Close</button></form>
+      </div>
     </div>
-    <img id="large-screenshot" width="1024" height="670" alt="">
+    <div class="screenshot-dialog__viewport" id="screenshot-viewport" role="region" aria-label="Screenshot detail" tabindex="0">
+      <img id="large-screenshot" width="1920" height="1080" alt="">
+    </div>
   </dialog>
 </body>
 </html>
