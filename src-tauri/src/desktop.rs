@@ -289,31 +289,11 @@ mod menu_bar {
         };
     }
 
-    // Match the appearance presets while leaving the old Search and Page out.
     const ICONS: &[MenuIcon] = &[
         icon!("apps", "Grid"),
         icon!("squares", "Squares"),
-        icon!("dot", "Dot"),
-        icon!("sticky", "Sticky"),
-        icon!("pen", "Pen"),
-        icon!("book", "Book"),
-        icon!("layers", "Layers"),
-        icon!("folder", "Folder"),
-        icon!("hash", "Hash"),
-        icon!("code", "Code"),
-        icon!("terminal", "Terminal"),
         icon!("sparkles", "Sparkles"),
-        icon!("zap", "Zap"),
-        icon!("fire", "Flame"),
-        icon!("bulb", "Idea"),
-        icon!("rocket", "Rocket"),
-        icon!("compass", "Compass"),
-        icon!("ghost", "Ghost"),
-        icon!("crown", "Crown"),
-        icon!("gem", "Gem"),
         icon!("coffee", "Coffee"),
-        icon!("palette", "Palette"),
-        icon!("leaf", "Leaf"),
         icon!("moon", "Moon"),
     ];
 
@@ -423,6 +403,7 @@ mod menu_bar {
 
     #[test]
     fn icon_choices_render_white_and_existing_selections_resolve() {
+        assert_eq!(ICONS.len(), 5);
         assert_eq!(
             ICONS[selected_icon(Some("tray-grid"), true)].id,
             "tray-icon-apps"
@@ -438,6 +419,10 @@ mod menu_bar {
         assert_eq!(
             ICONS[selected_icon(Some("tray-icon-coffee"), false)].id,
             "tray-icon-coffee"
+        );
+        assert_eq!(
+            ICONS[selected_icon(Some("tray-icon-dot"), true)].id,
+            "tray-icon-squares"
         );
         for icon in ICONS {
             let image = icon.image(255);
