@@ -274,9 +274,22 @@ export default function App() {
     });
   }, [store]);
 
+  const sidebarFocusedRef = useRef(false);
+
   // Global macOS shortcuts.
   useEffect(() => {
     if (isQuick) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      const inInput = !!t?.closest?.("input, textarea, select, [contenteditable]");
+      sidebarFocusedRef.current = !inInput && !!t?.closest?.(".noto-sidebar");
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable]")) {
+        sidebarFocusedRef.current = false;
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       // Interface zoom (browser-style, works everywhere including inputs).
@@ -310,11 +323,12 @@ export default function App() {
       }
       else if (mod && (e.key === "," || e.key === "/")) { e.preventDefault(); setSettingsOpen((v) => !v); }
       else if (mod && (e.key === "Backspace" || e.key === "Delete")) {
-        // ⌘+Delete deletes the active note (⌘+Shift+Delete works even while typing).
+        // ⌘+Delete deletes the active note only once after clicking in the sidebar, never while in a note or on key repeat.
         const t = e.target as HTMLElement | null;
         const editing = !!t?.closest?.("input, textarea, select, [contenteditable]");
-        if ((e.shiftKey || !editing) && store.activeId) {
+        if (!e.repeat && !editing && sidebarFocusedRef.current && store.activeId) {
           e.preventDefault();
+          sidebarFocusedRef.current = false;
           deleteNote(store.activeId);
         }
       }
@@ -331,8 +345,14 @@ export default function App() {
         if (next) openNote(next);
       }
     };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("focusin", onFocusIn, true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("focusin", onFocusIn, true);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale]);
 
   const tabs = useMemo(

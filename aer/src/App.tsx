@@ -24,6 +24,7 @@ export function App() {
   });
   const [zoomHud, setZoomHud] = useState<number | null>(null);
   const zoomTimer = useRef<number | null>(null);
+  const sidebarFocusedRef = useRef(false);
   const showZoomHud = (z: number) => {
     if (zoomTimer.current) window.clearTimeout(zoomTimer.current);
     setZoomHud(Math.round(z * 100));
@@ -176,8 +177,9 @@ export function App() {
       if ((e.key === "Backspace" || e.key === "Delete") && store.activeId) {
         const t = e.target as HTMLElement | null;
         const editing = !!t?.closest?.("input, textarea, select, [contenteditable]");
-        if (e.shiftKey || !editing) {
+        if (!e.repeat && !editing && sidebarFocusedRef.current) {
           e.preventDefault();
+          sidebarFocusedRef.current = false;
           const id = store.activeId;
           const title = store.notes.find((n) => n.id === id)?.title.trim() || "Untitled";
           store.deleteNote(id);
@@ -195,10 +197,25 @@ export function App() {
     };
     const onUp = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey) setModHeld(false); };
     const clear = () => setModHeld(false);
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      const inInput = !!t?.closest?.("input, textarea, select, [contenteditable]");
+      sidebarFocusedRef.current = !inInput && !!t?.closest?.("aside.sidebar");
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable]")) {
+        sidebarFocusedRef.current = false;
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("focusin", onFocusIn, true);
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
     window.addEventListener("blur", clear);
     return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", clear);
