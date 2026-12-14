@@ -977,7 +977,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       push(snapRef.current.title, next);
       return next;
     });
-  }, [push, recordHistory]);
+  }, [locked, push, recordHistory]);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }, activeBlockId: string | null) => {
     if (pushTimer.current) clearTimeout(pushTimer.current);
@@ -1851,6 +1851,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       if (existing && el.contains(existing)) {
         const plain = existing.querySelector("[data-copy-val]")?.textContent ?? existing.textContent ?? "";
         existing.replaceWith(document.createTextNode(plain));
+        patchBlock(blockId, { text: htmlToMarkdown(el.innerHTML) });
         return;
       }
       const t = s.toString();
@@ -1904,41 +1905,31 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   // the format menu, so it can never go stale on another block's selection.
   useEffect(() => {
     const onSelChange = () => {
-      if (blockSel) return;
-      const s = window.getSelection();
-      if (!s || s.rangeCount === 0 || s.isCollapsed) {
+      if (blockSel || locked) return;
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
         setSel(null);
         return;
       }
-      const anchor = s.anchorNode as Node | null;
-      const host = anchor instanceof Element
-        ? anchor.closest?.("[data-rich-block]")
-        : anchor?.parentElement?.closest?.("[data-rich-block]");
-      const id = (host as HTMLElement | null)?.dataset?.richBlock;
-      if (!id) {
+      const range = selection.getRangeAt(0);
+      const start = range.startContainer;
+      const host = (start instanceof Element ? start : start.parentElement)?.closest<HTMLElement>("[data-rich-block]");
+      const id = host?.dataset.richBlock;
+      if (!host || !id || !editorRef.current?.contains(host) ||
+        !host.contains(range.endContainer) || !selection.toString().trim()) {
         setSel(null);
         return;
       }
-      const block = blocks.find((b) => b.id === id);
-      if (!block || !TEXT_BLOCK_TYPES.has(block.type)) {
-        setSel(null);
-        return;
-      }
-      try {
-        const r = s.getRangeAt(0).getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) {
-          setSel(null);
-          return;
-        }
-        // Anchor toward the selection's right end.
-        setSel({ blockId: id, start: 0, end: 1, x: r.right - 40, y: r.bottom });
-      } catch {
-        setSel(null);
-      }
+      const rect = range.getBoundingClientRect();
+      setSel({ blockId: id, start: 0, end: 1, x: rect.right - 40, y: rect.bottom });
     };
     document.addEventListener("selectionchange", onSelChange);
-    return () => document.removeEventListener("selectionchange", onSelChange);
-  }, [blockSel, blocks]);
+    document.addEventListener("mouseup", onSelChange);
+    return () => {
+      document.removeEventListener("selectionchange", onSelChange);
+      document.removeEventListener("mouseup", onSelChange);
+    };
+  }, [blockSel, locked]);
 
   // Dismiss the format menu on any scroll (it is viewport-anchored).
   useEffect(() => {
@@ -2681,7 +2672,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       )}
       {!locked && sel && !blockSel && (() => {
         const b = blocks.find((x) => x.id === sel.blockId);
-        if (!b || b.text.slice(sel.start, sel.end).length === 0) return null;
+        if (!b || !TEXT_BLOCK_TYPES.has(b.type)) return null;
         return (
           <FormatMenu
             x={sel.x} y={sel.y} blockType={b.type}
@@ -2690,7 +2681,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           />
         );
       })()}
-      {blockRange && (() => {
+      {!locked && blockRange && (() => {
         const first = blocks[blockRange.start];
         const lastEl = editorRef.current?.querySelector<HTMLElement>(`[data-block-idx="${blockRange.end}"]`);
         if (!first || !lastEl) return null;

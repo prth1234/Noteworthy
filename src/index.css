@@ -163,6 +163,7 @@
 
 .noto-copy-chip {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
   padding: 0 5px;
@@ -170,7 +171,9 @@
   border: 1px solid var(--noto-border);
   background: transparent;
 }
+[data-copy-val] { min-width: 0; overflow-wrap: anywhere; }
 [data-copy-btn] {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
