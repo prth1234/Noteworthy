@@ -248,40 +248,99 @@ mod menu_bar {
         dispatch_action, show_main, show_quick, AppHandle, Manager, MenuItem, SearchMenuItem,
     };
     use tauri::image::Image;
-    use tauri::menu::{CheckMenuItem, Menu, PredefinedMenuItem, Submenu};
+    use tauri::menu::{IconMenuItem, Menu, PredefinedMenuItem, Submenu};
     use tauri::tray::TrayIconBuilder;
 
-    const ICONS: &[(&str, &str, &[u8])] = &[
-        (
-            "tray-grid",
-            "Notes grid",
-            include_bytes!("../icons/menu-grid.rgba"),
-        ),
-        (
-            "tray-search",
-            "Magnifying glass",
-            include_bytes!("../icons/menu-search.rgba"),
-        ),
-        (
-            "tray-note",
-            "Page",
-            include_bytes!("../icons/menu-page.rgba"),
-        ),
-    ];
+    const ICON_SIZE: u32 = 36;
+    const PIXELS: usize = (ICON_SIZE * ICON_SIZE) as usize;
 
-    fn image(index: usize) -> Image<'static> {
-        Image::new(ICONS[index].2, 36, 36)
+    struct MenuIcon {
+        id: &'static str,
+        label: &'static str,
+        alpha: &'static [u8; PIXELS],
     }
 
-    // The main app is still on Tauri 2.12, which uses icon_as_template.
-    #[allow(deprecated)]
+    impl MenuIcon {
+        fn image(&self, ink: u8) -> Image<'static> {
+            let rgba = self
+                .alpha
+                .iter()
+                .flat_map(|&alpha| [ink, ink, ink, alpha])
+                .collect();
+            Image::new_owned(rgba, ICON_SIZE, ICON_SIZE)
+        }
+
+        fn title(&self, selected: bool) -> String {
+            if selected {
+                format!("{}  ✓", self.label)
+            } else {
+                self.label.to_owned()
+            }
+        }
+    }
+
+    macro_rules! icon {
+        ($id:literal, $label:literal) => {
+            MenuIcon {
+                id: concat!("tray-icon-", $id),
+                label: $label,
+                alpha: include_bytes!(concat!("../icons/menu/", $id, ".alpha")),
+            }
+        };
+    }
+
+    // Match the appearance presets while leaving the old Search and Page out.
+    const ICONS: &[MenuIcon] = &[
+        icon!("apps", "Grid"),
+        icon!("squares", "Squares"),
+        icon!("dot", "Dot"),
+        icon!("sticky", "Sticky"),
+        icon!("pen", "Pen"),
+        icon!("book", "Book"),
+        icon!("layers", "Layers"),
+        icon!("folder", "Folder"),
+        icon!("hash", "Hash"),
+        icon!("code", "Code"),
+        icon!("terminal", "Terminal"),
+        icon!("sparkles", "Sparkles"),
+        icon!("zap", "Zap"),
+        icon!("fire", "Flame"),
+        icon!("bulb", "Idea"),
+        icon!("rocket", "Rocket"),
+        icon!("compass", "Compass"),
+        icon!("ghost", "Ghost"),
+        icon!("crown", "Crown"),
+        icon!("gem", "Gem"),
+        icon!("coffee", "Coffee"),
+        icon!("palette", "Palette"),
+        icon!("leaf", "Leaf"),
+        icon!("moon", "Moon"),
+    ];
+
+    fn selected_icon(saved: Option<&str>, is_aer: bool) -> usize {
+        let default = if is_aer {
+            "tray-icon-squares"
+        } else {
+            "tray-icon-apps"
+        };
+        let saved = saved.map(str::trim).map(|id| {
+            if id == "tray-grid" {
+                "tray-icon-apps"
+            } else {
+                id
+            }
+        });
+        ICONS
+            .iter()
+            .position(|icon| Some(icon.id) == saved)
+            .or_else(|| ICONS.iter().position(|icon| icon.id == default))
+            .unwrap_or_default()
+    }
+
     pub fn install(app: &AppHandle) -> tauri::Result<()> {
         let path = app.path().app_config_dir()?.join("menu-bar-icon");
         let saved = std::fs::read_to_string(&path).ok();
-        let selected = ICONS
-            .iter()
-            .position(|(id, _, _)| Some(*id) == saved.as_deref())
-            .unwrap_or_else(|| usize::from(app.config().identifier == "com.noto.lite") * 2);
+        let selected = selected_icon(saved.as_deref(), app.config().identifier == "com.noto.lite");
 
         let open = MenuItem::with_id(app, "tray-open", "Open Window", true, None::<&str>)?;
         let search = MenuItem::with_id(app, "tray-find", "Search Notes", true, None::<&str>)?;
@@ -291,8 +350,15 @@ mod menu_bar {
         let icons = ICONS
             .iter()
             .enumerate()
-            .map(|(index, (id, name, _))| {
-                CheckMenuItem::with_id(app, *id, *name, true, index == selected, None::<&str>)
+            .map(|(index, icon)| {
+                IconMenuItem::with_id(
+                    app,
+                    icon.id,
+                    icon.title(index == selected),
+                    true,
+                    Some(icon.image(130)),
+                    None::<&str>,
+                )
             })
             .collect::<tauri::Result<Vec<_>>>()?;
         for item in &icons {
@@ -312,8 +378,8 @@ mod menu_bar {
         )?;
         app.manage(SearchMenuItem(search));
         TrayIconBuilder::with_id("workspace-menu")
-            .icon(image(selected))
-            .icon_as_template(true)
+            // Leave the image non-template so macOS keeps the white pixels.
+            .icon(ICONS[selected].image(255))
             .tooltip(app.config().product_name.as_deref().unwrap_or("Noteworthy"))
             .menu(&menu)
             .on_menu_event(move |app, event| {
@@ -329,11 +395,11 @@ mod menu_bar {
                         Ok(())
                     }
                     id => {
-                        if let Some(index) = ICONS.iter().position(|(key, _, _)| *key == id) {
+                        if let Some(index) = ICONS.iter().position(|icon| icon.id == id) {
                             if let Some(tray) = app.tray_by_id("workspace-menu") {
-                                if tray.set_icon(Some(image(index))).is_ok() {
-                                    for (i, item) in icons.iter().enumerate() {
-                                        let _ = item.set_checked(i == index);
+                                if tray.set_icon(Some(ICONS[index].image(255))).is_ok() {
+                                    for (i, (item, icon)) in icons.iter().zip(ICONS).enumerate() {
+                                        let _ = item.set_text(icon.title(i == index));
                                     }
                                     if let Some(dir) = path.parent() {
                                         let _ = std::fs::create_dir_all(dir);
@@ -353,6 +419,34 @@ mod menu_bar {
             })
             .build(app)?;
         Ok(())
+    }
+
+    #[test]
+    fn icon_choices_render_white_and_existing_selections_resolve() {
+        assert_eq!(
+            ICONS[selected_icon(Some("tray-grid"), true)].id,
+            "tray-icon-apps"
+        );
+        assert_eq!(
+            ICONS[selected_icon(Some("tray-search"), false)].id,
+            "tray-icon-apps"
+        );
+        assert_eq!(
+            ICONS[selected_icon(Some("tray-note"), true)].id,
+            "tray-icon-squares"
+        );
+        assert_eq!(
+            ICONS[selected_icon(Some("tray-icon-coffee"), false)].id,
+            "tray-icon-coffee"
+        );
+        for icon in ICONS {
+            let image = icon.image(255);
+            assert!(image
+                .rgba()
+                .chunks_exact(4)
+                .all(|pixel| pixel[..3] == [255; 3]));
+            assert!(icon.alpha.contains(&0) && icon.alpha.contains(&255));
+        }
     }
 }
 
