@@ -847,3 +847,93 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
 .page-icon.preset { background-color: currentColor; }
 .noto-page-link:has(> [data-note-link-icon])::before { content: none; }
 .noto-page-link > [data-note-link-icon] { display: inline-flex; flex-shrink: 0; pointer-events: none; }
+
+/* Phone / iOS touch layout */
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 12px;
+}
+.phone-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.phone-icon-btn {
+  width: 36px;
+  height: 36px;
+  touch-action: manipulation;
+}
+.phone-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px 0 6px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  touch-action: manipulation;
+}
+.phone-back-btn:active { background: var(--bg-active); }
+.phone-save-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-hover);
+  color: var(--text-2);
+  touch-action: manipulation;
+}
+.phone-save-pill.saved { color: #facc15; }
+.phone-save-pill.saving,
+.phone-save-pill.pending { color: var(--text-2); }
+.phone-save-pill.error {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.shell.phone .sb-resize,
+.shell.phone .kbd-hint { display: none; }
+.shell.phone .sidebar {
+  width: 100% !important;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.shell.phone .brand-row { padding-top: 8px; }
+.shell.phone .nav-btn,
+.shell.phone .note-row {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  touch-action: manipulation;
+}
+.shell.phone .note-row .dots { opacity: 0.72; width: 32px; height: 32px; }
+.shell.phone.phone-list .main { display: none; }
+.shell.phone.phone-editor .sidebar { display: none; }
+.shell.phone.phone-editor .main {
+  width: 100%;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.shell.phone .topbar {
+  min-height: 48px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.shell.phone .scroller {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+.shell.phone .editor {
+  padding: 18px 18px calc(80px + env(safe-area-inset-bottom));
+}
+.shell.phone input,
+.shell.phone textarea {
+  font-size: 16px;
+}

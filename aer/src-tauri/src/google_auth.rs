@@ -78,6 +78,7 @@ pub fn shared_db_url(app: tauri::AppHandle) -> Result<String, String> {
     Ok(format!("sqlite:{}", db_path.to_string_lossy()))
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn data_dir_pick() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -96,6 +97,12 @@ pub async fn data_dir_pick() -> Result<Option<String>, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn data_dir_pick() -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]
@@ -203,6 +210,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn google_oauth_listen(
     app: tauri::AppHandle,
@@ -279,4 +287,14 @@ pub async fn google_oauth_listen(
     .map_err(|e| e.to_string())??;
 
     Ok(serde_json::json!({ "code": code, "redirect_uri": redirect_uri }).to_string())
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn google_oauth_listen(
+    app: tauri::AppHandle,
+    auth_url_template: String,
+) -> Result<String, String> {
+    let _ = (app, auth_url_template);
+    Err("Loopback OAuth listener is unavailable on mobile; configure the iOS OAuth client and native sign-in callback.".to_string())
 }

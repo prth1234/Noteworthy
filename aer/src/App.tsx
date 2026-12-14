@@ -13,6 +13,7 @@ import {
 } from "./icons";
 import { showReleaseNotes } from "../../src/lib/releaseNotes";
 import "../../src/components/ReleaseNotes.css";
+import { isIOS, useIsPhoneLayout } from "./lib/platform";
 
 export function App() {
   const store = useStore();
@@ -39,6 +40,8 @@ export function App() {
   }, [store.setActive]);
 
   const updater = useUpdater();
+  const isPhone = useIsPhoneLayout();
+  const [phoneScreen, setPhoneScreen] = useState<"list" | "editor">("list");
   const [sbOpen, setSbOpen] = useState(true);
   const [sbWidth, setSbWidth] = useState(() => {
     const v = Number(localStorage.getItem("noto.lite.sbWidth"));
@@ -130,10 +133,16 @@ export function App() {
 
   const palResults = useMemo(() => searchNotes(store.notes, store.tags, palQ), [store.notes, store.tags, palQ]);
 
+  const openNote = useCallback((id: string) => {
+    store.setActive(id);
+    if (isPhone) setPhoneScreen("editor");
+  }, [store.setActive, isPhone]);
+
   const handleNew = () => {
     const id = store.createNote();
     setFilter("all");
     setFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+    if (isPhone) setPhoneScreen("editor");
   };
 
   useEffect(() => {
@@ -320,19 +329,51 @@ export function App() {
   const menuNote = menu ? store.notes.find((n) => n.id === menu.noteId) ?? null : null;
 
   const effectiveWide = store.activeNote?.wide !== undefined && store.activeNote?.wide !== null ? store.activeNote.wide : wide;
+  const shellClasses = [
+    "shell",
+    sbOpen ? "" : "collapsed",
+    effectiveWide ? "wide" : "",
+    isPhone ? `phone phone-${phoneScreen}` : "",
+  ].filter(Boolean).join(" ");
+  const activeSaving = !!store.activeNote && store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id);
+  const activeDirty = !!store.activeNote && store.updatingNoteIds.has(store.activeNote.id);
   return (
-    <div class={`shell ${sbOpen ? "" : "collapsed"} ${effectiveWide ? "wide" : ""}`}>
+    <div class={shellClasses}>
       {/* Sidebar */}
-      <aside class={`sidebar${sbResizing ? " resizing" : ""}`} style={{ width: sbOpen ? sbWidth : 0 }}>
-        <div class="sb-top" data-tauri-drag-region>
-          <span class="traffic-pad" data-tauri-drag-region />
-          <button type="button" class="icon-btn" title="Hide sidebar (⌘B)" onClick={() => setSbOpen(false)}>
-            <IconSidebar />
-          </button>
-          <span class="drag-fill" data-tauri-drag-region />
-        </div>
+      <aside class={`sidebar${sbResizing ? " resizing" : ""}`} style={{ width: isPhone ? "100%" : sbOpen ? sbWidth : 0 }}>
+        {!isPhone && (
+          <div class="sb-top" data-tauri-drag-region>
+            <span class="traffic-pad" data-tauri-drag-region />
+            <button type="button" class="icon-btn" title="Hide sidebar (⌘B)" onClick={() => setSbOpen(false)}>
+              <IconSidebar />
+            </button>
+            <span class="drag-fill" data-tauri-drag-region />
+          </div>
+        )}
 
-        <div class="brand">Noteworthy</div>
+        <div class="brand-row">
+          <div class="brand">Noteworthy</div>
+          {isPhone && (
+            <div class="phone-head-actions">
+              <button
+                type="button"
+                class="icon-btn phone-icon-btn"
+                aria-label="Search notes"
+                onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}
+              >
+                <IconSearch />
+              </button>
+              <button
+                type="button"
+                class="icon-btn phone-icon-btn"
+                aria-label="New note"
+                onClick={handleNew}
+              >
+                <IconCompose />
+              </button>
+            </div>
+          )}
+        </div>
 
         <div class="sb-actions">
           <button type="button" class="nav-btn" onClick={handleNew}>
@@ -500,7 +541,7 @@ export function App() {
                   data-sidebar-note={n.id}
                   tabIndex={0}
                   class={`note-row ${active || isMenu ? "active" : ""} ${isMenu ? "menu-open" : ""}`}
-                  onClick={() => store.setActive(n.id)}
+                  onClick={() => openNote(n.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { store.setActive(n.id); return; }
                     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -605,44 +646,84 @@ export function App() {
 
       {/* Main canvas */}
       <main class="main">
-        <header class="topbar" data-tauri-drag-region>
-          {!sbOpen && (
-            <>
-              <button type="button" class="icon-btn" title="Show sidebar (⌘B)" onClick={() => setSbOpen(true)}><IconSidebar /></button>
-              <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconCompose /></button>
-              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}><IconSearch /></button>
-            </>
-          )}
-          <button type="button" class="icon-btn" title="Back (⌘[)" aria-label="Back"
-            disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)}>
-            <IconChevron direction="left" />
-          </button>
-          <button type="button" class="icon-btn" title="Forward (⌘])" aria-label="Forward"
-            disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)}>
-            <IconChevron direction="right" />
-          </button>
-          <span class="drag-fill" data-tauri-drag-region />
-          {store.activeNote && (
+        <header class="topbar" data-tauri-drag-region={!isPhone || undefined}>
+          {isPhone ? (
             <>
               <button
                 type="button"
-                class="icon-btn"
-                title={
-                  store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id)
-                    ? "Saving to Drive…"
-                    : store.updatingNoteIds.has(store.activeNote.id)
-                      ? "Unsaved — press ⌘S or lock to save to Drive"
-                      : "Saved to Drive"
-                }
-                onClick={() => { void store.saveNote(store.activeNote!.id); }}
-                style={{ color: store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id) ? "var(--text-2)" : "#facc15" }}
+                class="phone-back-btn"
+                aria-label="Back to notes"
+                onClick={() => setPhoneScreen("list")}
               >
-                {store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id)
-                  ? <IconSpinner size={13} />
-                  : store.updatingNoteIds.has(store.activeNote.id)
-                    ? <IconDot size={16} />
-                    : <IconSaved />}
+                <IconChevron direction="left" />
+                <span>Notes</span>
               </button>
+              <button
+                type="button"
+                class="icon-btn phone-icon-btn"
+                aria-label="Search"
+                onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}
+              >
+                <IconSearch />
+              </button>
+            </>
+          ) : (
+            <>
+              {!sbOpen && (
+                <>
+                  <button type="button" class="icon-btn" title="Show sidebar (⌘B)" onClick={() => setSbOpen(true)}><IconSidebar /></button>
+                  <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconCompose /></button>
+                  <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}><IconSearch /></button>
+                </>
+              )}
+              <button type="button" class="icon-btn" title="Back (⌘[)" aria-label="Back"
+                disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)}>
+                <IconChevron direction="left" />
+              </button>
+              <button type="button" class="icon-btn" title="Forward (⌘])" aria-label="Forward"
+                disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)}>
+                <IconChevron direction="right" />
+              </button>
+            </>
+          )}
+          <span class="drag-fill" data-tauri-drag-region={!isPhone || undefined} />
+          {store.activeNote && (
+            <>
+              {isPhone ? (
+                <button
+                  type="button"
+                  class={`phone-save-pill ${store.syncStatus === "error" ? "error" : activeSaving ? "saving" : activeDirty ? "pending" : "saved"}`}
+                  onClick={() => { void store.saveNote(store.activeNote!.id); }}
+                >
+                  {store.syncStatus === "error"
+                    ? "Save failed · Retry"
+                    : activeSaving || store.syncStatus === "syncing"
+                      ? "Saving…"
+                      : activeDirty
+                        ? "Saving…"
+                        : "Saved"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title={
+                    activeSaving
+                      ? "Saving to Drive…"
+                      : activeDirty
+                        ? "Unsaved — press ⌘S or lock to save to Drive"
+                        : "Saved to Drive"
+                  }
+                  onClick={() => { void store.saveNote(store.activeNote!.id); }}
+                  style={{ color: activeSaving ? "var(--text-2)" : "#facc15" }}
+                >
+                  {activeSaving
+                    ? <IconSpinner size={13} />
+                    : activeDirty
+                      ? <IconDot size={16} />
+                      : <IconSaved />}
+                </button>
+              )}
               <button
                 type="button"
                 class="icon-btn"
@@ -676,7 +757,7 @@ export function App() {
                 autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
                 notes={store.notes}
                 defaultNoteIcon={store.defaultNoteIcon}
-                onOpenNote={store.setActive}
+                onOpenNote={openNote}
                 onCreateChild={store.createChildNote}
                 onUnlockNote={() => store.toggleLock(store.activeNote!.id)}
                 onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}
@@ -749,18 +830,20 @@ export function App() {
           <button type="button" class="menu-item" onClick={() => { setMenu(null); void store.refreshNotes().then(() => showToast("Refreshed")); }}>
             <IconRestore size={12} /><span class="m-lbl">Refresh</span><span class="m-key">R</span>
           </button>
-          <button type="button" class="menu-item" onClick={() => {
-            setMenu(null);
-            if (updater.status === "available") {
-              void updater.installNow();
-            } else {
-              void updater.checkNow(false).then((u) => {
-                showToast(u ? `Update v${u.version} ready — click Update in sidebar` : "Up to date");
-              });
-            }
-          }}>
-            <IconRestore size={12} /><span class="m-lbl">{updater.status === "available" ? `Install v${updater.version}` : "Check for updates"}</span>
-          </button>
+          {!isIOS() && (
+            <button type="button" class="menu-item" onClick={() => {
+              setMenu(null);
+              if (updater.status === "available") {
+                void updater.installNow();
+              } else {
+                void updater.checkNow(false).then((u) => {
+                  showToast(u ? `Update v${u.version} ready — click Update in sidebar` : "Up to date");
+                });
+              }
+            }}>
+              <IconRestore size={12} /><span class="m-lbl">{updater.status === "available" ? `Install v${updater.version}` : "Check for updates"}</span>
+            </button>
+          )}
           <div class="menu-sep" />
           <button type="button" class="menu-item danger" onClick={() => {
             const id = menuNote.id;
@@ -781,7 +864,7 @@ export function App() {
         <div class="backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPalette(false); }}>
           <SearchPanel key={paletteSession} palInputRef={palInputRef} palQ={palQ} palResults={palResults}
             tags={store.tags} onQuery={setPalQ}
-            onOpen={(id) => { store.setActive(id); setPalette(false); }}
+            onOpen={(id) => { openNote(id); setPalette(false); }}
             onDismiss={() => setPalette(false)} />
         </div>
       )}
