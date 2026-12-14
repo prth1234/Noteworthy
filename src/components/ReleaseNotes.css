@@ -46,7 +46,7 @@
   max-height: min(540px, calc(100vh - 36px));
   overflow: hidden;
   border: 0;
-  border-radius: 30px 34px 28px 32px;
+  border-radius: 32px 28px 34px 30px;
   background: var(--sq-cream);
   color: var(--sq-ink);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48), 0 4px 16px rgba(0, 0, 0, 0.16);
@@ -96,7 +96,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transform: rotate(-2.5deg);
+  transform: rotate(-3deg);
 }
 
 .release-notes-heading h2 {
