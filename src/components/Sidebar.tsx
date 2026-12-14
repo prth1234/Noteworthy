@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
@@ -29,6 +29,7 @@ interface Props {
   onOpen: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  visibleNoteIdsRef: { current: string[] };
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
   onEmptyTrash: () => void;
@@ -115,6 +116,11 @@ export function Sidebar(p: Props) {
     }
     return ns;
   }, [p.notes, section, recentsFilter, p.pinPosition, p.favPosition, p.noteSort]);
+
+  const { visibleNoteIdsRef } = p;
+  useLayoutEffect(() => {
+    visibleNoteIdsRef.current = section === "trash" ? [] : list.map((note) => note.id);
+  }, [list, section, visibleNoteIdsRef]);
 
   // Hold Cmd (macOS) / Ctrl (Win/Linux) to show 1–9 indices & jump with Cmd+1..9.
   useEffect(() => {

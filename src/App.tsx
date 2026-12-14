@@ -276,9 +276,12 @@ export default function App() {
     return () => unlisten?.();
   }, [openNote, createTitledNote]);
 
+  const visibleNoteIdsRef = useRef<string[]>([]);
   const deleteNote = useCallback((id: string) => {
     const note = store.notes.find((n) => n.id === id);
-    store.removeNote(id);
+    const ids = visibleNoteIdsRef.current;
+    const index = ids.indexOf(id);
+    store.removeNote(id, index < 0 ? undefined : ids[index + 1] ?? ids[index - 1] ?? null);
     toast(`Moved “${note?.title.trim() || "Untitled"}” to Trash`, {
       action: { label: "Restore", onClick: () => store.restoreNote(id) },
     });
@@ -528,6 +531,7 @@ export default function App() {
             onOpen={openNote}
             onNew={newNote}
             onDelete={deleteNote}
+            visibleNoteIdsRef={visibleNoteIdsRef}
             onRestore={(id) => { store.restoreNote(id); toast.success("Restored note"); }}
             onPurge={store.purgeNote}
             onEmptyTrash={store.emptyTrash}

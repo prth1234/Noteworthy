@@ -95,6 +95,12 @@ export function App() {
     return [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
   }, [store.notes, filter, recentsFilter]);
 
+  const deleteVisibleNote = (id: string) => {
+    const index = visibleNotes.findIndex((note) => note.id === id);
+    const neighbor = visibleNotes[index + 1] ?? visibleNotes[index - 1];
+    store.deleteNote(id, index < 0 ? undefined : neighbor?.id ?? null);
+  };
+
   const palResults = useMemo(() => {
     const raw = palQ.trim();
     if (!raw) {
@@ -193,7 +199,7 @@ export function App() {
           sidebarFocusedRef.current = false;
           const id = store.activeId;
           const title = store.notes.find((n) => n.id === id)?.title.trim() || "Untitled";
-          store.deleteNote(id);
+          deleteVisibleNote(id);
           showToast(`Moved “${title}” to Trash`, "Restore", () => {
             store.restoreNote(id);
             showToast("Restored note");
@@ -728,7 +734,7 @@ export function App() {
           <button type="button" class="menu-item danger" onClick={() => {
             const id = menuNote.id;
             const title = menuNote.title.trim() || "Untitled";
-            store.deleteNote(id);
+            deleteVisibleNote(id);
             setMenu(null);
             showToast(`Moved “${title}” to Trash`, "Restore", () => {
               store.restoreNote(id);

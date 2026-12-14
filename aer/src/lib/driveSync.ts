@@ -226,6 +226,12 @@ export async function getValidAccessToken(auth: GoogleAuthState): Promise<{ toke
   return { token: next.accessToken, auth: next };
 }
 
+export class DriveUpdateError extends Error {
+  constructor(readonly status: number) {
+    super(`Drive update failed (${status})`);
+  }
+}
+
 async function fetchWithRetry(url: string, init?: RequestInit, retries = 3): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, init);
@@ -301,7 +307,7 @@ async function upsertAppDataJson(
         body: json,
       },
     );
-    if (!res.ok) throw new Error(`Drive update failed (${res.status})`);
+    if (!res.ok) throw new DriveUpdateError(res.status);
     return existingFileId;
   }
 

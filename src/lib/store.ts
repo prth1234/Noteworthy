@@ -22,7 +22,7 @@ import { isTauri, uid } from "./utils";
 import { blocksToMarkdown, isEffectivelyEmpty, markdownToBlocks, resolveNewNote } from "./blocks";
 import { normalizeStyleSpans } from "./rich";
 import {
-  clearGoogleAuth, deleteDriveNote, getDataDir, getSharedDbUrl, getValidAccessToken, listAppDataFileMap,
+  DriveUpdateError, clearGoogleAuth, deleteDriveNote, getDataDir, getSharedDbUrl, getValidAccessToken, listAppDataFileMap,
   listAppDataNoteIds, noteContentHash, pickDataDir, pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote,
   readGoogleAuth, setDataDir, signInWithGoogle, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
@@ -306,34 +306,42 @@ export function useStore() {
 
       const uploadedIds = new Set<string>();
 
-      for (let i = 0; i < noteOps.length; i += 4) {
-        await Promise.all(
-          noteOps.slice(i, i + 4).map(async (entry) => {
-            const knownId = noteFileIdMapRef.current.get(entry.noteId) ?? null;
-            if (entry.op === "delete") {
-              await deleteDriveNote(token, entry.noteId, knownId);
-              noteFileIdMapRef.current.delete(entry.noteId);
-              uploadedIds.add(entry.noteId);
-              baseSyncedUpdatedAtRef.current.delete(entry.noteId);
-              return;
-            }
-            const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
-            if (!n) return;
-            const payload = { ...toDriveEntry(n), body: n.body ?? "" };
-            let savedFileId: string;
-            try {
-              savedFileId = await pushDriveNote(token, payload, knownId);
-            } catch (err) {
-              if (!knownId) throw err;
-              noteFileIdMapRef.current.delete(entry.noteId);
-              savedFileId = await pushDriveNote(token, payload, undefined);
-            }
-            noteFileIdMapRef.current.set(n.id, savedFileId);
-            uploadedIds.add(entry.noteId);
-            baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
-          }),
-        );
-      }
+      const uploadNote = async (entry: SyncQueueEntry) => {
+        const knownId = noteFileIdMapRef.current.get(entry.noteId) ?? null;
+        if (entry.op === "delete") {
+          await deleteDriveNote(token, entry.noteId, knownId);
+          noteFileIdMapRef.current.delete(entry.noteId);
+          uploadedIds.add(entry.noteId);
+          baseSyncedUpdatedAtRef.current.delete(entry.noteId);
+          return;
+        }
+        const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
+        if (!n) return;
+        const payload = { ...toDriveEntry(n), body: n.body ?? "" };
+        let savedFileId: string;
+        try {
+          savedFileId = await pushDriveNote(token, payload, knownId);
+        } catch (err) {
+          if (!knownId || !(err instanceof DriveUpdateError) || err.status !== 404) throw err;
+          noteFileIdMapRef.current.delete(entry.noteId);
+          savedFileId = await pushDriveNote(token, payload, undefined);
+        }
+        noteFileIdMapRef.current.set(n.id, savedFileId);
+        uploadedIds.add(entry.noteId);
+        baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
+      };
+
+      // Keep four requests in flight without waiting for the slowest in a batch.
+      let nextUpload = 0;
+      const uploads = await Promise.allSettled(
+        Array.from({ length: Math.min(4, noteOps.length) }, async () => {
+          while (nextUpload < noteOps.length) {
+            await uploadNote(noteOps[nextUpload++]);
+          }
+        }),
+      );
+      const failedUpload = uploads.find((result) => result.status === "rejected");
+      if (failedUpload?.status === "rejected") throw failedUpload.reason;
 
       for (const e of pending) {
         if (e.op === "index") uploadedIds.add(e.noteId);
@@ -878,7 +886,7 @@ export function useStore() {
     return newId;
   }, [patch, markDirty]);
 
-  const removeNote = useCallback((id: string) => {
+  const removeNote = useCallback((id: string, visibleNeighborId?: string | null) => {
     const now = Date.now();
     const cutoff = now - TRASH_TTL_MS;
     const expiredIds = stateRef.current.notes
@@ -897,7 +905,9 @@ export function useStore() {
         .map((n) => (n.id === id ? { ...n, deletedAt: now, pinned: false } : n.parentId === id ? { ...n, parentId: null } : n));
       const openTabs = p.openTabs.filter((t) => t !== id);
       const neighbor = idx >= 0 ? (ordered[idx + 1] ?? ordered[idx - 1]) : null;
-      const nextActive = neighbor?.id ?? notes.find((n) => !n.deletedAt)?.id ?? null;
+      const nextActive = visibleNeighborId === null ? null
+        : notes.find((n) => n.id === visibleNeighborId && !n.deletedAt)?.id
+          ?? neighbor?.id ?? notes.find((n) => !n.deletedAt)?.id ?? null;
       const nextTabs = p.activeId === id && nextActive && !openTabs.includes(nextActive)
         ? [...openTabs, nextActive]
         : openTabs;
