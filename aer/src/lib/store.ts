@@ -261,8 +261,6 @@ export function useStore() {
       const remoteById = new Map(remoteIdx.notes.map((r) => [r.id, r]));
 
       const uploadedIds = new Set<string>();
-      const conflictCopies: Note[] = [];
-      const conflictTitles: string[] = [];
 
       const noteOps = pending.filter((e) => e.op !== "index");
       for (let i = 0; i < noteOps.length; i += 4) {
@@ -277,44 +275,11 @@ export function useStore() {
             }
             const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
             if (!n) return;
-            const remoteMeta = remoteById.get(n.id);
-            const baseAt = baseSyncedUpdatedAtRef.current.get(n.id) ?? 0;
-            const localHash = noteContentHash(n.title, n.body ?? "");
-            if (remoteMeta && remoteMeta.hash !== localHash && baseAt > 0 && remoteMeta.updatedAt > baseAt) {
-              const remoteFull = await pullDriveNote(token, n.id, knownId);
-              if (remoteFull) {
-                const copyId = uid();
-                const copyNow = Date.now();
-                conflictCopies.push({
-                  id: copyId,
-                  title: `${remoteFull.title.trim() || "Untitled"} (Conflict)`,
-                  body: remoteFull.body ?? "",
-                  tags: remoteFull.tags ?? [],
-                  favorite: !!remoteFull.favorite,
-                  pinned: false,
-                  parentId: remoteFull.parentId ?? null,
-                  wide: remoteFull.wide ?? remoteFull.fullWidth ?? null,
-                  locked: !!remoteFull.locked,
-                  createdAt: copyNow,
-                  updatedAt: copyNow,
-                  deletedAt: null,
-                });
-                conflictTitles.push(n.title.trim() || "Untitled");
-              }
-            }
             await pushDriveNote(token, { ...toDriveEntry(n), body: n.body ?? "" }, knownId);
             uploadedIds.add(entry.noteId);
             baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
           }),
         );
-      }
-
-      if (conflictCopies.length > 0) {
-        for (const copy of conflictCopies) {
-          await pushDriveNote(token, { ...toDriveEntry(copy), body: copy.body ?? "" }, null);
-          baseSyncedUpdatedAtRef.current.set(copy.id, copy.updatedAt);
-        }
-        setData((p) => ({ ...p, notes: [...conflictCopies, ...p.notes] }));
       }
 
       for (const e of pending) {
@@ -327,10 +292,9 @@ export function useStore() {
         mergedMap.set(r.id, r);
       }
       for (const n of stateRef.current.notes) {
-        mergedMap.set(n.id, toDriveEntry(n));
-      }
-      for (const copy of conflictCopies) {
-        mergedMap.set(copy.id, toDriveEntry(copy));
+        if (uploadedIds.has(n.id) || !syncQueueRef.current.has(n.id)) {
+          mergedMap.set(n.id, toDriveEntry(n));
+        }
       }
 
       const nextIndex: DriveIndex = {
@@ -345,13 +309,8 @@ export function useStore() {
       clearSyncEntries(syncQueueRef.current, confirmedIds);
       refreshPendingSyncIds();
       persistQueueDelete(confirmedIds);
-      if (conflictTitles.length > 0) {
-        setSyncStatus("idle");
-        setSyncError(`Conflict on “${conflictTitles[0]}” — preserved both copies`);
-      } else {
-        setSyncStatus("idle");
-        setSyncError(null);
-      }
+      setSyncStatus("idle");
+      setSyncError(null);
       return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Sync failed";
@@ -369,16 +328,23 @@ export function useStore() {
     }
   }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
 
-  const markDirty = useCallback((ids: string[], op: SyncOp = "upsert") => {
+  const markDirty = useCallback((ids: string[], op: SyncOp = "upsert", autoPush = false) => {
     const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
     if (entries.length === 0) return;
     try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
     refreshPendingSyncIds();
     persistQueueUpsert(entries);
-    if (!authRef.current?.accessToken) return;
+    if (!autoPush || !authRef.current?.accessToken) return;
     if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
-    drivePushTimerRef.current = window.setTimeout(() => { void pushDirtyNotes(); }, 500);
+    void pushDirtyNotes();
   }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
+
+  const saveNote = useCallback(async (id?: string | null) => {
+    if (id) markDirty([id], "upsert", true);
+    else if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+      await pushDirtyNotes();
+    }
+  }, [markDirty, pushDirtyNotes]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
     const curAuth = authRef.current;
@@ -610,14 +576,8 @@ export function useStore() {
         await Promise.all(rest.slice(i, i + 3).map((id) => hydrateRemoteNote(id, fileMap?.get(`note-${id}.json`) ?? null)));
       }
 
-      let pushOk = true;
-      if (syncQueueRef.current.size > 0) {
-        pushOk = await pushDirtyNotes();
-      }
-      if (pushOk) {
-        setSyncStatus("idle");
-        setSyncError(null);
-      }
+      setSyncStatus("idle");
+      setSyncError(null);
     } catch (e) {
       setSyncStatus("error");
       setSyncError(e instanceof Error ? e.message : "Sync failed");
@@ -688,11 +648,7 @@ export function useStore() {
         });
       }
       if (!authRef.current?.accessToken) return;
-      if (syncQueueRef.current.size > 0) {
-        void pushDirtyNotes().then(() => syncDriveNow());
-      } else {
-        void syncDriveNow();
-      }
+      void syncDriveNow();
     };
     const onFocus = () => flushAndSync();
     const onVisibility = () => { if (document.visibilityState === "visible") flushAndSync(); };
@@ -865,8 +821,8 @@ export function useStore() {
       const activeId = d.activeId === id ? nextActive : d.activeId;
       return { ...d, notes, activeId };
     });
-    markDirty([id, ...childIds]);
-    if (expiredIds.length > 0) markDirty(expiredIds, "delete");
+    markDirty([id, ...childIds], "upsert", true);
+    if (expiredIds.length > 0) markDirty(expiredIds, "delete", true);
   }, [markDirty]);
 
   const restoreNote = useCallback((id: string) => {
@@ -875,20 +831,20 @@ export function useStore() {
       notes: d.notes.map((n) => (n.id === id ? { ...n, deletedAt: null } : n)),
       activeId: id,
     }));
-    markDirty([id]);
+    markDirty([id], "upsert", true);
   }, [markDirty]);
 
   const purgeNote = useCallback((id: string) => {
     pendingDbDeletes.add(id);
     setData((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== id) }));
-    markDirty([id], "delete");
+    markDirty([id], "delete", true);
   }, [markDirty]);
 
   const emptyTrash = useCallback(() => {
     const trashedIds = stateRef.current.notes.filter((n) => !!n.deletedAt).map((n) => n.id);
     for (const id of trashedIds) pendingDbDeletes.add(id);
     setData((d) => ({ ...d, notes: d.notes.filter((n) => !n.deletedAt) }));
-    if (trashedIds.length > 0) markDirty(trashedIds, "delete");
+    if (trashedIds.length > 0) markDirty(trashedIds, "delete", true);
   }, [markDirty]);
 
   const duplicateNote = useCallback((id: string) => {
@@ -915,8 +871,9 @@ export function useStore() {
   }, [markDirty]);
 
   const toggleLock = useCallback((id: string) => {
+    const wasLocked = !!stateRef.current.notes.find((n) => n.id === id)?.locked;
     setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, locked: !n.locked } : n)) }));
-    markDirty([id]);
+    markDirty([id], "upsert", !wasLocked);
   }, [markDirty]);
 
   const setNoteWide = useCallback((id: string, wide: boolean | null) => {
@@ -992,6 +949,7 @@ export function useStore() {
     restoreNote,
     purgeNote,
     emptyTrash,
+    saveNote,
     duplicateNote,
     toggleFavorite,
     togglePin,

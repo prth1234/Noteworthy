@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lock, RotateCcw, Unlock } from "lucide-react";
 import {
-  Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
+  Check, ComposeEditSquare, Copy, Dot, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
-  Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
+  SavedFilledXs, Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
@@ -350,6 +350,9 @@ export default function App() {
           deleteNote(store.activeId);
         }
       }
+      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
+        if (store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); }
+      }
       else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "e") {
         if (store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); }
       }
@@ -607,11 +610,35 @@ export default function App() {
             <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
           )}
           {activeNote && (
-            <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
-              <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
-                {activeNote.locked ? <Lock className="h-3.5 w-3.5 text-[var(--noto-text)]" /> : <Unlock className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />}
-              </Button>
-            </Tooltip>
+            <>
+              <Tooltip
+                content={
+                  store.updatingNoteIds.has(activeNote.id)
+                    ? tip("Save to Drive", "⌘S")
+                    : tip("Saved to Drive")
+                }
+                side="bottom"
+                compact
+              >
+                <Button
+                  color="secondary"
+                  variant="ghost"
+                  size="xs"
+                  uniform
+                  onClick={() => { void store.saveNote(activeNote.id); }}
+                  aria-label={store.updatingNoteIds.has(activeNote.id) ? "Unsaved changes — Save to Drive" : "Saved to Drive"}
+                >
+                  {store.updatingNoteIds.has(activeNote.id)
+                    ? <Dot className="h-4 w-4 text-amber-400" />
+                    : <SavedFilledXs className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+                </Button>
+              </Tooltip>
+              <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
+                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
+                  {activeNote.locked ? <Lock className="h-3.5 w-3.5 text-[var(--noto-text)]" /> : <Unlock className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />}
+                </Button>
+              </Tooltip>
+            </>
           )}
           <Menu>
             <Menu.Trigger>

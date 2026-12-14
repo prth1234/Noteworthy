@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
+  Check, ComposeEditSquare, ConnectApps, Copy, Dot, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ListFilter, Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
+import { ListFilter, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -411,11 +411,11 @@ export function Sidebar(p: Props) {
                     <>
                       {p.updatingNoteIds?.has(n.id) && (
                         <span
-                          title="Updating…"
-                          aria-label="Updating"
-                          className={cn("inline-flex shrink-0 items-center text-[var(--noto-text-tertiary)] group-hover:hidden", menuOpen && "hidden")}
+                          title="Unsaved"
+                          aria-label="Unsaved"
+                          className={cn("inline-flex shrink-0 items-center text-amber-400 group-hover:hidden", menuOpen && "hidden")}
                         >
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Dot className="h-3.5 w-3.5" />
                         </span>
                       )}
                       {n.favorite && (

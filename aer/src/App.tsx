@@ -5,8 +5,8 @@ import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
-  IconCheck, IconCommand, IconCompose, IconCopy, IconDots, IconFilter,
-  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
+  IconCheck, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
+  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconTag, IconTrash,
 } from "./icons";
 
 export function App() {
@@ -175,6 +175,7 @@ export function App() {
       }
       const k = e.key.toLowerCase();
       if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalIdx(0); return; }
+      if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
       if (k === "e" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "n") { e.preventDefault(); handleNew(); return; }
       if (k === "b") {
@@ -492,7 +493,9 @@ export function App() {
                   ) : (
                     <>
                       {store.updatingNoteIds.has(n.id) && (
-                        <span class="sync-dot" title="Updating…" aria-label="Updating" />
+                        <span title="Unsaved" aria-label="Unsaved" style={{ display: "inline-flex", alignItems: "center" }}>
+                          <IconDot size={12} />
+                        </span>
                       )}
                       {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
                       {n.pinned && <IconPin size={12} filled class="pin-dot" />}
@@ -581,6 +584,15 @@ export function App() {
           <span class="drag-fill" data-tauri-drag-region />
           {store.activeNote && (
             <>
+              <button
+                type="button"
+                class="icon-btn"
+                title={store.updatingNoteIds.has(store.activeNote.id) ? "Unsaved — press ⌘S or lock to save to Drive" : "Saved to Drive"}
+                onClick={() => { void store.saveNote(store.activeNote!.id); }}
+                style={{ color: store.updatingNoteIds.has(store.activeNote.id) ? "#facc15" : "var(--text-3)" }}
+              >
+                {store.updatingNoteIds.has(store.activeNote.id) ? <IconDot size={14} /> : <IconSaved size={13} />}
+              </button>
               <button
                 type="button"
                 class="icon-btn"

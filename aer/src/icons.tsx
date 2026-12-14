@@ -82,3 +82,13 @@ export const IconFilter = ({ size = 12, class: c }: P) => (
     <line x1="10" y1="18" x2="14" y2="18" />
   </svg>
 );
+export const IconDot = ({ size = 12, class: c }: P) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
+    <circle cx="8" cy="8" r="4" />
+  </svg>
+);
+export const IconSaved = ({ size = 13, class: c }: P) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" class={c}>
+    <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm2.85 5.35-3.4 3.4a.75.75 0 0 1-1.06 0l-1.45-1.45a.75.75 0 1 1 1.06-1.06l.92.92 2.87-2.87a.75.75 0 1 1 1.06 1.06Z" />
+  </svg>
+);
