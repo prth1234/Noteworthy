@@ -6,8 +6,42 @@ import { scoreNoteSearch } from "@/lib/search";
 import type { Note, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+type ResultNote = Pick<Note, "id" | "title" | "icon" | "favorite" | "tags" | "updatedAt">;
+type NoteSearchResult = { note: ResultNote; score: number; snippet: string };
+
+const searchResultNote = ({ id, title, icon, favorite, tags, updatedAt }: Note): ResultNote =>
+  ({ id, title, icon, favorite, tags, updatedAt });
+
+export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSearchResult[] {
+  const query = value.trim();
+  if (!query) return notes.slice(0, 8).map((n) => ({ note: searchResultNote(n), score: 0, snippet: "" }));
+  const out: NoteSearchResult[] = [];
+  for (const n of notes) {
+    const tagNames = (n.tags ?? []).map((t) => tagDisplayName(t, tags));
+    const hit = scoreNoteSearch(
+      {
+        id: n.id,
+        title: n.title,
+        bodyText: n.blocks.map((b) => b.text).join(" "),
+        tagNames,
+        updatedAt: n.updatedAt,
+        pinned: n.pinned,
+        favorite: n.favorite,
+      },
+      query,
+    );
+    if (hit) {
+      out.push({ note: searchResultNote(n), score: hit.score, snippet: hit.snippet });
+    }
+  }
+  return out
+    .sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt)
+    .slice(0, 25);
+}
+
 interface PanelProps {
-  notes: Note[];
+  notes?: Note[];
+  remote?: { results: NoteSearchResult[] | null; onQuery: (query: string) => void };
   noteIconDefault: string;
   iconPlacement: IconPlacement;
   tags: Tag[];
@@ -16,37 +50,19 @@ interface PanelProps {
   onDismiss: () => void;
 }
 
-export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
 
-  const results = useMemo(() => {
-    const query = q.trim();
-    if (!query) return notes.slice(0, 8).map((n) => ({ note: n, score: 0, snippet: "" }));
-    const out: { note: Note; score: number; snippet: string }[] = [];
-    for (const n of notes) {
-      const tagNames = (n.tags ?? []).map((t) => tagDisplayName(t, tags));
-      const hit = scoreNoteSearch(
-        {
-          id: n.id,
-          title: n.title,
-          bodyText: n.blocks.map((b) => b.text).join(" "),
-          tagNames,
-          updatedAt: n.updatedAt,
-          pinned: n.pinned,
-          favorite: n.favorite,
-        },
-        query,
-      );
-      if (hit) {
-        out.push({ note: n, score: hit.score, snippet: hit.snippet });
-      }
-    }
-    return out
-      .sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt)
-      .slice(0, 25);
-  }, [notes, q, tags]);
+  const localResults = useMemo(() => notes ? searchNotes(notes, tags, q) : [], [notes, q, tags]);
+  const results = remote ? remote.results ?? [] : localResults;
+  const searching = !!remote && remote.results === null;
+  const updateQuery = (value: string) => {
+    setQ(value);
+    setSelectedId(null);
+    remote?.onQuery(value);
+  };
 
   const offset = trimmed ? 0 : 1;
   const totalItems = offset + results.length;
@@ -77,6 +93,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
         moveSelection(-1);
       } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
+        if (searching) return;
         if (!trimmed && idx === 0) {
           onNew("");
           onDismiss();
@@ -94,7 +111,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed]);
+  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed, searching]);
 
   return (
     <div className="flex flex-col">
@@ -102,7 +119,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
         <Search className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
         <input
           value={q}
-          onChange={(e) => { setQ(e.target.value); setSelectedId(null); }}
+          onChange={(e) => updateQuery(e.target.value)}
           placeholder="Search notes…"
           autoFocus
           className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
@@ -180,9 +197,9 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
           );
         })}
 
-        {trimmed && results.length === 0 && (
+        {(searching || (trimmed && results.length === 0)) && (
           <div className="py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
-            No notes match “{trimmed}”
+            {searching ? "Searching…" : `No notes match “${trimmed}”`}
           </div>
         )}
       </div>

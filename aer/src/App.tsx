@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
 import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "../../src/lib/noteHistory";
-import { scoreNoteSearch } from "./lib/search";
+import { listenWorkspace, serveQuickSearch, type QuickAction } from "../../src/lib/desktopSearch";
+import { searchNotes, SearchPanel } from "./SearchPalette";
+import type { QuickSearchReply } from "./QuickSearch";
 import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
@@ -86,7 +88,7 @@ export function App() {
   const [newTagName, setNewTagName] = useState("");
   const [palette, setPalette] = useState(false);
   const [palQ, setPalQ] = useState("");
-  const [palSelectedId, setPalSelectedId] = useState<string | null>(null);
+  const [paletteSession, setPaletteSession] = useState(0);
   const [modHeld, setModHeld] = useState(false);
   const [focusTitle, setFocusTitle] = useState<{ id: string; seq: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; actionLabel?: string; onAction?: () => void } | null>(null);
@@ -124,41 +126,7 @@ export function App() {
     store.deleteNote(id, index < 0 ? undefined : neighbor?.id ?? null);
   };
 
-  const palResults = useMemo(() => {
-    const raw = palQ.trim();
-    if (!raw) {
-      return store.notes.slice(0, 12).map((n) => ({
-        note: n,
-        snippet: "",
-        matchTerm: "",
-        score: 0,
-      }));
-    }
-    const out: { note: (typeof store.notes)[number]; snippet: string; matchTerm: string; score: number }[] = [];
-    for (const n of store.notes) {
-      const tagNames = n.tags
-        .map((tid) => store.tags.find((t) => t.id === tid)?.name ?? "")
-        .filter(Boolean);
-      const hit = scoreNoteSearch(
-        {
-          id: n.id,
-          title: n.title,
-          bodyText: n.body,
-          tagNames,
-          updatedAt: n.updatedAt,
-          pinned: n.pinned,
-          favorite: n.favorite,
-        },
-        raw,
-      );
-      if (hit) {
-        out.push({ note: n, snippet: hit.snippet, matchTerm: hit.matchTerm, score: hit.score });
-      }
-    }
-    return out.sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt).slice(0, 25);
-  }, [store.notes, store.tags, palQ]);
-
-  const palIdx = Math.max(0, palResults.findIndex(({ note }) => note.id === palSelectedId));
+  const palResults = useMemo(() => searchNotes(store.notes, store.tags, palQ), [store.notes, store.tags, palQ]);
 
   const handleNew = () => {
     const id = store.createNote();
@@ -210,7 +178,7 @@ export function App() {
         return;
       }
       const k = e.key.toLowerCase();
-      if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalSelectedId(null); return; }
+      if (k === "k") { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPaletteSession((n) => n + 1); return; }
       if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
       if (k === "e" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "n") { e.preventDefault(); handleNew(); return; }
@@ -286,18 +254,29 @@ export function App() {
     };
   }, [visibleNotes, store.activeId, palette, navigateHistory, previousVisit, nextVisit]);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
-    let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen("noto:quick-open", () => {
-        setPalette(true);
-        setPalQ("");
-        setPalSelectedId(null);
-      }).then((fn) => { unlisten = fn; })
-    );
-    return () => { unlisten?.(); };
-  }, []);
+  useEffect(() => listenWorkspace("noto:quick-open", () => {
+    setPalette(true);
+    setPalQ("");
+    setPaletteSession((n) => n + 1);
+    requestAnimationFrame(() => palInputRef.current?.focus());
+  }), []);
+
+  useEffect(() => listenWorkspace("noto:workspace-hidden", () => setPalette(false)), []);
+
+  const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({ results: [], tags: [] }));
+  quickSearch.current = (query) => ({
+    results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
+    tags: store.tags,
+  });
+  useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
+
+  const onQuickAction = useRef<(action: QuickAction) => void>(() => {});
+  onQuickAction.current = ({ action, id }) => {
+    if (!store.auth?.accessToken) return;
+    if (action === "open" && id && store.notes.some((note) => note.id === id)) store.setActive(id);
+    else if (action === "create") handleNew();
+  };
+  useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);
 
   useEffect(() => {
     if (!menu && !recentsMenu) return;
@@ -347,7 +326,7 @@ export function App() {
           <button type="button" class="nav-btn" onClick={handleNew}>
             <IconCompose class="ico" /><span class="lbl">New note</span>
           </button>
-          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}>
+          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}>
             <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
           </button>
           <button type="button" class={`nav-btn ${filter === "favs" ? "active" : ""}`} onClick={() => setFilter(filter === "favs" ? "all" : "favs")}>
@@ -619,7 +598,7 @@ export function App() {
             <>
               <button type="button" class="icon-btn" title="Show sidebar (⌘B)" onClick={() => setSbOpen(true)}><IconSidebar /></button>
               <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconCompose /></button>
-              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}><IconSearch /></button>
+              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}><IconSearch /></button>
             </>
           )}
           <button type="button" class="icon-btn" title="Back (⌘[)" aria-label="Back"
@@ -698,7 +677,7 @@ export function App() {
                 <button type="button" class="empty-row" onClick={handleNew}>
                   <IconCompose size={14} /><span class="elbl">New note</span><span class="kbd">⌘</span><span class="kbd">N</span>
                 </button>
-                <button type="button" class="empty-row" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}>
+                <button type="button" class="empty-row" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}>
                   <IconSearch size={14} /><span class="elbl">Search notes</span><span class="kbd">⌘</span><span class="kbd">K</span>
                 </button>
               </div>
@@ -786,70 +765,12 @@ export function App() {
         </div>
       )}
 
-      {/* Search palette (⌘K) */}
       {palette && (
-        <div class="backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPalette(false); }}>
-          <div class="palette">
-            <div class="palette-in">
-              <IconSearch size={14} />
-              <input
-                ref={palInputRef}
-                value={palQ}
-                placeholder="Search notes…"
-                onInput={(e) => { setPalQ((e.currentTarget as HTMLInputElement).value); setPalSelectedId(null); }}
-                onKeyDown={(e) => {
-                  if (e.isComposing) return;
-                  if (e.key === "Escape") setPalette(false);
-                  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                    e.preventDefault();
-                    const delta = e.key === "ArrowDown" ? 1 : -1;
-                    const next = Math.max(0, Math.min(palResults.length - 1, palIdx + delta));
-                    setPalSelectedId(palResults[next]?.note.id ?? null);
-                  }
-                  else if (e.key === "Enter" && palResults[palIdx]) { store.setActive(palResults[palIdx].note.id); setPalette(false); }
-                }}
-              />
-            </div>
-            <div class="palette-list">
-              {palResults.map(({ note: n, snippet, matchTerm }, i) => {
-                const hi = matchTerm && snippet ? snippet.toLowerCase().indexOf(matchTerm) : -1;
-                return (
-                  <button
-                    key={n.id}
-                    type="button"
-                    class={`palette-row ${i === palIdx ? "active" : ""}`}
-                    onClick={() => { store.setActive(n.id); setPalette(false); }}
-                  >
-                    <div class="palette-row-top">
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.title.trim() || "Untitled"}</span>
-                      {n.tags.length > 0 && (
-                        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-                          {n.tags.slice(0, 2).map((tid) => {
-                            const tag = store.tags.find((t) => t.id === tid);
-                            return tag ? <span key={tid} class="palette-tag">{tag.name}</span> : null;
-                          })}
-                        </span>
-                      )}
-                    </div>
-                    {snippet && (
-                      <div class="palette-snip">
-                        {hi >= 0 ? (
-                          <>
-                            {snippet.slice(0, hi)}
-                            <mark>{snippet.slice(hi, hi + matchTerm.length)}</mark>
-                            {snippet.slice(hi + matchTerm.length)}
-                          </>
-                        ) : snippet}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-              {palResults.length === 0 && (
-                <div style={{ padding: "18px 10px", textAlign: "center", fontSize: 12, color: "var(--text-3)" }}>No matching notes</div>
-              )}
-            </div>
-          </div>
+        <div class="backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPalette(false); }}>
+          <SearchPanel key={paletteSession} palInputRef={palInputRef} palQ={palQ} palResults={palResults}
+            tags={store.tags} onQuery={setPalQ}
+            onOpen={(id) => { store.setActive(id); setPalette(false); }}
+            onDismiss={() => setPalette(false)} />
         </div>
       )}
 

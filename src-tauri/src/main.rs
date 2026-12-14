@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod desktop;
 mod google_auth;
 
 /*
@@ -21,10 +22,8 @@ mod google_auth;
  * See README "Sync roadmap". No schema rewrite needed — additive columns.
  */
 
-use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     google_auth::resolve_data_dir(app)
@@ -360,84 +359,10 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     })
 }
 
-struct CurrentShortcut(Mutex<Option<Shortcut>>);
-
-/// Quick-search action from the floating window: hide it, show the main
-/// window, and hand the action (open note / create note) to the frontend.
-#[tauri::command]
-async fn quick_action(
-    app: tauri::AppHandle,
-    action: String,
-    id: Option<String>,
-    title: Option<String>,
-) -> Result<(), String> {
-    if let Some(quick) = app.get_webview_window("quick") {
-        let _ = quick.hide();
-    }
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
-    let _ = app.emit(
-        "noto:quick-action",
-        serde_json::json!({ "action": action, "id": id, "title": title }),
-    );
-    Ok(())
-}
-
-/// (Re)register the system-wide quick-open hotkey. Empty string = disabled.
-#[tauri::command]
-fn set_global_shortcut(app: tauri::AppHandle, accelerator: String) -> Result<(), String> {
-    let state = app.state::<CurrentShortcut>();
-    let mut current = state.0.lock().map_err(|e| e.to_string())?;
-    let shortcuts = app.global_shortcut();
-    if let Some(prev) = current.take() {
-        let _ = shortcuts.unregister(prev);
-    }
-    let trimmed = accelerator.trim();
-    if trimmed.is_empty() {
-        return Ok(());
-    }
-    let shortcut: Shortcut = trimmed
-        .parse()
-        .map_err(|e| format!("invalid shortcut “{trimmed}”: {e}"))?;
-    shortcuts.register(shortcut.clone()).map_err(|e| e.to_string())?;
-    *current = Some(shortcut);
-    Ok(())
-}
-
 fn main() {
     tauri::Builder::default()
-        .manage(CurrentShortcut(Mutex::new(None)))
         .plugin(tauri_plugin_sql::Builder::default().build())
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    if event.state == ShortcutState::Pressed {
-                        // Spotlight behavior: main window visible → focus it and
-                        // open the palette inside; otherwise show ONLY the
-                        // floating quick-search window.
-                        let main_visible = app
-                            .get_webview_window("main")
-                            .map(|w| w.is_visible().unwrap_or(true))
-                            .unwrap_or(false);
-                        if main_visible {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.unminimize();
-                                let _ = window.set_focus();
-                            }
-                            let _ = app.emit("noto:quick-open", ());
-                        } else if let Some(quick) = app.get_webview_window("quick") {
-                            let _ = quick.show();
-                            let _ = quick.set_focus();
-                            let _ = app.emit("noto:quick-fresh", ());
-                        }
-                    }
-                })
-                .build(),
-        )
+        .plugin(desktop::shortcut_plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -483,11 +408,7 @@ fn main() {
         })
         .on_menu_event(|app, event| {
             if event.id() == "check_updates" {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                let _ = desktop::show_main(app);
                 let _ = app.emit("noto:check-updates", ());
             }
         })
@@ -495,6 +416,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window);
             }
+            desktop::setup(app.handle(), false)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -505,15 +427,20 @@ fn main() {
                 WindowEvent::CloseRequested { api, .. } => {
                     save_window_state(window);
                     api.prevent_close();
-                    let _ = window.hide();
+                    if window.label() == "main" {
+                        let _ = desktop::background_main(window.app_handle());
+                    } else {
+                        let _ = window.hide();
+                    }
                 }
                 _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
-            set_global_shortcut,
+            desktop::quick_action,
+            desktop::background_window,
+            desktop::set_global_shortcut,
             unfurl_url,
-            quick_action,
             google_auth::google_auth_read,
             google_auth::google_auth_write,
             google_auth::google_auth_clear,
@@ -529,11 +456,7 @@ fn main() {
             // macOS Dock click with zero visible windows (we hide instead of
             // quitting so the global shortcut stays alive): show the window.
             if let tauri::RunEvent::Reopen { .. } = event {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                let _ = desktop::show_main(app);
             }
         });
 }

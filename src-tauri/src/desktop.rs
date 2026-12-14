@@ -1,0 +1,377 @@
+use std::fs::{File, TryLockError};
+use std::path::Path;
+use std::sync::Mutex;
+use tauri::menu::MenuItem;
+use tauri::{AppHandle, Emitter, EventTarget, Manager, WebviewWindow};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+const DEFAULT_SHORTCUT: &str = "Cmd+H";
+const FALLBACK_SHORTCUT: &str = "Cmd+Shift+H";
+
+#[derive(Default)]
+struct RegisteredShortcut(Mutex<Option<ActiveShortcut>>);
+
+struct ActiveShortcut {
+    key: Shortcut,
+    name: String,
+    _reservation: File,
+}
+
+pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(|app, _, event| {
+            if event.state == ShortcutState::Pressed {
+                if main_window_is_visible(app) {
+                    if let Err(err) = show_main(app) {
+                        eprintln!("Could not show editor: {err}");
+                        return;
+                    }
+                    let _ = app.emit_to(EventTarget::webview_window("main"), "noto:quick-open", ());
+                } else {
+                    show_quick(app);
+                }
+            }
+        })
+        .build()
+}
+
+#[cfg(target_os = "macos")]
+fn workspace_in_dock(app: &AppHandle, visible: bool) -> tauri::Result<()> {
+    use tauri::ActivationPolicy::{Accessory, Regular};
+    app.set_activation_policy(if visible { Regular } else { Accessory })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn workspace_in_dock(_: &AppHandle, _: bool) -> tauri::Result<()> {
+    Ok(())
+}
+
+fn window(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
+    app.get_webview_window(label)
+        .ok_or_else(|| tauri::Error::WindowNotFound)
+}
+
+fn main_window_is_visible(app: &AppHandle) -> bool {
+    window(app, "main").is_ok_and(|main| {
+        main.is_visible().unwrap_or(false) && !main.is_minimized().unwrap_or(false)
+    })
+}
+
+pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
+    let main = window(app, "main")?;
+    if let Some(quick) = app.get_webview_window("quick") {
+        quick.hide()?;
+    }
+    workspace_in_dock(app, true)?;
+    main.unminimize()?;
+    main.show()?;
+    main.set_focus()
+}
+
+fn show_quick(app: &AppHandle) {
+    let result = (|| {
+        let quick = window(app, "quick")?;
+        quick.show()?;
+        quick.set_focus()?;
+        app.emit_to(EventTarget::webview_window("quick"), "noto:quick-fresh", ())
+    })();
+    if let Err(err) = result {
+        eprintln!("Could not show quick search: {err}");
+    }
+}
+
+pub fn background_main(app: &AppHandle) -> tauri::Result<()> {
+    app.emit_to(
+        EventTarget::webview_window("main"),
+        "noto:workspace-hidden",
+        (),
+    )?;
+    window(app, "main")?.hide()?;
+    workspace_in_dock(app, false)
+}
+
+#[tauri::command]
+pub fn background_window(app: AppHandle) -> Result<(), String> {
+    background_main(&app).map_err(|err| err.to_string())
+}
+
+fn dispatch_action(
+    app: &AppHandle,
+    action: &str,
+    id: Option<String>,
+    title: Option<String>,
+) -> tauri::Result<()> {
+    show_main(app)?;
+    app.emit_to(
+        EventTarget::webview_window("main"),
+        "noto:quick-action",
+        serde_json::json!({ "action": action, "id": id, "title": title }),
+    )
+}
+
+#[tauri::command]
+pub fn quick_action(
+    app: AppHandle,
+    action: String,
+    id: Option<String>,
+    title: Option<String>,
+) -> Result<(), String> {
+    dispatch_action(&app, &action, id, title).map_err(|err| err.to_string())
+}
+
+fn display_shortcut(accelerator: &str) -> String {
+    accelerator
+        .replace("Cmd", "⌘")
+        .replace("Control", "⌃")
+        .replace("Alt", "⌥")
+        .replace("Shift", "⇧")
+        .replace('+', "")
+}
+
+// macOS can accept multiple non-exclusive registrations of one accelerator.
+// Reserve each key across Noteworthy and Aer, and let the OS release it on exit.
+fn reserve_shortcut(directory: &Path, shortcut: Shortcut) -> Result<File, String> {
+    std::fs::create_dir_all(directory).map_err(|err| err.to_string())?;
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.join(shortcut.id().to_string()))
+        .map_err(|err| err.to_string())?;
+    file.try_lock().map_err(|err| match err {
+        TryLockError::WouldBlock => "Shortcut is already in use by Noteworthy or Aer".into(),
+        other => other.to_string(),
+    })?;
+    Ok(file)
+}
+
+fn update_shortcut(
+    app: &AppHandle,
+    accelerator: &str,
+    allow_fallback: bool,
+) -> Result<String, String> {
+    let state = app.state::<RegisteredShortcut>();
+    let mut current = state.0.lock().map_err(|err| err.to_string())?;
+    let shortcuts = app.global_shortcut();
+    let accelerator = accelerator.trim();
+
+    let register = |name: &str, key: Shortcut| -> Result<ActiveShortcut, String> {
+        let directory = app
+            .path()
+            .cache_dir()
+            .map_err(|err| err.to_string())?
+            .join("Noteworthy/shortcuts");
+        let reservation = reserve_shortcut(&directory, key)?;
+        shortcuts.register(key).map_err(|err| err.to_string())?;
+        Ok(ActiveShortcut {
+            key,
+            name: name.to_owned(),
+            _reservation: reservation,
+        })
+    };
+
+    let replacement = if accelerator.is_empty() {
+        None
+    } else {
+        let requested: Shortcut = accelerator
+            .parse()
+            .map_err(|err| format!("Invalid shortcut: {err}"))?;
+        if let Some(active) = current.as_ref().filter(|active| active.key == requested) {
+            return Ok(active.name.clone());
+        }
+        match register(accelerator, requested) {
+            Ok(active) => Some(active),
+            Err(_) if allow_fallback && accelerator == DEFAULT_SHORTCUT => {
+                let fallback: Shortcut =
+                    FALLBACK_SHORTCUT.parse().map_err(|err| format!("{err}"))?;
+                if let Some(active) = current.as_ref().filter(|active| active.key == fallback) {
+                    return Ok(active.name.clone());
+                }
+                Some(register(FALLBACK_SHORTCUT, fallback)?)
+            }
+            Err(err) => return Err(err),
+        }
+    };
+
+    if let Some(previous) = current.as_ref() {
+        if let Err(err) = shortcuts.unregister(previous.key) {
+            if let Some(new) = replacement {
+                let _ = shortcuts.unregister(new.key);
+            }
+            return Err(err.to_string());
+        }
+    }
+    let active = replacement
+        .as_ref()
+        .map(|shortcut| shortcut.name.clone())
+        .unwrap_or_default();
+    *current = replacement;
+    drop(current);
+
+    if let Some(menu_item) = app.try_state::<SearchMenuItem>() {
+        let title = if active.is_empty() {
+            "Search Notes".to_owned()
+        } else {
+            format!("Search Notes   {}", display_shortcut(&active))
+        };
+        let _ = menu_item.0.set_text(title);
+    }
+    Ok(active)
+}
+
+#[tauri::command]
+pub fn set_global_shortcut(
+    app: AppHandle,
+    accelerator: String,
+    allow_fallback: Option<bool>,
+) -> Result<String, String> {
+    update_shortcut(&app, &accelerator, allow_fallback.unwrap_or(false))
+}
+
+struct SearchMenuItem(MenuItem<tauri::Wry>);
+
+pub fn setup(app: &AppHandle, fixed_shortcut: bool) -> tauri::Result<()> {
+    app.manage(RegisteredShortcut::default());
+    #[cfg(target_os = "macos")]
+    menu_bar::install(app)?;
+    if fixed_shortcut {
+        if let Err(err) = update_shortcut(app, DEFAULT_SHORTCUT, true) {
+            eprintln!("Could not register quick search shortcut: {err}");
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+mod menu_bar {
+    use super::{
+        dispatch_action, show_main, show_quick, AppHandle, Manager, MenuItem, SearchMenuItem,
+    };
+    use tauri::image::Image;
+    use tauri::menu::{CheckMenuItem, Menu, PredefinedMenuItem, Submenu};
+    use tauri::tray::TrayIconBuilder;
+
+    const ICONS: &[(&str, &str, &[u8])] = &[
+        (
+            "tray-grid",
+            "Notes grid",
+            include_bytes!("../icons/menu-grid.rgba"),
+        ),
+        (
+            "tray-search",
+            "Magnifying glass",
+            include_bytes!("../icons/menu-search.rgba"),
+        ),
+        (
+            "tray-note",
+            "Page",
+            include_bytes!("../icons/menu-page.rgba"),
+        ),
+    ];
+
+    fn image(index: usize) -> Image<'static> {
+        Image::new(ICONS[index].2, 36, 36)
+    }
+
+    // The main app is still on Tauri 2.12, which uses icon_as_template.
+    #[allow(deprecated)]
+    pub fn install(app: &AppHandle) -> tauri::Result<()> {
+        let path = app.path().app_config_dir()?.join("menu-bar-icon");
+        let saved = std::fs::read_to_string(&path).ok();
+        let selected = ICONS
+            .iter()
+            .position(|(id, _, _)| Some(*id) == saved.as_deref())
+            .unwrap_or_else(|| usize::from(app.config().identifier == "com.noto.lite") * 2);
+
+        let open = MenuItem::with_id(app, "tray-open", "Open Window", true, None::<&str>)?;
+        let search = MenuItem::with_id(app, "tray-find", "Search Notes", true, None::<&str>)?;
+        let new = MenuItem::with_id(app, "tray-new", "New Note", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "tray-quit", "Quit", true, None::<&str>)?;
+        let icon_menu = Submenu::new(app, "Menu Bar Icon", true)?;
+        let icons = ICONS
+            .iter()
+            .enumerate()
+            .map(|(index, (id, name, _))| {
+                CheckMenuItem::with_id(app, *id, *name, true, index == selected, None::<&str>)
+            })
+            .collect::<tauri::Result<Vec<_>>>()?;
+        for item in &icons {
+            icon_menu.append(item)?;
+        }
+        let menu = Menu::with_items(
+            app,
+            &[
+                &open,
+                &search,
+                &new,
+                &PredefinedMenuItem::separator(app)?,
+                &icon_menu,
+                &PredefinedMenuItem::separator(app)?,
+                &quit,
+            ],
+        )?;
+        app.manage(SearchMenuItem(search));
+        TrayIconBuilder::with_id("workspace-menu")
+            .icon(image(selected))
+            .icon_as_template(true)
+            .tooltip(app.config().product_name.as_deref().unwrap_or("Noteworthy"))
+            .menu(&menu)
+            .on_menu_event(move |app, event| {
+                let result = match event.id().as_ref() {
+                    "tray-open" => show_main(app),
+                    "tray-find" => {
+                        show_quick(app);
+                        Ok(())
+                    }
+                    "tray-new" => dispatch_action(app, "create", None, None),
+                    "tray-quit" => {
+                        app.exit(0);
+                        Ok(())
+                    }
+                    id => {
+                        if let Some(index) = ICONS.iter().position(|(key, _, _)| *key == id) {
+                            if let Some(tray) = app.tray_by_id("workspace-menu") {
+                                if tray.set_icon(Some(image(index))).is_ok() {
+                                    for (i, item) in icons.iter().enumerate() {
+                                        let _ = item.set_checked(i == index);
+                                    }
+                                    if let Some(dir) = path.parent() {
+                                        let _ = std::fs::create_dir_all(dir);
+                                    }
+                                    if let Err(err) = std::fs::write(&path, id) {
+                                        eprintln!("Could not save menu bar icon: {err}");
+                                    }
+                                }
+                            }
+                        }
+                        Ok(())
+                    }
+                };
+                if let Err(err) = result {
+                    eprintln!("Menu bar action failed: {err}");
+                }
+            })
+            .build(app)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn releases_the_shortcut_reservation_when_the_owner_exits() {
+        let directory =
+            std::env::temp_dir().join(format!("noteworthy-key-test-{}", std::process::id()));
+        let primary = DEFAULT_SHORTCUT.parse().unwrap();
+        let alternate = FALLBACK_SHORTCUT.parse().unwrap();
+
+        let owner = reserve_shortcut(&directory, primary).unwrap();
+        assert!(reserve_shortcut(&directory, primary).is_err());
+        assert!(reserve_shortcut(&directory, alternate).is_ok());
+        drop(owner);
+        assert!(reserve_shortcut(&directory, primary).is_ok());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+}

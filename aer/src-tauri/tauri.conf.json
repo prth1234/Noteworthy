@@ -21,9 +21,22 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": false
+      },
+      {
+        "label": "quick",
+        "title": "Noteworthy Aer Quick Search",
+        "width": 560,
+        "height": 420,
+        "decorations": false,
+        "transparent": true,
+        "visible": false,
+        "center": true,
+        "resizable": false,
+        "alwaysOnTop": true
       }
     ],
-    "security": { "csp": null }
+    "security": { "csp": null },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

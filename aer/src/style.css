@@ -645,6 +645,14 @@ b, strong { font-weight: 700; }
 .fmt-bar .fmt-unlock { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Search palette modal */
+html.quick body { background: transparent; }
+.quick-search {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.quick-search .palette-list { max-height: calc(100vh - 92px); }
 .backdrop {
   position: fixed;
   inset: 0;

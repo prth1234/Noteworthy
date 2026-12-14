@@ -1,6 +1,6 @@
 import { render } from "preact";
 import "./style.css";
-import { App } from "./App";
+import { isQuickWindow } from "../../src/lib/desktopSearch";
 
 const scrollTimers = new WeakMap<Element, number>();
 document.addEventListener("scroll", (e) => {
@@ -12,4 +12,11 @@ document.addEventListener("scroll", (e) => {
   scrollTimers.set(el, window.setTimeout(() => el.classList.remove("is-scrolling"), 800));
 }, { capture: true, passive: true });
 
-render(<App />, document.getElementById("root")!);
+async function mount() {
+  const Entry = isQuickWindow()
+    ? (await import("./QuickSearch")).QuickSearch
+    : (await import("./App")).App;
+  render(<Entry />, document.getElementById("root")!);
+}
+
+void mount();

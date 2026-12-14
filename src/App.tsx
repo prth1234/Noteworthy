@@ -19,10 +19,11 @@ import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
 import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
-import { QuickSearch } from "@/components/QuickSearch";
+import type { QuickSearchReply } from "@/components/QuickSearch";
+import { backgroundWorkspace, listenWorkspace, serveQuickSearch, type QuickAction } from "@/lib/desktopSearch";
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
-import { SearchPalette } from "@/components/SearchPalette";
+import { searchNotes, SearchPalette } from "@/components/SearchPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { GoogleLoginScreen } from "@/components/GoogleLoginScreen";
 
@@ -59,18 +60,6 @@ export default function App() {
     if (zoomTimer.current) window.clearTimeout(zoomTimer.current);
     setZoomHud(Math.round((scale / 16) * 100));
     zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
-  }, []);
-  const [isQuick, setIsQuick] = useState(false);
-  useEffect(() => {
-    if (!isTauri()) return;
-    (async () => {
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        setIsQuick(getCurrentWindow().label === "quick");
-      } catch {
-        /* noop */
-      }
-    })();
   }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
   const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | undefined>(undefined);
@@ -199,31 +188,41 @@ export default function App() {
     setLinkMenu(null);
   };
 
-  // Global quick-open: (re)register the system-wide shortcut in the shell.
-  useEffect(() => {
-    if (!isTauri()) return;
-    (async () => {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("set_global_shortcut", {
-          accelerator: settings.globalShortcutEnabled ? settings.globalShortcut : "",
-        });
-      } catch { /* browser dev: no shell */ }
-    })();
-  }, [settings.globalShortcut, settings.globalShortcutEnabled]);
-
-  // The shell emits this when the global shortcut fires (even from another app).
-  useEffect(() => {
-    if (!isTauri()) return;
-    let unlisten: (() => void) | undefined;
-    (async () => {
-      try {
-        const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen("noto:quick-open", () => setActiveModal("search"));
-      } catch { /* noop */ }
-    })();
-    return () => unlisten?.();
+  const [effectiveShortcut, setEffectiveShortcut] = useState<string | null>(null);
+  const applyShortcut = useCallback(async (accelerator: string, allowFallback = false) => {
+    if (!isTauri()) return accelerator;
+    const { invoke } = await import("@tauri-apps/api/core");
+    const registered = await invoke<string>("set_global_shortcut", { accelerator, allowFallback });
+    setEffectiveShortcut(registered);
+    return registered;
   }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void applyShortcut(settings.globalShortcutEnabled ? settings.globalShortcut : "", true).catch((err) => {
+      setEffectiveShortcut("");
+      toast.error(`Quick search shortcut unavailable: ${String(err)}`);
+    });
+  }, [applyShortcut, settings.globalShortcut, settings.globalShortcutEnabled]);
+
+  useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
+
+  const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({
+    results: [], tags: [], preferences: settings,
+  }));
+  quickSearch.current = (query) => ({
+    results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
+    tags: store.tags,
+    preferences: {
+      theme: settings.theme, appearance: settings.appearance, font: settings.font,
+      translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
+    },
+  });
+  useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
+  useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    setActiveModal(null);
+  }), []);
 
   const openNote = useCallback((id: string) => {
     store.patch((p) => ({
@@ -260,10 +259,13 @@ export default function App() {
   }, [openNote, store.patch]);
 
   const closeTab = useCallback((id: string) => {
+    const closesLastTab = store.openTabs.length === 1 && store.openTabs[0] === id;
+    window.dispatchEvent(new Event("noto:flush-editor"));
     store.patch((p) => {
       const openTabs = p.openTabs.filter((t) => t !== id);
       return { ...p, openTabs, activeId: p.activeId === id ? (openTabs[openTabs.length - 1] ?? null) : p.activeId };
     });
+    if (closesLastTab) backgroundWorkspace();
   }, [store]);
 
   const closeOtherTabs = useCallback((id: string) => {
@@ -278,7 +280,9 @@ export default function App() {
   }, [store]);
 
   const closeAllTabs = useCallback(() => {
+    window.dispatchEvent(new Event("noto:flush-editor"));
     store.patch((p) => ({ ...p, openTabs: [], activeId: null }));
+    backgroundWorkspace();
   }, [store]);
 
   const [autoFocusTitle, setAutoFocusTitle] = useState<{ id: string; seq: number } | null>(null);
@@ -296,24 +300,16 @@ export default function App() {
     return id;
   }, [store]);
 
-  // Actions handed off from the floating quick window (main was hidden).
-  useEffect(() => {
-    if (!isTauri()) return;
-    let unlisten: (() => void) | undefined;
-    (async () => {
-      try {
-        const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen("noto:quick-action", (e) => {
-          const p = e.payload as { action: string; id?: string | null; title?: string | null };
-          if (p.action === "open" && p.id) openNote(p.id);
-          else if (p.action === "create") createTitledNote(p.title ?? "");
-        });
-      } catch {
-        /* noop */
-      }
-    })();
-    return () => unlisten?.();
-  }, [openNote, createTitledNote]);
+  const onQuickAction = useRef<(action: QuickAction) => void>(() => {});
+  onQuickAction.current = ({ action, id, title }) => {
+    if (!store.auth?.accessToken) return;
+    if (action === "open" && id && store.notes.some((note) => note.id === id)) openNote(id);
+    else if (action === "create") {
+      if (title?.trim()) createTitledNote(title);
+      else newNote();
+    }
+  };
+  useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);
 
   const visibleNoteIdsRef = useRef<string[]>([]);
   const deleteNote = useCallback((id: string) => {
@@ -338,7 +334,6 @@ export default function App() {
 
   // Global macOS shortcuts.
   useEffect(() => {
-    if (isQuick) return;
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
       const inInput = !!t?.closest?.("input, textarea, select, [contenteditable]");
@@ -427,7 +422,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit]);
+  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -521,9 +516,6 @@ export default function App() {
       },
     });
   }, [emptyNotes, store]);
-
-  // Floating quick-search window: entirely different shell, same data.
-  if (isQuick) return <QuickSearch />;
 
   if (store.authLoaded && !store.auth?.accessToken) {
     return (
@@ -926,6 +918,8 @@ export default function App() {
         settings={settings}
         onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
         onChange={store.setSettings}
+        effectiveShortcut={effectiveShortcut}
+        onApplyShortcut={applyShortcut}
         onExportMd={exportMd}
         onExportJson={exportJson}
         onImportJson={importJson}

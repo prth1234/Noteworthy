@@ -27,6 +27,8 @@ interface Props {
   settings: Settings;
   onClose: () => void;
   onChange: (s: Partial<Settings>) => void;
+  effectiveShortcut: string | null;
+  onApplyShortcut: (accelerator: string) => Promise<string>;
   onExportMd: () => void;
   onExportJson: () => void;
   onImportJson: (text: string) => void;
@@ -77,17 +79,6 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
 
 const formatAccel = (acc: string) =>
   acc.replace(/Cmd/g, "⌘").replace(/Control/g, "⌃").replace(/Alt/g, "⌥").replace(/Shift/g, "⇧");
-
-async function pushShortcutToShell(accelerator: string): Promise<boolean> {
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("set_global_shortcut", { accelerator });
-    return true;
-  } catch (err) {
-    toast.error(`Could not register ${accelerator || "empty shortcut"}: ${String(err)}`);
-    return false;
-  }
-}
 
 const SettingsSearchCtx = createContext("");
 
@@ -164,6 +155,11 @@ export function SettingsDialog(p: Props) {
       e.stopPropagation();
       if (e.key === "Escape") { setRecording(false); return; }
       if (["Meta", "Control", "Alt", "Shift"].includes(e.key)) return;
+      if (e.repeat) return;
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        toast.error("Include Command, Control, or Option in the shortcut");
+        return;
+      }
       const parts: string[] = [];
       if (e.metaKey) parts.push("Cmd");
       if (e.ctrlKey) parts.push("Control");
@@ -174,16 +170,21 @@ export function SettingsDialog(p: Props) {
       else if (key.startsWith("Digit")) key = key.slice(5);
       parts.push(key.length === 1 ? key.toUpperCase() : key);
       const acc = parts.join("+");
-      p.onChange({ globalShortcut: acc, globalShortcutEnabled: true });
       setRecording(false);
-      void pushShortcutToShell(acc).then((ok) => {
-        if (ok) toast.success(`Global shortcut set to ${formatAccel(acc)}`);
+      void p.onApplyShortcut(acc).then(() => {
+        p.onChange({ globalShortcut: acc, globalShortcutEnabled: true });
+        toast.success(`Global shortcut set to ${formatAccel(acc)}`);
+      }).catch((err) => {
+        toast.error(`Could not register ${formatAccel(acc)}: ${String(err)}`);
       });
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [recording, p]);
 
+  const displayedShortcut = s.globalShortcutEnabled
+    ? p.effectiveShortcut === "" ? "Unavailable" : formatAccel(p.effectiveShortcut ?? s.globalShortcut)
+    : "Off";
   const q = query.trim().toLowerCase();
   const visibleGroups = NAV_GROUPS.map((grp) => ({
     ...grp,
@@ -866,19 +867,23 @@ export function SettingsDialog(p: Props) {
                   <Switch
                     checked={s.globalShortcutEnabled}
                     onCheckedChange={(v) => {
-                      p.onChange({ globalShortcutEnabled: v });
-                      void pushShortcutToShell(v ? s.globalShortcut : "");
+                      void p.onApplyShortcut(v ? s.globalShortcut : "").then(() => {
+                        p.onChange({ globalShortcutEnabled: v });
+                      }).catch((err) => toast.error(`Could not change the global shortcut: ${String(err)}`));
                     }}
                   />
                 </Row>
 
                 <Row
                   label="Global hotkey"
-                  description={recording ? "Press the new shortcut… (Esc to cancel)" : "System-wide key combination."}
+                  description={recording ? "Press the new shortcut… (Esc to cancel)" :
+                    s.globalShortcutEnabled && p.effectiveShortcut && p.effectiveShortcut !== s.globalShortcut
+                      ? `${formatAccel(s.globalShortcut)} is in use. Quick search is using ${formatAccel(p.effectiveShortcut)}.`
+                      : "System-wide key combination."}
                 >
                   <div className="flex items-center gap-2">
                     <kbd className="rounded-md border noto-border px-2 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
-                      {recording ? "Listening…" : s.globalShortcutEnabled ? formatAccel(s.globalShortcut) : "Off"}
+                      {recording ? "Listening…" : displayedShortcut}
                     </kbd>
                     <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => setRecording((r) => !r)}>
                       {recording ? "Cancel" : "Change"}
@@ -893,11 +898,7 @@ export function SettingsDialog(p: Props) {
                       <span className="ml-2 text-[11.5px] text-[var(--noto-text-secondary)]">{k.action}</span>
                     </div>
                     <kbd className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
-                      {k.id === "quick-open" && !s.globalShortcutEnabled
-                        ? "Off"
-                        : k.id === "quick-open"
-                          ? formatAccel(s.globalShortcut)
-                          : k.keys}
+                      {k.id === "quick-open" ? displayedShortcut : k.keys}
                     </kbd>
                   </div>
                 ))}

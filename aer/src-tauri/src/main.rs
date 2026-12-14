@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "../../../src-tauri/src/desktop.rs"]
+mod desktop;
 mod google_auth;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     google_auth::resolve_data_dir(app)
@@ -88,24 +89,12 @@ CREATE TABLE IF NOT EXISTS app_state(
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::default().build())
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    if event.state == ShortcutState::Pressed {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                        let _ = app.emit("noto:quick-open", ());
-                    }
-                })
-                .build(),
-        )
+        .plugin(desktop::shortcut_plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
+            desktop::quick_action,
             google_auth::shared_db_url,
             google_auth::data_dir_get,
             google_auth::data_dir_pick,
@@ -119,9 +108,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window);
             }
-            if let Ok(sc) = "Cmd+H".parse::<Shortcut>() {
-                let _ = app.global_shortcut().register(sc);
-            }
+            desktop::setup(app.handle(), true)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -130,7 +117,11 @@ fn main() {
                 WindowEvent::CloseRequested { api, .. } => {
                     save_window_state(window);
                     api.prevent_close();
-                    let _ = window.hide();
+                    if window.label() == "main" {
+                        let _ = desktop::background_main(window.app_handle());
+                    } else {
+                        let _ = window.hide();
+                    }
                 }
                 _ => {}
             }
@@ -177,11 +168,7 @@ fn main() {
         })
         .on_menu_event(|app, event| {
             if event.id() == "check_updates" {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                let _ = desktop::show_main(app);
                 let _ = app.emit("noto:check-updates", ());
             }
         })
@@ -189,11 +176,7 @@ fn main() {
         .expect("error while building noteworthy-lite")
         .run(|app, event| {
             if let tauri::RunEvent::Reopen { .. } = event {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                let _ = desktop::show_main(app);
             }
         });
 }

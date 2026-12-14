@@ -1,105 +1,94 @@
-import { useCallback, useEffect, useState } from "react";
-import { useStore } from "@/lib/store";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { THEMES } from "@/lib/themes";
-import { cn, isTauri } from "@/lib/utils";
+import { DEFAULT_SETTINGS, type Settings, type Tag } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
-import { SearchPanel } from "./SearchPalette";
+import { connectQuickSearch, hideQuickSearch, quickAction, requestQuickSearch } from "@/lib/desktopSearch";
+import { SearchPanel, type searchNotes } from "./SearchPalette";
+
+export type QuickSearchReply = {
+  results: ReturnType<typeof searchNotes>;
+  tags: Tag[];
+  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement">;
+};
 
 export function QuickSearch() {
-  const store = useStore();
+  const [results, setResults] = useState<QuickSearchReply["results"] | null>(null);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(DEFAULT_SETTINGS);
   const [fresh, setFresh] = useState(0);
+  const pending = useRef(0);
+
+  const query = useCallback((value: string) => {
+    setResults(null);
+    pending.current = requestQuickSearch(value);
+  }, []);
+
+  useEffect(() => connectQuickSearch<QuickSearchReply>(() => {
+    setFresh((c) => c + 1);
+    query("");
+  }, ({ sequence, result }) => {
+    if (sequence !== pending.current) return;
+    setResults(result.results);
+    setTags(result.tags);
+    setPreferences(result.preferences);
+  }), [query]);
 
   useEffect(() => {
-    const theme = THEMES.find((t) => t.id === store.settings.theme);
+    const theme = THEMES.find((t) => t.id === preferences.theme);
     const isDark = theme
       ? theme.kind === "Dark"
-      : store.settings.appearance === "dark" ||
-        (store.settings.appearance === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      : preferences.appearance === "dark" ||
+        (preferences.appearance === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
-    document.documentElement.dataset.notoTheme = store.settings.theme;
-  }, [store.settings.appearance, store.settings.theme]);
+    document.documentElement.dataset.notoTheme = preferences.theme;
+    ensureFontLoaded(preferences.font);
+    const font = FONTS.find((item) => item.name === preferences.font);
+    if (font) document.body.style.fontFamily = font.stack;
+  }, [preferences]);
 
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    const prevHtml = html.style.background;
-    const prevBody = body.style.background;
-    html.style.background = "transparent";
-    body.style.background = "transparent";
-    html.classList.add("quick");
-    return () => {
-      html.style.background = prevHtml;
-      body.style.background = prevBody;
-      html.classList.remove("quick");
-    };
+  const dismiss = useCallback(() => {
+    pending.current = 0;
+    setTags([]);
+    setResults(null);
+    hideQuickSearch();
   }, []);
 
   useEffect(() => {
-    ensureFontLoaded(store.settings.font);
-    const f = FONTS.find((x) => x.name === store.settings.font);
-    if (f) document.body.style.fontFamily = f.stack;
-  }, [store.settings.font]);
-
-  const hide = useCallback(async () => {
-    try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      await getCurrentWindow().hide();
-    } catch { /* browser dev */ }
-  }, []);
-
-  const act = useCallback(async (action: "open" | "create", opts?: { id?: string; title?: string }) => {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("quick_action", { action, id: opts?.id ?? null, title: opts?.title ?? null });
-    } catch { /* browser dev */ }
-  }, []);
-
-  useEffect(() => {
-    if (!isTauri()) return;
-    let unlisten: (() => void) | undefined;
-    (async () => {
-      try {
-        const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen("noto:quick-fresh", () => setFresh((c) => c + 1));
-      } catch { /* noop */ }
-    })();
-    return () => unlisten?.();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.stopPropagation(); void hide(); }
-      else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "w") {
-        e.preventDefault();
-        e.stopPropagation();
-        void hide();
+    const closeOnShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "w") {
+        event.preventDefault();
+        dismiss();
       }
     };
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("blur", hide);
+    document.documentElement.classList.add("quick");
+    window.addEventListener("keydown", closeOnShortcut);
+    window.addEventListener("blur", dismiss);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("blur", hide);
+      document.documentElement.classList.remove("quick");
+      window.removeEventListener("keydown", closeOnShortcut);
+      window.removeEventListener("blur", dismiss);
     };
-  }, [hide]);
+  }, [dismiss]);
 
   return (
-    <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]">
+    <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
       <div
         className={cn(
           "noto-search-surface w-full max-w-[600px] overflow-hidden rounded-2xl border border-dashed border-[var(--noto-border-strong)] shadow-2xl",
-          store.settings.translucentSearch && "noto-search-translucent",
+          preferences.translucentSearch && "noto-search-translucent",
         )}
       >
         <SearchPanel
           key={fresh}
-          notes={store.notes}
-          noteIconDefault={store.settings.noteIcon}
-          iconPlacement={store.settings.iconPlacement}
-          tags={store.tags}
-          onOpen={(id) => void act("open", { id })}
-          onNew={(title) => void act("create", { title })}
-          onDismiss={() => void hide()}
+          remote={{ results, onQuery: query }}
+          noteIconDefault={preferences.noteIcon}
+          iconPlacement={preferences.iconPlacement}
+          tags={tags}
+          onOpen={(id) => quickAction({ action: "open", id })}
+          onNew={(title) => quickAction({ action: "create", title })}
+          onDismiss={dismiss}
         />
       </div>
     </div>

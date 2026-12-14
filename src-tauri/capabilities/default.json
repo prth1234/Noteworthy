@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Noto default capability",
   "windows": ["main", "quick"],
-  "permissions": ["core:default", "sql:default", "sql:allow-load", "sql:allow-execute", "sql:allow-select", "opener:allow-open-url", "opener:allow-default-urls", "updater:default", "process:default", "core:window:allow-hide", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-toggle-maximize", "core:event:allow-listen", "core:event:allow-emit", "core:event:allow-unlisten"]
+  "permissions": ["core:default", "sql:default", "sql:allow-load", "sql:allow-execute", "sql:allow-select", "opener:allow-open-url", "opener:allow-default-urls", "updater:default", "process:default", "core:window:allow-hide", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-toggle-maximize", "core:event:allow-listen", "core:event:allow-emit", "core:event:allow-emit-to", "core:event:allow-unlisten"]
 }
