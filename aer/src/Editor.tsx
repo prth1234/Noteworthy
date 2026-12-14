@@ -523,22 +523,42 @@ export function Editor({
     return () => window.removeEventListener("keydown", onUndoKey, true);
   }, [undoNoteEdit, redoNoteEdit]);
 
-  const focusBlock = useCallback((id: string, at: "start" | "end" = "end") => {
-    requestAnimationFrame(() => {
-      const ta = taRefs.current.get(id);
-      if (ta) { ta.focus(); const p = at === "start" ? 0 : ta.value.length; ta.setSelectionRange(p, p); return; }
-      const el = richRefs.current.get(id);
-      if (!el) return;
-      el.focus();
-      const s = window.getSelection();
-      if (!s) return;
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      r.collapse(at === "start");
-      s.removeAllRanges();
-      s.addRange(r);
-    });
+  const pendingFocusRef = useRef<{ id: string; at: "start" | "end" } | null>(null);
+
+  const applyFocusNow = useCallback((id: string, at: "start" | "end") => {
+    const ta = taRefs.current.get(id);
+    if (ta) { ta.focus(); const p = at === "start" ? 0 : ta.value.length; ta.setSelectionRange(p, p); return true; }
+    const el = richRefs.current.get(id);
+    if (!el) return false;
+    el.focus();
+    const s = window.getSelection();
+    if (!s) return true;
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(at === "start");
+    s.removeAllRanges();
+    s.addRange(r);
+    return true;
   }, []);
+
+  useLayoutEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (applyFocusNow(pending.id, pending.at)) {
+      pendingFocusRef.current = null;
+    }
+  }, [blocks, applyFocusNow]);
+
+  const focusBlock = useCallback((id: string, at: "start" | "end" = "end") => {
+    pendingFocusRef.current = { id, at };
+    requestAnimationFrame(() => {
+      const pending = pendingFocusRef.current;
+      if (!pending || pending.id !== id) return;
+      if (applyFocusNow(pending.id, pending.at)) {
+        pendingFocusRef.current = null;
+      }
+    });
+  }, [applyFocusNow]);
 
   const patchBlock = useCallback((id: string, p: Partial<Block>) => {
     commit(title, blocks.map((b) => (b.id === id ? { ...b, ...p } : b)));
@@ -922,10 +942,11 @@ export function Editor({
             if (cur === "" && b.type !== "paragraph") {
               if ((b.level ?? 0) > 0) {
                 patchBlock(b.id, { level: (b.level ?? 1) - 1 });
-                focusBlock(b.id);
+                focusBlock(b.id, "start");
                 return;
               }
               patchBlock(b.id, { type: "paragraph", level: 0 });
+              focusBlock(b.id, "start");
               return;
             }
             const isList = b.type === "bullet" || b.type === "numbered" || b.type === "todo";
@@ -938,9 +959,15 @@ export function Editor({
             const cur = el ? htmlToInline(el.innerHTML) : b.text;
             if (cur === "") {
               e.preventDefault();
-              if ((b.level ?? 0) > 0) patchBlock(b.id, { level: (b.level ?? 1) - 1 });
-              else if (b.type !== "paragraph") patchBlock(b.id, { type: "paragraph" });
-              else deleteBlock(b.id);
+              if ((b.level ?? 0) > 0) {
+                patchBlock(b.id, { level: (b.level ?? 1) - 1 });
+                focusBlock(b.id, "start");
+              } else if (b.type !== "paragraph") {
+                patchBlock(b.id, { type: "paragraph", level: 0 });
+                focusBlock(b.id, "start");
+              } else {
+                deleteBlock(b.id);
+              }
             }
           } else if (e.key === "ArrowUp" && idx > 0) {
             const s = window.getSelection();

@@ -50,7 +50,7 @@ export function RichText(p: Props) {
         p.registerRef(el);
       }}
       data-rich-block={p.blockId}
-      className={cn("w-full bg-transparent outline-none", p.className)}
+      className={cn("min-h-[1.5em] w-full bg-transparent outline-none", p.className)}
       contentEditable={!p.readOnly}
       suppressContentEditableWarning
       spellCheck={p.spellcheck}

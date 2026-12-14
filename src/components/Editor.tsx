@@ -878,22 +878,43 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [blocks.length]);
 
+  const pendingFocusRef = useRef<{ id: string; caret: "start" | "end" } | null>(null);
+
+  const applyFocusNow = useCallback((id: string, caret: "start" | "end") => {
+    const ta = refs.current.get(id);
+    if (ta) {
+      ta.focus();
+      const pos = caret === "end" ? ta.value.length : 0;
+      try { ta.setSelectionRange(pos, pos); } catch { /* noop */ }
+      return true;
+    }
+    const rd = richRefs.current.get(id);
+    if (rd) {
+      rd.focus();
+      try { placeCaret(rd, caret); } catch { /* noop */ }
+      return true;
+    }
+    return false;
+  }, []);
+
+  useLayoutEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (applyFocusNow(pending.id, pending.caret)) {
+      pendingFocusRef.current = null;
+    }
+  }, [blocks, applyFocusNow]);
+
   const focusBlock = useCallback((id: string, caret: "start" | "end" = "end") => {
+    pendingFocusRef.current = { id, caret };
     requestAnimationFrame(() => {
-      const ta = refs.current.get(id);
-      if (ta) {
-        ta.focus();
-        const pos = caret === "end" ? ta.value.length : 0;
-        try { ta.setSelectionRange(pos, pos); } catch { /* noop */ }
-        return;
-      }
-      const rd = richRefs.current.get(id);
-      if (rd) {
-        rd.focus();
-        try { placeCaret(rd, caret); } catch { /* noop */ }
+      const pending = pendingFocusRef.current;
+      if (!pending || pending.id !== id) return;
+      if (applyFocusNow(pending.id, pending.caret)) {
+        pendingFocusRef.current = null;
       }
     });
-  }, []);
+  }, [applyFocusNow]);
 
   const insertAfter = useCallback((afterId: string, make: () => Block) => {
     const nb = make();
@@ -1152,11 +1173,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       if (text === "" && block.type !== "paragraph" && block.type !== "code") {
         if ((block.level ?? 0) > 0) {
           patchBlock(id, { level: (block.level ?? 1) - 1 });
-          focusBlock(id);
+          focusBlock(id, "start");
           return;
         }
-        turnInto(id, "paragraph");
-        focusBlock(id);
+        morphBlock(id, "paragraph", { focus: "start" });
         return;
       }
       const isList = block.type === "numbered" || block.type === "bullet" || block.type === "todo";
@@ -1169,6 +1189,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle }: {
       const len = el.textContent?.length ?? 0;
       if (off === 0) {
         const text = commitMd();
+        if (text === "" && block.type !== "paragraph" && block.type !== "code") {
+          e.preventDefault();
+          if ((block.level ?? 0) > 0) {
+            patchBlock(id, { level: (block.level ?? 1) - 1 });
+            focusBlock(id, "start");
+            return;
+          }
+          morphBlock(id, "paragraph", { focus: "start" });
+          return;
+        }
         if (text === "" && blocks.length > 1) {
           e.preventDefault();
           deleteBlock(id);
