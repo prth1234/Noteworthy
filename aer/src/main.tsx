@@ -1,6 +1,6 @@
 import { render } from "preact";
 import "./style.css";
-import { isQuickWindow } from "../../src/lib/desktopSearch";
+import { isQuickWindow } from "./lib/desktopSearch";
 
 const scrollTimers = new WeakMap<Element, number>();
 document.addEventListener("scroll", (e) => {

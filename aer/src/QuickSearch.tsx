@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { connectQuickSearch, hideQuickSearch, quickAction, requestQuickSearch } from "../../src/lib/desktopSearch";
+import { connectQuickSearch, hideQuickSearch, quickAction, requestQuickSearch } from "./lib/desktopSearch";
 import { SearchPanel, type SearchResult } from "./SearchPalette";
 import type { Tag } from "./lib/blocks";
 

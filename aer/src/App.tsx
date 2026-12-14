@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TRASH_TTL_MS, useStore } from "./lib/store";
 import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "../../src/lib/noteHistory";
-import { listenWorkspace, serveQuickSearch, type QuickAction } from "../../src/lib/desktopSearch";
+import { listenWorkspace, serveQuickSearch, type QuickAction } from "./lib/desktopSearch";
 import { searchNotes, SearchPanel } from "./SearchPalette";
 import type { QuickSearchReply } from "./QuickSearch";
 import { useUpdater } from "./lib/updater";
