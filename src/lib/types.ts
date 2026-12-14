@@ -87,6 +87,7 @@ export interface Settings {
   uiScale: number;
   sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
   showTabs: boolean;
+  translucentSearch: boolean;
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
@@ -126,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 16,
   sidebarDensity: "compact",
   showTabs: true,
+  translucentSearch: true,
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",

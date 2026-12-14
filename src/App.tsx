@@ -864,6 +864,7 @@ export default function App() {
 
       <SearchPalette
         open={palette}
+        translucent={settings.translucentSearch}
         notes={store.notes}
         noteIconDefault={settings.noteIcon}
         iconPlacement={settings.iconPlacement}

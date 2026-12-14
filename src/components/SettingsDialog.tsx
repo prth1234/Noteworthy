@@ -60,7 +60,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: 
   {
     label: "App",
     items: [
-      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color" },
+      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
       { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
       { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
       { id: "Keyboard", label: "Keyboard", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
@@ -311,6 +311,14 @@ export function SettingsDialog(p: Props) {
                   description="Display open notes as tabs in the top bar. Turn off to open one note at a time."
                 >
                   <Switch checked={s.showTabs} onCheckedChange={(v) => set({ showTabs: v })} />
+                </Row>
+                <Row label="Translucent search palette">
+                  <Switch
+                    label="Translucent search palette"
+                    className="[&_label]:sr-only"
+                    checked={s.translucentSearch}
+                    onCheckedChange={(v) => set({ translucentSearch: v })}
+                  />
                 </Row>
                 <Row
                   label="App heading"

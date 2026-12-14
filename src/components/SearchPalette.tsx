@@ -200,17 +200,25 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
 interface Props extends Omit<PanelProps, "onDismiss"> {
   open: boolean;
   onClose: () => void;
+  translucent: boolean;
 }
 
-export function SearchPalette({ open, onClose, ...panel }: Props) {
+export function SearchPalette({ open, onClose, translucent, ...panel }: Props) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 fade-enter"
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center p-4 fade-enter",
+        translucent ? "bg-black/25" : "bg-black/50",
+      )}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="w-full max-w-[540px] overflow-hidden rounded-2xl border noto-border noto-elevated shadow-2xl"
+        className={cn(
+          "w-full max-w-[540px] overflow-hidden rounded-2xl border noto-border shadow-2xl",
+          translucent ? "noto-search-translucent" : "noto-elevated",
+        )}
+        data-theme={translucent ? "dark" : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="Search notes"

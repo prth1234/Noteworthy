@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
-import { isTauri } from "@/lib/utils";
+import { cn, isTauri } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { SearchPanel } from "./SearchPalette";
 
@@ -82,7 +82,13 @@ export function QuickSearch() {
 
   return (
     <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]">
-      <div className="w-full max-w-[600px] overflow-hidden rounded-2xl border noto-border noto-elevated shadow-2xl">
+      <div
+        className={cn(
+          "w-full max-w-[600px] overflow-hidden rounded-2xl border noto-border shadow-2xl",
+          store.settings.translucentSearch ? "noto-search-translucent" : "noto-elevated",
+        )}
+        data-theme={store.settings.translucentSearch ? "dark" : undefined}
+      >
         <SearchPanel
           key={fresh}
           notes={store.notes}
