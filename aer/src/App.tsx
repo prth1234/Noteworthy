@@ -5,7 +5,7 @@ import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
-  IconCheck, IconCommand, IconCompose, IconCopy, IconDots,
+  IconCheck, IconCommand, IconCompose, IconCopy, IconDots, IconFilter,
   IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSearch, IconSidebar, IconTag, IconTrash,
 } from "./icons";
 
@@ -57,6 +57,8 @@ export function App() {
     return next;
   });
   const [filter, setFilter] = useState<"all" | "favs" | string>("all");
+  const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
+  const [recentsMenu, setRecentsMenu] = useState<{ x: number; y: number } | null>(null);
   const [newTagOpen, setNewTagOpen] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [palette, setPalette] = useState(false);
@@ -80,10 +82,12 @@ export function App() {
     const filtered = store.notes.filter((n) => {
       if (filter === "favs") return n.favorite;
       if (filter.startsWith("tag:")) return n.tags.includes(filter.slice(4));
+      if (recentsFilter === "top") return !n.parentId;
+      if (recentsFilter === "child") return !!n.parentId;
       return true;
     });
     return [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
-  }, [store.notes, filter]);
+  }, [store.notes, filter, recentsFilter]);
 
   const palResults = useMemo(() => {
     const raw = palQ.trim();
@@ -194,6 +198,23 @@ export function App() {
         const target = visibleNotes[Number(e.key) - 1];
         if (target) { e.preventDefault(); store.setActive(target.id); }
       }
+      if (!mod && !e.altKey && !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        const focusedNote = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-sidebar-note]");
+        if (focusedNote) {
+          const curId = focusedNote.getAttribute("data-sidebar-note");
+          const curIdx = visibleNotes.findIndex((n) => n.id === curId);
+          if (curIdx >= 0) {
+            const next = visibleNotes[curIdx + (e.key === "ArrowDown" ? 1 : -1)];
+            if (next) {
+              e.preventDefault();
+              store.setActive(next.id);
+              requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>(`[data-sidebar-note="${CSS.escape(next.id)}"]`)?.focus();
+              });
+            }
+          }
+        }
+      }
     };
     const onUp = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey) setModHeld(false); };
     const clear = () => setModHeld(false);
@@ -236,11 +257,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
+    if (!menu && !recentsMenu) return;
+    const close = () => { setMenu(null); setRecentsMenu(null); };
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
-  }, [menu]);
+  }, [menu, recentsMenu]);
 
   useEffect(() => { if (newTagOpen) requestAnimationFrame(() => tagInputRef.current?.focus()); }, [newTagOpen]);
   useEffect(() => { if (palette) requestAnimationFrame(() => palInputRef.current?.focus()); }, [palette]);
@@ -367,10 +388,54 @@ export function App() {
               )}
               <button type="button" style={{ fontSize: 11, color: "var(--text-2)" }} onClick={() => setFilter("all")}>Done</button>
             </div>
-          ) : filter !== "all" && (
+          ) : filter !== "all" ? (
             <button type="button" style={{ fontSize: 11, color: "var(--text-2)" }} onClick={() => setFilter("all")}>All</button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Filter Recents"
+              title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                const r = e.currentTarget.getBoundingClientRect();
+                setRecentsMenu((cur) => cur ? null : { x: Math.max(8, Math.min(r.right - 160, window.innerWidth - 172)), y: r.bottom + 4 });
+              }}
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "center",
+                width: 18, height: 18, borderRadius: 4,
+                color: recentsFilter !== "top" ? "var(--text)" : "var(--text-3)",
+              }}
+            >
+              <IconFilter size={12} />
+            </button>
           )}
         </div>
+        {recentsMenu && (
+          <div
+            class="menu"
+            style={{ left: recentsMenu.x, top: recentsMenu.y, width: 164 }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {(
+              [
+                { id: "top", label: "Top-level notes" },
+                { id: "child", label: "Child notes" },
+                { id: "all", label: "All notes" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                class="menu-item"
+                onClick={() => { setRecentsFilter(opt.id); setRecentsMenu(null); }}
+              >
+                <span class="m-lbl">{opt.label}</span>
+                {recentsFilter === opt.id && <IconCheck size={11} />}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div class="sb-list">
           {filter === "trash" ? (

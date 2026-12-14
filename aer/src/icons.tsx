@@ -75,3 +75,10 @@ export const IconCommand = ({ size = 128, class: c }: P) => (
     <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z" />
   </svg>
 );
+export const IconFilter = ({ size = 12, class: c }: P) => (
+  <svg {...base(size, c)}>
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <line x1="6" y1="12" x2="18" y2="12" />
+    <line x1="10" y1="18" x2="14" y2="18" />
+  </svg>
+);

@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
+import { ListFilter, Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -85,6 +85,7 @@ const tip = (label: string, shortcut?: string) => (
 
 export function Sidebar(p: Props) {
   const [section, setSection] = useState<string>("all");
+  const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
   const [modHeld, setModHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -107,10 +108,12 @@ export function Sidebar(p: Props) {
       const id = section.slice(4);
       ns = ns.filter((n) => (n.tags ?? []).includes(id));
     } else {
+      if (recentsFilter === "top") ns = ns.filter((n) => !n.parentId);
+      else if (recentsFilter === "child") ns = ns.filter((n) => !!n.parentId);
       ns = applyClusters(ns, p.pinPosition, p.favPosition);
     }
     return ns;
-  }, [p.notes, section, p.pinPosition, p.favPosition, p.noteSort]);
+  }, [p.notes, section, recentsFilter, p.pinPosition, p.favPosition, p.noteSort]);
 
   // Hold Cmd (macOS) / Ctrl (Win/Linux) to show 1–9 indices & jump with Cmd+1..9.
   useEffect(() => {
@@ -127,6 +130,23 @@ export function Sidebar(p: Props) {
         }
       } else {
         setModHeld(false);
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        const focusedNote = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-sidebar-note]");
+        if (focusedNote) {
+          const curId = focusedNote.getAttribute("data-sidebar-note");
+          const curIdx = list.findIndex((n) => n.id === curId);
+          if (curIdx >= 0) {
+            const next = list[curIdx + (e.key === "ArrowDown" ? 1 : -1)];
+            if (next) {
+              e.preventDefault();
+              p.onOpen(next.id);
+              requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>(`[data-sidebar-note="${CSS.escape(next.id)}"]`)?.focus();
+              });
+            }
+          }
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -250,7 +270,7 @@ export function Sidebar(p: Props) {
               Done
             </button>
           </div>
-        ) : section !== "all" && (
+        ) : section !== "all" ? (
           <button
             type="button"
             onClick={() => setSection("all")}
@@ -258,6 +278,38 @@ export function Sidebar(p: Props) {
           >
             All
           </button>
+        ) : (
+          <Menu>
+            <Menu.Trigger>
+              <button
+                type="button"
+                aria-label="Filter Recents"
+                title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
+                className={cn(
+                  "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                  recentsFilter !== "top" && "text-[var(--noto-text)]",
+                )}
+              >
+                <ListFilter className="h-3 w-3" />
+              </button>
+            </Menu.Trigger>
+            <Menu.Content align="end" minWidth={168}>
+              {(
+                [
+                  { id: "top", label: "Top-level notes" },
+                  { id: "child", label: "Child notes" },
+                  { id: "all", label: "All notes" },
+                ] as const
+              ).map((opt) => (
+                <Menu.Item key={opt.id} onSelect={() => setRecentsFilter(opt.id)}>
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{opt.label}</span>
+                    {recentsFilter === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
+                  </span>
+                </Menu.Item>
+              ))}
+            </Menu.Content>
+          </Menu>
         )}
       </div>
 

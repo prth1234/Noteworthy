@@ -862,22 +862,6 @@ export function Editor({
     focusBlock(blockId, "end");
   };
 
-  const ancestors = useMemo(() => {
-    if (!notes || !note.parentId) return [];
-    const byId = new Map(notes.filter((n) => !n.deletedAt).map((n) => [n.id, n]));
-    const out: Note[] = [];
-    const seen = new Set<string>([note.id]);
-    let curId: string | null | undefined = note.parentId;
-    while (curId && !seen.has(curId)) {
-      seen.add(curId);
-      const p = byId.get(curId);
-      if (!p) break;
-      out.unshift(p);
-      curId = p.parentId;
-    }
-    return out;
-  }, [notes, note.id, note.parentId]);
-
   return (
     <div
       ref={edRef}
@@ -916,19 +900,6 @@ export function Editor({
         if (host && blocks.length > 1) dragRef.current = { anchor: Number(host.dataset.bidx), crossed: false };
       }}
     >
-      {ancestors.length > 0 && (
-        <nav class="noto-bc" aria-label="Breadcrumb">
-          {ancestors.map((a) => (
-            <span key={a.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <button type="button" onClick={() => onOpenNote?.(a.id)}>
-                {a.title.trim() || "Untitled"}
-              </button>
-              <span style={{ opacity: 0.5 }}>/</span>
-            </span>
-          ))}
-          <span style={{ color: "var(--text-2)", padding: "2px 4px" }}>{title.trim() || "Untitled"}</span>
-        </nav>
-      )}
       <input
         ref={titleRef}
         class="doc-title"

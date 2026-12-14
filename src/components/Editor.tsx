@@ -1224,22 +1224,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (noteId) onOpenNote?.(noteId);
   }, [onOpenNote]);
 
-  const ancestors = useMemo(() => {
-    if (!notes || !note.parentId) return [];
-    const byId = new Map(notes.filter((n) => !n.deletedAt).map((n) => [n.id, n]));
-    const out: Note[] = [];
-    const seen = new Set<string>([note.id]);
-    let curId: string | null | undefined = note.parentId;
-    while (curId && !seen.has(curId)) {
-      seen.add(curId);
-      const p = byId.get(curId);
-      if (!p) break;
-      out.unshift(p);
-      curId = p.parentId;
-    }
-    return out;
-  }, [notes, note.id, note.parentId]);
-
   const handleRichKey = useCallback((id: string, e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = richRefs.current.get(id);
     if (!el) return;
@@ -2100,25 +2084,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       }}
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
-      {ancestors.length > 0 && (
-        <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-[12.5px] text-[var(--noto-text-tertiary)]">
-          {ancestors.map((a) => (
-            <span key={a.id} className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onOpenNote?.(a.id)}
-                className="max-w-[180px] truncate rounded px-1 py-0.5 transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-              >
-                {a.title.trim() || "Untitled"}
-              </button>
-              <span className="opacity-50">/</span>
-            </span>
-          ))}
-          <span className="max-w-[200px] truncate px-1 py-0.5 text-[var(--noto-text-secondary)]">
-            {title.trim() || "Untitled"}
-          </span>
-        </nav>
-      )}
       <input
         ref={titleRef}
         value={title}
