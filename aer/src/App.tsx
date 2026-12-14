@@ -63,7 +63,7 @@ export function App() {
   const [newTagName, setNewTagName] = useState("");
   const [palette, setPalette] = useState(false);
   const [palQ, setPalQ] = useState("");
-  const [palIdx, setPalIdx] = useState(0);
+  const [palSelectedId, setPalSelectedId] = useState<string | null>(null);
   const [modHeld, setModHeld] = useState(false);
   const [focusTitle, setFocusTitle] = useState<{ id: string; seq: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; actionLabel?: string; onAction?: () => void } | null>(null);
@@ -135,6 +135,8 @@ export function App() {
     return out.sort((a, b) => a.score - b.score || b.note.updatedAt - a.note.updatedAt).slice(0, 25);
   }, [store.notes, store.tags, palQ]);
 
+  const palIdx = Math.max(0, palResults.findIndex(({ note }) => note.id === palSelectedId));
+
   const handleNew = () => {
     const id = store.createNote();
     setFilter("all");
@@ -180,7 +182,7 @@ export function App() {
         return;
       }
       const k = e.key.toLowerCase();
-      if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalIdx(0); return; }
+      if (k === "k" || (k === "h" && !e.altKey && !e.shiftKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPalSelectedId(null); return; }
       if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
       if (k === "e" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "n") { e.preventDefault(); handleNew(); return; }
@@ -263,7 +265,7 @@ export function App() {
       listen("noto:quick-open", () => {
         setPalette(true);
         setPalQ("");
-        setPalIdx(0);
+        setPalSelectedId(null);
       }).then((fn) => { unlisten = fn; })
     );
     return () => { unlisten?.(); };
@@ -317,7 +319,7 @@ export function App() {
           <button type="button" class="nav-btn" onClick={handleNew}>
             <IconCompose class="ico" /><span class="lbl">New note</span>
           </button>
-          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}>
+          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}>
             <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
           </button>
           <button type="button" class={`nav-btn ${filter === "favs" ? "active" : ""}`} onClick={() => setFilter(filter === "favs" ? "all" : "favs")}>
@@ -589,7 +591,7 @@ export function App() {
             <>
               <button type="button" class="icon-btn" title="Show sidebar (⌘B)" onClick={() => setSbOpen(true)}><IconSidebar /></button>
               <button type="button" class="icon-btn" title="New note (⌘N)" onClick={handleNew}><IconCompose /></button>
-              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}><IconSearch /></button>
+              <button type="button" class="icon-btn" title="Search (⌘K)" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}><IconSearch /></button>
             </>
           )}
           <span class="drag-fill" data-tauri-drag-region />
@@ -659,7 +661,7 @@ export function App() {
                 <button type="button" class="empty-row" onClick={handleNew}>
                   <IconCompose size={14} /><span class="elbl">New note</span><span class="kbd">⌘</span><span class="kbd">N</span>
                 </button>
-                <button type="button" class="empty-row" onClick={() => { setPalette(true); setPalQ(""); setPalIdx(0); }}>
+                <button type="button" class="empty-row" onClick={() => { setPalette(true); setPalQ(""); setPalSelectedId(null); }}>
                   <IconSearch size={14} /><span class="elbl">Search notes</span><span class="kbd">⌘</span><span class="kbd">K</span>
                 </button>
               </div>
@@ -757,11 +759,16 @@ export function App() {
                 ref={palInputRef}
                 value={palQ}
                 placeholder="Search notes…"
-                onInput={(e) => { setPalQ((e.currentTarget as HTMLInputElement).value); setPalIdx(0); }}
+                onInput={(e) => { setPalQ((e.currentTarget as HTMLInputElement).value); setPalSelectedId(null); }}
                 onKeyDown={(e) => {
+                  if (e.isComposing) return;
                   if (e.key === "Escape") setPalette(false);
-                  else if (e.key === "ArrowDown") { e.preventDefault(); setPalIdx((i) => Math.min(palResults.length - 1, i + 1)); }
-                  else if (e.key === "ArrowUp") { e.preventDefault(); setPalIdx((i) => Math.max(0, i - 1)); }
+                  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const delta = e.key === "ArrowDown" ? 1 : -1;
+                    const next = Math.max(0, Math.min(palResults.length - 1, palIdx + delta));
+                    setPalSelectedId(palResults[next]?.note.id ?? null);
+                  }
                   else if (e.key === "Enter" && palResults[palIdx]) { store.setActive(palResults[palIdx].note.id); setPalette(false); }
                 }}
               />
@@ -774,7 +781,6 @@ export function App() {
                     key={n.id}
                     type="button"
                     class={`palette-row ${i === palIdx ? "active" : ""}`}
-                    onMouseEnter={() => setPalIdx(i)}
                     onClick={() => { store.setActive(n.id); setPalette(false); }}
                   >
                     <div class="palette-row-top">

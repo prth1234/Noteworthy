@@ -18,7 +18,7 @@ interface PanelProps {
 
 export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss }: PanelProps) {
   const [q, setQ] = useState("");
-  const [idx, setIdx] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
 
   const results = useMemo(() => {
@@ -48,11 +48,19 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
       .slice(0, 25);
   }, [notes, q, tags]);
 
-  const totalItems = (trimmed ? 0 : 1) + results.length;
-  useEffect(() => setIdx(0), [q]);
+  const offset = trimmed ? 0 : 1;
+  const totalItems = offset + results.length;
+  const selectedIndex = results.findIndex(({ note }) => note.id === selectedId);
+  const idx = selectedIndex < 0 ? 0 : selectedIndex + offset;
 
   useEffect(() => {
+    const moveSelection = (delta: number) => {
+      if (!totalItems) return;
+      const next = Math.max(0, Math.min(totalItems - 1, idx + delta));
+      setSelectedId(results[next - offset]?.note.id ?? null);
+    };
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); onDismiss(); return; }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
@@ -63,11 +71,11 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
       }
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setIdx((i) => Math.min(totalItems - 1, i + 1));
+        moveSelection(1);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setIdx((i) => Math.max(0, i - 1));
-      } else if (e.key === "Enter") {
+        moveSelection(-1);
+      } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (!trimmed && idx === 0) {
           onNew("");
@@ -86,7 +94,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, onDismiss, onNew, onOpen, q, results, totalItems, trimmed]);
+  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed]);
 
   return (
     <div className="flex flex-col">
@@ -94,7 +102,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
         <Search className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
         <input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setSelectedId(null); }}
           placeholder="Search notes…"
           autoFocus
           className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
@@ -126,7 +134,6 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
         ) : (
           <button
             type="button"
-            onMouseEnter={() => setIdx(0)}
             onClick={() => { onNew(""); onDismiss(); }}
             className={cn(
               "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
@@ -150,7 +157,6 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
             <button
               key={note.id}
               type="button"
-              onMouseEnter={() => setIdx(flat)}
               onClick={() => { onOpen(note.id); onDismiss(); }}
               className={cn(
                 "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
