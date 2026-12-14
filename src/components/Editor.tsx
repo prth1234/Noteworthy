@@ -1318,22 +1318,22 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
     const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
     const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: nextText } : b));
+    // Write the link before the pending focus runs. Replacing the HTML
+    // afterward invalidates the caret range inside this block.
+    const el = richRefs.current.get(blockId);
+    if (el) el.innerHTML = renderInline(nextText);
     commit(snapRef.current.title, next);
     if (flushNow) {
       if (pushTimer.current) clearTimeout(pushTimer.current);
       onChange(snapRef.current.title, blocksToMarkdown(snapRef.current.title, next, false));
     }
     setLinkPicker(null);
-    requestAnimationFrame(() => {
-      const el = richRefs.current.get(blockId);
-      if (el) el.innerHTML = renderInline(nextText);
-    });
     if (!flushNow) focusBlock(blockId, "end");
   }, [commit, focusBlock, onChange]);
 
   const resolveNoteLink = useCallback((id: string) => {
     const target = notes?.find((n) => n.id === id && !n.deletedAt);
-    return target ? { title: target.title, icon: resolveNoteIcon(target.icon, settings.noteIcon) } : null;
+    return { title: target?.title ?? "", icon: resolveNoteIcon(target?.icon, settings.noteIcon) };
   }, [notes, settings.noteIcon]);
 
   const handleRichLinkClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {

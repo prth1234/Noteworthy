@@ -1166,6 +1166,7 @@ async function ensureExtraCols(db: { execute: (sql: string, bind?: unknown[]) =>
     "ALTER TABLE notes ADD COLUMN wide INTEGER",
     "ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE notes ADD COLUMN parent_id TEXT",
+    "ALTER TABLE notes ADD COLUMN icon TEXT",
   ]) {
     try { await db.execute(sql); } catch { /* column already exists */ }
   }
@@ -1179,9 +1180,9 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
     await ensureExtraCols(db);
     const rows = await db.select<{
       id: string; title: string; body_md: string; tags: string;
-      favorite: number; pinned?: number; wide?: number | null; locked?: number; folder_id: string | null; parent_id?: string | null;
+      favorite: number; pinned?: number; wide?: number | null; locked?: number; folder_id: string | null; parent_id?: string | null; icon?: string | null;
       created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, folder_id, parent_id, created_at, updated_at, deleted_at FROM notes");
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, folder_id, parent_id, icon, created_at, updated_at, deleted_at FROM notes");
     if (rows.length === 0) return null;
     const cutoff = Date.now() - TRASH_TTL_MS;
     const prevById = new Map(current.notes.map((n) => [n.id, n]));
@@ -1198,7 +1199,7 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
           tags: Array.isArray(parsedTags) ? parsedTags : [],
           favorite: !!r.favorite,
           pinned: !!r.pinned,
-          icon: prev?.icon ?? null,
+          icon: r.icon === "" ? null : r.icon ?? prev?.icon ?? null,
           fullWidth: r.wide === null || r.wide === undefined ? undefined : !!r.wide,
           locked: !!r.locked,
           folderId: r.folder_id ?? null,
@@ -1250,8 +1251,8 @@ async function mirrorToSqlite(p: Persisted) {
     }
     for (const n of p.notes) {
       await db.execute(
-        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,parent_id,created_at,updated_at,deleted_at,wide,locked) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, parent_id=excluded.parent_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked",
-        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.folderId, n.parentId ?? null, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.fullWidth === undefined ? null : n.fullWidth ? 1 : 0, n.locked ? 1 : 0],
+        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,parent_id,created_at,updated_at,deleted_at,wide,locked,icon) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, parent_id=excluded.parent_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked, icon=COALESCE(excluded.icon, notes.icon)",
+        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.folderId, n.parentId ?? null, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.fullWidth === undefined ? null : n.fullWidth ? 1 : 0, n.locked ? 1 : 0, n.icon ?? ""],
       );
     }
     await db.execute("INSERT INTO app_state(key,value) VALUES('tabs',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify({ openTabs: p.openTabs, activeId: p.activeId })]);

@@ -646,6 +646,7 @@ export function App() {
                 note={store.activeNote}
                 autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
                 notes={store.notes}
+                defaultNoteIcon={store.defaultNoteIcon}
                 onOpenNote={store.setActive}
                 onCreateChild={store.createChildNote}
                 onChange={(t, b) => store.updateNote(store.activeNote!.id, t, b)}

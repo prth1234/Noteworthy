@@ -34,6 +34,7 @@ export interface Note {
   favorite: boolean;
   pinned: boolean;
   parentId?: string | null;
+  icon?: string | null;
   wide?: boolean | null;
   locked?: boolean;
   createdAt: number;
@@ -397,6 +398,7 @@ export function htmlToInline(html: string): string {
     const el = n as HTMLElement;
     const t = el.tagName.toLowerCase();
     if (t === "br") return "\n";
+    if (el.hasAttribute("data-note-link-icon")) return "";
     if (el.getAttribute("data-copy-btn") === "1" || t === "button") return "";
     const inner = Array.from(el.childNodes).map(walk).join("");
     if (!inner) return "";

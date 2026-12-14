@@ -1,3 +1,4 @@
+import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   BARE_URL_RE, blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, domainOf, emptyBlock,
@@ -5,6 +6,15 @@ import {
   type Block, type BlockType, type Note,
 } from "./lib/blocks";
 import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
+
+import { noteLinkIcon } from "./lib/noteLinkIcon";
+
+function PageIcon({ id, fallback }: { id?: string | null; fallback: string }) {
+  const icon = noteLinkIcon(id, fallback);
+  if (icon.image) return <img class="page-icon" src={icon.image} alt="" />;
+  if (icon.glyph) return <span class="page-icon" aria-hidden="true">{icon.glyph}</span>;
+  return <span class="page-icon preset" aria-hidden="true" style={{ mask: icon.mask + " center / contain no-repeat", WebkitMask: icon.mask + " center / contain no-repeat" }} />;
+}
 
 const LANGS = ["text", "typescript", "javascript", "python", "bash", "json", "sql", "html", "css", "go", "rust", "docker", "markdown"];
 const HEIGHTS = [0, 120, 180, 260, 380, 520];
@@ -39,10 +49,11 @@ function Rich({
   onInput: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onPaste: (e: ClipboardEvent) => void;
-  resolveNoteLink?: (id: string) => { title: string } | null;
+  resolveNoteLink?: (id: string) => { title: string; icon?: string | null; fallback: string };
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const lastText = useRef<string | null>(null);
+  const [icons, setIcons] = useState<{ mount: HTMLElement; icon?: string | null; fallback: string }[]>([]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -51,18 +62,30 @@ function Rich({
       el.innerHTML = inlineToHtml(text);
       lastText.current = text;
     }
-    if (resolveNoteLink) {
-      el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((a) => {
-        const id = a.getAttribute("data-note-link");
-        const target = id ? resolveNoteLink(id) : null;
-        if (target && document.activeElement !== el && target.title.trim() && (a.textContent === "Untitled" || !a.textContent)) {
-          a.textContent = target.title.trim();
-        }
-      });
-    }
+    const nextIcons: typeof icons = [];
+    el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((link) => {
+      const target = resolveNoteLink?.(link.dataset.noteLink ?? "");
+      if (!target) return;
+      let mount = link.querySelector<HTMLElement>("i[data-note-link-icon]");
+      const label = (link.textContent ?? "").slice(mount?.textContent?.length ?? 0);
+      if (document.activeElement !== el && target.title.trim() && (label === "Untitled" || !label)) {
+        link.textContent = target.title.trim();
+        mount = null;
+      }
+      if (!mount) {
+        mount = document.createElement("i");
+        mount.setAttribute("data-note-link-icon", "");
+        mount.setAttribute("contenteditable", "false");
+        mount.setAttribute("aria-hidden", "true");
+        link.prepend(mount);
+      }
+      nextIcons.push({ mount, icon: target.icon, fallback: target.fallback });
+    });
+    setIcons(nextIcons);
   }, [text, resolveNoteLink]);
 
   return (
+    <>
     <div
       ref={(el) => { ref.current = el; regRef(el); }}
       data-rich={blockId}
@@ -77,6 +100,8 @@ function Rich({
       onKeyDown={onKeyDown}
       onPaste={onPaste}
     />
+    {icons.map(({ mount, icon, fallback }) => createPortal(<PageIcon id={icon} fallback={fallback} />, mount))}
+    </>
   );
 }
 
@@ -410,12 +435,13 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
 }
 
 export function Editor({
-  note, autoFocusTitle, onChange, notes, onOpenNote, onCreateChild,
+  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", onOpenNote, onCreateChild,
 }: {
   note: Note;
   autoFocusTitle: number;
   onChange: (title: string, body: string) => void;
   notes?: Note[];
+  defaultNoteIcon?: string;
   onOpenNote?: (id: string) => void;
   onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
 }) {
@@ -853,8 +879,8 @@ export function Editor({
 
   const resolveNoteLink = useCallback((id: string) => {
     const target = (notes ?? []).find((n) => n.id === id && !n.deletedAt);
-    return target ? { title: target.title } : null;
-  }, [notes]);
+    return { title: target?.title ?? "", icon: target?.icon, fallback: defaultNoteIcon };
+  }, [notes, defaultNoteIcon]);
 
   const applySlash = (id: string, type: BlockType | "page") => {
     setSlash(null);
@@ -976,13 +1002,13 @@ export function Editor({
     const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
     const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
     const next = blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b));
+    const el = richRefs.current.get(blockId);
+    if (el) el.innerHTML = inlineToHtml(nextText);
     commit(title, next);
     if (flushNow) {
       onChange(title, blocksToMarkdown(next));
     }
     setLinkPick(null);
-    const el = richRefs.current.get(blockId);
-    if (el) el.innerHTML = inlineToHtml(nextText);
     if (!flushNow) focusBlock(blockId, "end");
   };
 
@@ -1411,6 +1437,7 @@ export function Editor({
                     onMouseEnter={() => setLinkPick((s) => s ? { ...s, idx: li } : null)}
                     onClick={() => insertNoteLink(b.id, n)}
                   >
+                    <PageIcon id={n.icon} fallback={defaultNoteIcon} />
                     <span>{n.title.trim() || "Untitled"}</span>
                   </button>
                 ))}

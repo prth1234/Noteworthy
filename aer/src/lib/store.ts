@@ -21,6 +21,7 @@ interface SharedTag extends Tag {
 
 interface Persisted {
   notes: Note[];
+  defaultNoteIcon?: string;
   tags: SharedTag[];
   activeId: string | null;
 }
@@ -57,6 +58,7 @@ function load(): Persisted {
     const notes = (Array.isArray(p.notes) ? p.notes : []).filter((n) => !n.deletedAt || n.deletedAt > cutoff);
     return {
       notes,
+      defaultNoteIcon: p.defaultNoteIcon,
       tags: Array.isArray(p.tags) ? p.tags : [],
       activeId: p.activeId ?? null,
     };
@@ -86,6 +88,7 @@ async function openSharedDb() {
     "ALTER TABLE notes ADD COLUMN wide INTEGER",
     "ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE notes ADD COLUMN parent_id TEXT",
+    "ALTER TABLE notes ADD COLUMN icon TEXT",
   ]) {
     try { await db.execute(sql); } catch { /* already exists */ }
   }
@@ -109,8 +112,8 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
 
     const rows = await db.select<{
       id: string; title: string; body_md: string; tags: string;
-      favorite: number; pinned?: number; wide?: number | null; locked?: number; parent_id?: string | null; created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, parent_id, created_at, updated_at, deleted_at FROM notes");
+      favorite: number; pinned?: number; wide?: number | null; locked?: number; parent_id?: string | null; icon?: string | null; created_at: number; updated_at: number; deleted_at?: number | null;
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, parent_id, icon, created_at, updated_at, deleted_at FROM notes");
     if (rows.length === 0) return null;
 
     const cutoff = Date.now() - TRASH_TTL_MS;
@@ -129,17 +132,24 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
           wide: r.wide === null || r.wide === undefined ? null : !!r.wide,
           locked: !!r.locked,
           parentId: r.parent_id ?? null,
+          icon: r.icon === "" ? null : r.icon ?? undefined,
           createdAt: r.created_at,
           updatedAt: r.updated_at,
           deletedAt: r.deleted_at ?? null,
         };
       });
 
-    const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs')");
+    const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs','settings')");
+    let defaultNoteIcon = localState.defaultNoteIcon;
     let tags = localState.tags;
     let activeId = localState.activeId;
     for (const sr of stateRows) {
-      if (sr.key === "tags") {
+      if (sr.key === "settings") {
+        try {
+          const icon = JSON.parse(sr.value).noteIcon;
+          if (typeof icon === "string") defaultNoteIcon = icon;
+        } catch { /* keep cache */ }
+      } else if (sr.key === "tags") {
         try {
           const t = JSON.parse(sr.value);
           if (Array.isArray(t)) tags = t;
@@ -153,7 +163,7 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
     }
     const activeSet = new Set(notes.filter((n) => !n.deletedAt).map((n) => n.id));
     if (!activeId || !activeSet.has(activeId)) activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
-    return { notes, tags, activeId };
+    return { notes, tags, activeId, defaultNoteIcon };
   } catch {
     return null;
   }
@@ -172,8 +182,8 @@ async function mirrorSqlite(p: Persisted) {
     }
     for (const n of p.notes) {
       await db.execute(
-        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,parent_id,created_at,updated_at,deleted_at,wide,locked) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, parent_id=excluded.parent_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked",
-        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.parentId ?? null, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.wide === undefined || n.wide === null ? null : n.wide ? 1 : 0, n.locked ? 1 : 0],
+        "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,parent_id,created_at,updated_at,deleted_at,wide,locked,icon) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, parent_id=excluded.parent_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked, icon=COALESCE(excluded.icon, notes.icon)",
+        [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.parentId ?? null, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.wide === undefined || n.wide === null ? null : n.wide ? 1 : 0, n.locked ? 1 : 0, n.icon === null ? "" : n.icon ?? null],
       );
     }
     const tagsWithIcons = p.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }));
@@ -225,6 +235,7 @@ export function useStore() {
     favorite: n.favorite,
     tags: n.tags,
     wide: n.wide ?? undefined,
+    icon: n.icon,
     locked: !!n.locked,
     parentId: n.parentId ?? null,
     hash: noteContentHash(n.title, n.body ?? ""),
@@ -285,6 +296,11 @@ export function useStore() {
       }
       if (remoteIdxId) driveIndexFileIdRef.current = remoteIdxId;
 
+      const remoteIcons = new Map(remoteIdx.notes.map((entry) => [entry.id, entry.icon]));
+      const entryWithIcon = (note: Note): DriveIndexEntry => {
+        const icon = remoteIcons.get(note.id);
+        return { ...toDriveEntry(note), icon: icon === undefined ? note.icon : icon };
+      };
       const uploadedIds = new Set<string>();
 
       const uploadNote = async (entry: SyncQueueEntry) => {
@@ -298,7 +314,7 @@ export function useStore() {
         }
         const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
         if (!n) return;
-        const payload = { ...toDriveEntry(n), body: n.body ?? "" };
+        const payload = { ...entryWithIcon(n), body: n.body ?? "" };
         let savedFileId: string;
         try {
           savedFileId = await pushDriveNote(token, payload, knownId);
@@ -335,7 +351,7 @@ export function useStore() {
       }
       for (const n of stateRef.current.notes) {
         if (uploadedIds.has(n.id) || !syncQueueRef.current.has(n.id)) {
-          mergedMap.set(n.id, toDriveEntry(n));
+          mergedMap.set(n.id, entryWithIcon(n));
         }
       }
 
@@ -417,6 +433,7 @@ export function useStore() {
                   favorite: !!remote.favorite,
                   tags: remote.tags ?? [],
                   wide: remote.wide ?? remote.fullWidth ?? n.wide,
+                  icon: remote.icon === undefined ? n.icon : remote.icon,
                   locked: !!remote.locked,
                   parentId: remote.parentId ?? null,
                   pendingRemote: false,
@@ -462,6 +479,7 @@ export function useStore() {
           const localHash = local ? noteContentHash(local.title, local.body ?? "") : "";
           const metaChanged = !!local && (
             local.title !== r.title ||
+            (r.icon !== undefined && (local.icon ?? null) !== r.icon) ||
             !!local.pinned !== !!r.pinned ||
             !!local.favorite !== !!r.favorite ||
             !!local.locked !== !!r.locked ||
@@ -480,6 +498,7 @@ export function useStore() {
               favorite: !!r.favorite,
               pinned: !!r.pinned,
               wide: r.wide ?? r.fullWidth ?? null,
+              icon: r.icon === undefined ? local?.icon : r.icon,
               locked: !!r.locked,
               parentId: r.parentId ?? null,
               createdAt: r.createdAt,
@@ -499,6 +518,7 @@ export function useStore() {
               favorite: !!r.favorite,
               pinned: !!r.pinned,
               wide: r.wide ?? r.fullWidth ?? null,
+              icon: r.icon === undefined ? local?.icon : r.icon,
               locked: !!r.locked,
               parentId: r.parentId ?? null,
               updatedAt: r.updatedAt,
@@ -535,6 +555,7 @@ export function useStore() {
                   favorite: !!remote.favorite,
                   pinned: !!remote.pinned,
                   wide: remote.wide ?? remote.fullWidth ?? null,
+                icon: remote.icon,
                   locked: !!remote.locked,
                   parentId: remote.parentId ?? null,
                   createdAt: remote.createdAt,
@@ -585,6 +606,7 @@ export function useStore() {
                 favorite: !!remote.favorite,
                 pinned: !!remote.pinned,
                 wide: remote.wide ?? remote.fullWidth ?? null,
+                icon: remote.icon,
                 locked: !!remote.locked,
                 parentId: remote.parentId ?? null,
                 createdAt: remote.createdAt,
@@ -982,6 +1004,7 @@ export function useStore() {
     lockAllNotes,
     canLockAllNotes: unlockedNotes.length > 0 && unlockedNotes.every((note) => !note.pendingRemote),
     notes: activeNotes,
+    defaultNoteIcon: data.defaultNoteIcon ?? "apps",
     trashedNotes,
     tags: data.tags,
     activeId: data.activeId,
