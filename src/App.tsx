@@ -40,7 +40,17 @@ export default function App() {
   const store = useStore();
   const { activeNote, settings } = store;
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState(264);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem("noto.sbWidth"));
+      return Number.isFinite(v) && v >= 200 && v <= 420 ? v : 264;
+    } catch {
+      return 264;
+    }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("noto.sbWidth", String(sidebarWidth)); } catch { /* quota */ }
+  }, [sidebarWidth]);
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [zoomHud, setZoomHud] = useState<number | null>(null);
