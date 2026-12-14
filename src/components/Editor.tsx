@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookBookmark, Check, ChevronDown, Code, Copy,
+  ArrowDown, ArrowUp, BookBookmark, Check, ChevronDown, Code, Copy, DotsHorizontal,
   FileCode, ImageSquare, InfoCircle, Link,
   Minus, Plus, Quote, SquareCheckCheckboxChecked, TableCellsFilled,
   Text, Trash,
@@ -404,8 +404,7 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
   onDelete: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
-  const [heightOpen, setHeightOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const wrapped = !!block.wrap;
   const lang = block.language ?? "text";
@@ -433,79 +432,64 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
   };
   return (
     <div className="group/code relative my-1.5 rounded-lg border noto-border bg-transparent">
-      {/* Hover-only floating controls */}
-      <div
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={copied ? "Copied code" : "Copy code"}
+        title={copied ? "Copied" : "Copy code"}
         className={cn(
-          "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 shadow-sm backdrop-blur-md transition-opacity",
-          langOpen || heightOpen || copied
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100",
+          "absolute -left-6 top-0.5 z-10 grid size-6 place-items-center rounded-full text-[var(--noto-text-secondary)] transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] focus-visible:opacity-100",
+          copied ? "opacity-100" : "pointer-events-none opacity-0 focus-visible:pointer-events-auto group-hover/code:pointer-events-auto group-hover/code:opacity-100",
         )}
       >
-        <Menu onOpen={() => setLangOpen(true)} onClose={() => setLangOpen(false)}>
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      </button>
+      <div className={cn(
+        "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 backdrop-blur-md transition-opacity group-focus-within/code:opacity-100 group-hover/code:opacity-100",
+        menuOpen ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within/code:pointer-events-auto group-hover/code:pointer-events-auto",
+      )}>
+        <Menu onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
           <Menu.Trigger>
-            <button
-              type="button"
-              className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-              title="Language"
-            >
-              <span>{lang}</span>
-              <ChevronDown className="h-2.5 w-2.5 opacity-70" />
+            <button type="button" aria-label="Code block options" title="Code block options"
+              className="grid size-5 place-items-center rounded-md text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]">
+              <DotsHorizontal className="size-3.5" />
             </button>
           </Menu.Trigger>
-          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={128} maxHeight={240}>
-            {LANGUAGES.map((l) => (
-              <Menu.Item key={l} onSelect={() => onPatch({ language: l })}>
-                <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
-                  <span>{l}</span>
-                  {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
-                </span>
-              </Menu.Item>
-            ))}
+          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={140}>
+            <Menu.Sub>
+              <Menu.SubTrigger>Language</Menu.SubTrigger>
+              <Menu.SubContent minWidth={128} maxHeight={240}>
+                {LANGUAGES.map((l) => (
+                  <Menu.Item key={l} onSelect={() => onPatch({ language: l })}>
+                    <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                      <span>{l}</span>
+                      {l === lang && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                    </span>
+                  </Menu.Item>
+                ))}
+              </Menu.SubContent>
+            </Menu.Sub>
+            <Menu.Sub>
+              <Menu.SubTrigger>Height</Menu.SubTrigger>
+              <Menu.SubContent minWidth={116}>
+                {CODE_HEIGHT_PRESETS.map((opt) => (
+                  <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
+                    <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
+                      <span>{opt.label}</span>
+                      {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
+                    </span>
+                  </Menu.Item>
+                ))}
+              </Menu.SubContent>
+            </Menu.Sub>
+            <Menu.Item onSelect={() => onPatch({ wrap: !wrapped })}>
+              <span className="flex w-full items-center justify-between gap-2">
+                Wrap lines
+                {wrapped && <Check className="size-3" />}
+              </span>
+            </Menu.Item>
           </Menu.Content>
         </Menu>
-        <Menu onOpen={() => setHeightOpen(true)} onClose={() => setHeightOpen(false)}>
-          <Menu.Trigger>
-            <button
-              type="button"
-              className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-              title="Code block height"
-            >
-              <span>{targetHeight > 0 ? `${targetHeight}px` : "Auto"}</span>
-              <ChevronDown className="h-2.5 w-2.5 opacity-70" />
-            </button>
-          </Menu.Trigger>
-          <Menu.Content side="bottom" align="end" sideOffset={4} minWidth={116}>
-            {CODE_HEIGHT_PRESETS.map((opt) => (
-              <Menu.Item key={opt.value} onSelect={() => onPatch({ codeHeight: opt.value })}>
-                <span className="flex w-full items-center justify-between gap-2 text-[11.5px]">
-                  <span>{opt.label}</span>
-                  {targetHeight === opt.value && <Check className="h-3 w-3 text-[var(--noto-text)]" />}
-                </span>
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu>
-        <span className="mx-0.5 h-3 w-px bg-[var(--noto-border)]" />
-        <button
-          type="button"
-          onClick={() => onPatch({ wrap: !wrapped })}
-          className={cn(
-            "flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-            wrapped ? "text-[var(--noto-text)]" : "text-[var(--noto-text-secondary)]",
-          )}
-          title={wrapped ? "Disable line wrap" : "Wrap lines"}
-        >
-          {wrapped ? "Unwrap" : "Wrap"}
-        </button>
-        <button
-          type="button"
-          onClick={copy}
-          className="flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-          title="Copy code"
-        >
-          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-        </button>
         <button
           type="button"
           onClick={onDelete}
@@ -2362,7 +2346,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         >
           {/* Gutter controls — stay visible while this block's menu is open */}
           {!locked && (
-          <div className={cn("absolute -left-11 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
+          <div className={cn("absolute -left-11 flex items-center gap-0.5 transition-opacity", b.type === "code" ? "top-7" : "top-1/2 -translate-y-1/2", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               className="rounded-full p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
