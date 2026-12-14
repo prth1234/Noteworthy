@@ -80,6 +80,9 @@ eq("inline-code", renderInline("a `b` c").includes("<code"), true);
 
 // 4. Slash catalog
 eq("slash-all", filterSlash("").length >= 20, true);
+eq("slash-page-prefix-first", filterSlash("/pa")[0]?.id, "page");
+eq("slash-page-exact", filterSlash("/page").map((item) => item.id), ["page"]);
+eq("slash-page-excludes-midword-match", filterSlash("/pa").some((item) => item.id === "divider"), false);
 eq("slash-h1", filterSlash("/h1").some((i) => i.title === "Heading 1"), true);
 eq("slash-h2", filterSlash("/H2").some((i) => i.title === "Heading 2"), true);
 eq("slash-code", filterSlash("/code").length >= 3, true);

@@ -226,20 +226,21 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
   }, [items, index, onPick, onClose]);
 
   const groups = useMemo(() => {
+    if (query.trim()) return [{ group: "", items }];
     const m = new Map<string, SlashItem[]>();
     for (const i of items) {
       if (!m.has(i.group)) m.set(i.group, []);
       m.get(i.group)!.push(i);
     }
     return GROUP_ORDER.flatMap((g) => (m.has(g) ? [{ group: g, items: m.get(g)! }] : []));
-  }, [items]);
+  }, [items, query]);
 
   let flat = -1;
   return (
     <div className="max-h-[210px] w-[196px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/85 p-[3px] shadow-2xl backdrop-blur-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
       {groups.map((g) => (
         <div key={g.group}>
-          <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>
+          {g.group && <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium text-[var(--noto-text-tertiary)]">{g.group}</div>}
           {g.items.map((item) => {
             flat++;
             const active = flat === index;

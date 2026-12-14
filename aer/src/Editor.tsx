@@ -983,9 +983,14 @@ export function Editor({
     if (el) patchBlock(id, { text: htmlToInline(el.innerHTML) });
   };
 
-  const slashItems = slash
-    ? SLASH.filter((s) => `${s.label} ${s.kw ?? ""} ${s.hint}`.toLowerCase().includes(slash.q.toLowerCase()))
-    : [];
+  const slashQuery = slash?.q.trim().toLowerCase() ?? "";
+  const namedSlashItems = SLASH.filter((item) => item.label.toLowerCase().startsWith(slashQuery));
+  const slashItems = [...namedSlashItems, ...SLASH.filter((item) =>
+    !namedSlashItems.includes(item) && (
+      `${item.label} ${item.kw ?? ""}`.toLowerCase().split(/\s+/).some((word) => word.startsWith(slashQuery))
+      || item.hint.toLowerCase().startsWith(slashQuery)
+    ),
+  )];
 
   const linkItems = useMemo(() => {
     if (!linkPick) return [];

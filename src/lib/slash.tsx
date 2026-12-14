@@ -45,10 +45,14 @@ export const SLASH_ITEMS: SlashItem[] = [
 export function filterSlash(q: string): SlashItem[] {
   const query = q.replace(/^\//, "").toLowerCase();
   if (!query) return SLASH_ITEMS;
-  // h1/h2 shorthand should match even though keywords use "h1 heading"
-  return SLASH_ITEMS.filter((i) =>
-    `${i.title} ${i.keywords} ${i.hint}`.toLowerCase().includes(query),
+  const named = SLASH_ITEMS.filter((item) => item.title.toLowerCase().startsWith(query));
+  const matches = SLASH_ITEMS.filter((item) =>
+    !named.includes(item) && (
+      `${item.title} ${item.keywords}`.toLowerCase().split(/\s+/).some((word) => word.startsWith(query))
+      || item.hint.toLowerCase().startsWith(query)
+    ),
   );
+  return [...named, ...matches];
 }
 
 export function useFilteredSlash(query: string) {
