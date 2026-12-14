@@ -1,3 +1,5 @@
+import loginBg from "../assets/login-bg.svg";
+
 type Edition = "main" | "aer";
 type Entry = { title: string; detail?: string };
 type Release = { version: string; entries: Entry[] };
@@ -41,19 +43,14 @@ export function showReleaseNotes(edition: Edition) {
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-labelledby", "release-notes-title");
   dialog.innerHTML = `
+    <img class="release-notes-stickers" alt="" aria-hidden="true" draggable="false" />
+    <div class="release-notes-dither" aria-hidden="true"></div>
+    <div class="release-notes-scrim" aria-hidden="true"></div>
+    <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
     <div class="release-notes-frame">
       <header class="release-notes-header">
-        <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
-        <div class="release-notes-art" aria-hidden="true">
-          <span class="release-notes-orbit"></span>
-          <span class="release-notes-sheet release-notes-sheet-back"></span>
-          <span class="release-notes-sheet release-notes-sheet-front"><i></i><i></i><i></i></span>
-          <span class="release-notes-spark"></span>
-        </div>
-        <div class="release-notes-heading">
-          <h2 id="release-notes-title">Release Notes</h2>
-          <span class="release-notes-version"></span>
-        </div>
+        <span class="release-notes-version"></span>
+        <h2 id="release-notes-title">Release Notes</h2>
       </header>
       <div class="release-notes-body" tabindex="0" role="region" aria-label="Changes in this release">
         <ul></ul>
@@ -61,6 +58,7 @@ export function showReleaseNotes(edition: Edition) {
       <footer class="release-notes-footer"><button type="button" class="release-notes-done">Got it</button></footer>
     </div>
   `;
+  dialog.querySelector<HTMLImageElement>(".release-notes-stickers")!.src = loginBg;
   const close = dialog.querySelector<HTMLButtonElement>(".release-notes-close")!;
   const done = dialog.querySelector<HTMLButtonElement>(".release-notes-done")!;
   const body = dialog.querySelector<HTMLElement>(".release-notes-body")!;

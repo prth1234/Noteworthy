@@ -247,19 +247,19 @@ const syncToggle = syncPreview.querySelector(".sync-toggle");
 const connectionButtons = [...syncToggle.querySelectorAll("[data-connection]")];
 const syncMessage = document.querySelector("#sync-message");
 const syncEdit = document.querySelector("#sync-edit");
+const syncLinkLabel = document.querySelector("#sync-link-label");
+const syncDriveLabel = document.querySelector("#sync-drive-label");
 let connection = "online";
 let pendingEdits = 0;
-const syncLinks = [...syncPreview.querySelectorAll(".sync-node")].slice(0, 2);
 
 syncPreview.addEventListener("animationend", (event) => {
-  const lastLink = syncLinks[connection === "offline" ? 0 : 1];
-  if (event.animationName === "sync-path" && event.target === lastLink) {
+  if (event.animationName === "sync-path") {
     syncPreview.classList.remove("is-flowing");
   }
 });
 
 function showSyncPath() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (connection === "offline" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   syncPreview.classList.remove("is-flowing");
   requestAnimationFrame(() => syncPreview.classList.add("is-flowing"));
 }
@@ -273,6 +273,9 @@ for (const button of connectionButtons) {
     if (connection === button.dataset.connection) return;
     connection = button.dataset.connection;
     syncPreview.dataset.connection = connection;
+    syncPreview.classList.remove("is-flowing");
+    syncLinkLabel.textContent = connection === "offline" ? "Paused" : "Connected";
+    syncDriveLabel.textContent = connection === "offline" ? "Waiting for connection" : "Ready to sync";
     for (const option of connectionButtons) {
       option.setAttribute("aria-pressed", String(option === button));
     }
@@ -283,7 +286,7 @@ for (const button of connectionButtons) {
       pendingEdits = 0;
       showSyncPath();
     } else {
-      syncMessage.textContent = "Online · Notes save on this Mac and sync to Google Drive.";
+      syncMessage.textContent = "Notes save on this Mac and sync to Google Drive.";
     }
   });
 }

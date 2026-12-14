@@ -21,6 +21,16 @@ export function collectEntries(commits) {
         if (!["ci", "build", "deps", "test", "tests", "docs", "release"].includes(scope)) {
           notes.push({ edition: scope === "main" || scope === "aer" ? scope : "both", text: match[3] });
         }
+      } else {
+        const cleaned = subject.trim();
+        const isInternal =
+          !cleaned ||
+          /^(chore|ci|build|deps|test|tests|docs|release|merge|bump|wip|revert)\b/i.test(cleaned) ||
+          /^[v\d.\s-]+$/i.test(cleaned) ||
+          /^look and feel$/i.test(cleaned);
+        if (!isInternal) {
+          notes.push({ edition: "both", text: cleaned });
+        }
       }
     }
     for (const { edition, text } of notes) {

@@ -166,34 +166,50 @@
     </section>
 
     <section class="section sync-section sq-theme-dark" id="sync" aria-labelledby="sync-title">
-      <div class="wrap sync-grid">
-        <div class="section-head">
-          <p class="eyebrow sq-eyebrow"><span class="mark"></span> Offline &amp; sync</p>
-          <h2 class="sq-h2" id="sync-title">On your Mac.<br>In your Drive.</h2>
-          <p>Noteworthy keeps notes cached on your Mac for fast access. When you reconnect, your edits sync through your Google Drive.</p>
+      <div class="wrap">
+        <div class="section-head sync-intro">
+          <div>
+            <p class="eyebrow sq-eyebrow"><span class="mark"></span> Offline &amp; sync</p>
+            <h2 class="sq-h2" id="sync-title">Write offline. Sync later.</h2>
+          </div>
+          <p>Keep writing when the connection drops. Your notes stay cached on your Mac and edits sync to your Google Drive when you reconnect.</p>
         </div>
 
         <div class="sync-preview" id="sync-preview">
           <div class="sync-preview__header">
-            <h3>Sync walkthrough</h3>
+            <h3>Try offline sync</h3>
             <div class="sync-toggle" role="group" aria-label="Example connection" hidden>
               <button type="button" data-connection="online" aria-pressed="true">Online</button>
               <button type="button" data-connection="offline" aria-pressed="false">Offline</button>
             </div>
           </div>
-          <div class="sync-nodes" aria-hidden="true">
-            <div class="sync-node"><span><svg class="icon"><use href="#icon-note"/></svg></span>Your edits</div>
-            <div class="sync-node"><span><svg class="icon"><use href="#icon-mac"/></svg></span>This Mac</div>
-            <div class="sync-node sync-node--drive"><span><svg class="icon"><use href="#icon-drive"/></svg></span>Google Drive</div>
+
+          <div class="sync-map" aria-hidden="true">
+            <div class="sync-endpoint sync-endpoint--mac">
+              <span class="sync-endpoint__icon"><svg class="icon"><use href="#icon-mac"/></svg></span>
+              <div><strong>This Mac</strong><span>Notes available offline</span></div>
+            </div>
+            <div class="sync-bridge">
+              <span class="sync-bridge__line"></span>
+              <span class="sync-bridge__label" id="sync-link-label">Connected</span>
+              <span class="sync-bridge__line"></span>
+            </div>
+            <div class="sync-endpoint sync-endpoint--drive">
+              <span class="sync-endpoint__icon"><svg class="icon"><use href="#icon-drive"/></svg></span>
+              <div><strong>Google Drive</strong><span id="sync-drive-label">Ready to sync</span></div>
+            </div>
           </div>
-          <p id="sync-message" role="status">Online · Notes save on this Mac and sync to Google Drive.</p>
-          <button type="button" class="sync-edit" id="sync-edit" hidden>Save a sample edit</button>
+
+          <div class="sync-preview__footer">
+            <p id="sync-message" role="status">Notes save on this Mac and sync to Google Drive.</p>
+            <button type="button" class="sync-edit" id="sync-edit" hidden><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg> Save a sample edit</button>
+          </div>
         </div>
 
         <ul class="sync-benefits">
-          <li><strong>Write offline</strong><span>Keep editing cached notes without a connection.</span></li>
-          <li><strong>Cached for speed</strong><span>Open and search your notes instantly on your Mac.</span></li>
-          <li><strong>Pick up on another Mac</strong><span>Sign in with the same Google account to load your notes.</span></li>
+          <li><strong>Write offline</strong><span>Keep working through a flight or a dropped connection.</span></li>
+          <li><strong>Cached for speed</strong><span>Open and search cached notes quickly on your Mac.</span></li>
+          <li><strong>Pick up on another Mac</strong><span>Sign in with the same Google account to access your notes.</span></li>
         </ul>
       </div>
     </section>

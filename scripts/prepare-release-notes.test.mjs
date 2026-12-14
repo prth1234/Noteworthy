@@ -13,12 +13,14 @@ test("writes a clean release summary from explicit notes and user-facing commit 
     { subject: "fix: Search returns the first match", trailers: "" },
     { subject: "fix(ci): repair artifact upload", trailers: "" },
     { subject: "build tooling", trailers: "" },
+    { subject: "Compact tab menu and add tab shortcuts", trailers: "" },
     { subject: "add same note", trailers: "Release-note: A little less scrolling — Long lines wrap on demand." },
   ]);
   assert.deepEqual(entries, [
     { edition: "both", title: "A little less scrolling", detail: "Long lines wrap on demand." },
     { edition: "aer", title: "Fast search" },
     { edition: "both", title: "Search returns the first match" },
+    { edition: "both", title: "Compact tab menu and add tab shortcuts" },
   ]);
   assert.match(releaseMarkdown({ version: "0.1.10", entries }), /\*\*Aer\*\* · Fast search/);
   assert.match(releaseMarkdown({ version: "0.1.11", entries: [] }), /Maintenance release\./);
