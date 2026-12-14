@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CloseBold } from "@openai/apps-sdk-ui/components/Icon";
+import { CloseBold, ComposeEditSquare } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon } from "@/lib/noteIcons";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ interface Props {
 export function Tabs(p: Props) {
   const activeRef = useRef<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const menuItemClass = "flex h-[23px] w-full items-center gap-2 rounded-md px-2 text-left leading-none text-[var(--noto-text)] hover:bg-[var(--noto-hover)]";
   const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -88,32 +89,35 @@ export function Tabs(p: Props) {
       })}
       {ctx && (
         <div
-          className="fixed z-[100] min-w-[168px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-xl fade-enter"
-          style={{ left: Math.min(ctx.x, window.innerWidth - 180), top: Math.min(ctx.y, window.innerHeight - 190) }}
+          className="fixed z-[100] min-w-[156px] rounded-[10px] border noto-border noto-elevated p-[3px] text-[11.5px] shadow-lg fade-enter"
+          style={{ left: Math.min(ctx.x, window.innerWidth - 164), top: Math.min(ctx.y, window.innerHeight - 136) }}
           onClick={(e) => e.stopPropagation()}
         >
           {[
-            { label: "Close", fn: () => p.onClose(ctx.id) },
-            { label: "Close others", fn: () => p.onCloseOthers(ctx.id) },
-            { label: "Close to the right", fn: () => p.onCloseRight(ctx.id) },
-            { label: "Close all", fn: () => p.onCloseAll() },
+            { label: "Close", shortcut: "⌘W", fn: () => p.onClose(ctx.id) },
+            { label: "Close others", shortcut: "⌥⌘W", fn: () => p.onCloseOthers(ctx.id) },
+            { label: "Close to the right", shortcut: "⌥⇧⌘W", fn: () => p.onCloseRight(ctx.id) },
+            { label: "Close all", shortcut: "⇧⌘W", fn: () => p.onCloseAll() },
           ].map((item) => (
             <button
               key={item.label}
               type="button"
               onClick={() => { item.fn(); setCtx(null); }}
-              className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+              className={menuItemClass}
             >
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              <span className="text-[10px] text-[var(--noto-text-tertiary)]">{item.shortcut}</span>
             </button>
           ))}
-          <div className="my-1 border-t noto-border" />
+          <div className="my-0.5 border-t noto-border" />
           <button
             type="button"
             onClick={() => { p.onNew(); setCtx(null); }}
-            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+            className={menuItemClass}
           >
-            New note
+            <ComposeEditSquare className="size-3 shrink-0 text-[var(--noto-text-secondary)]" />
+            <span className="flex-1">New note</span>
+            <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘N</span>
           </button>
         </div>
       )}

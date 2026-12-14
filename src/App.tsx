@@ -242,6 +242,21 @@ export default function App() {
     });
   }, [store]);
 
+  const closeOtherTabs = useCallback((id: string) => {
+    store.patch((p) => p.openTabs.includes(id) ? { ...p, openTabs: [id], activeId: id } : p);
+  }, [store]);
+
+  const closeTabsToRight = useCallback((id: string) => {
+    store.patch((p) => {
+      const index = p.openTabs.indexOf(id);
+      return index < 0 ? p : { ...p, openTabs: p.openTabs.slice(0, index + 1), activeId: id };
+    });
+  }, [store]);
+
+  const closeAllTabs = useCallback(() => {
+    store.patch((p) => ({ ...p, openTabs: [], activeId: null }));
+  }, [store]);
+
   const [autoFocusTitle, setAutoFocusTitle] = useState<{ id: string; seq: number } | null>(null);
 
   const newNote = useCallback(() => {
@@ -360,7 +375,13 @@ export default function App() {
         if (store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); }
       }
       else if (mod && e.key.toLowerCase() === "w") {
-        if (store.activeId) { e.preventDefault(); closeTab(store.activeId); }
+        const id = store.activeId;
+        if (e.repeat || !id || (!settings.showTabs && (e.altKey || e.shiftKey))) return;
+        e.preventDefault();
+        if (e.altKey && e.shiftKey) closeTabsToRight(id);
+        else if (e.altKey) closeOtherTabs(id);
+        else if (e.shiftKey) closeAllTabs();
+        else closeTab(id);
       } else if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         const tabs = store.openTabs;
@@ -377,7 +398,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale]);
+  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, isQuick, settings.uiScale, settings.showTabs]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -602,13 +623,9 @@ export default function App() {
               activeId={store.activeId}
               onSelect={openNote}
               onClose={closeTab}
-              onCloseOthers={(id) => store.patch((p) => ({ ...p, openTabs: p.openTabs.includes(id) ? [id] : p.openTabs, activeId: id }))}
-              onCloseRight={(id) => store.patch((p) => {
-                const i = p.openTabs.indexOf(id);
-                const openTabs = i >= 0 ? p.openTabs.slice(0, i + 1) : p.openTabs;
-                return { ...p, openTabs, activeId: id };
-              })}
-              onCloseAll={() => store.patch((p) => ({ ...p, openTabs: [], activeId: null }))}
+              onCloseOthers={closeOtherTabs}
+              onCloseRight={closeTabsToRight}
+              onCloseAll={closeAllTabs}
               onNew={newNote}
             />
           ) : (
