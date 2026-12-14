@@ -24,7 +24,7 @@ export function welcomeNote(): Note {
     updatedAt: now,
     blocks: [
       { id: uid(), type: "h1", text: "Markdown underneath. Beautiful blocks on top." },
-      { id: uid(), type: "paragraph", text: "This is Noto — a fast, local-first notes app. Press / in any empty block to open the slash menu, or type Markdown like # , - , [] , > , ``` directly." },
+      { id: uid(), type: "paragraph", text: "This is Noto — a Markdown notes app backed by Google Drive. Press / in any empty block to open the slash menu, or type Markdown like # , - , [] , > , ``` directly." },
       { id: uid(), type: "h2", text: "Try the essentials" },
       { id: uid(), type: "todo", text: "Press / and insert a Todo — tick it off with click or Cmd+Enter", checked: false },
       { id: uid(), type: "bullet", text: "Bulleted lists nest with Tab and outdent with Shift+Tab" },

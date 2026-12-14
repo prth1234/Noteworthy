@@ -1,7 +1,7 @@
 [package]
 name = "noteworthy-lite"
 version = "0.1.0"
-description = "Noteworthy Aer — ultra-lightweight local-first Markdown notes for macOS"
+description = "Noteworthy Aer — ultra-lightweight Markdown notes for macOS"
 edition = "2021"
 
 [build-dependencies]

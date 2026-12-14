@@ -5,7 +5,7 @@ import { welcomeNote } from "./blocks";
 import { isTauri, uid } from "./utils";
 
 /*
- * Persistence architecture (offline-first, local-first):
+ * Local cache for the Google Drive library:
  *
  *  - Inside Tauri (macOS .app): SQLite via @tauri-apps/plugin-sql.
  *    Schema: notes(id, title, body_md, tags, favorite, folder_id,

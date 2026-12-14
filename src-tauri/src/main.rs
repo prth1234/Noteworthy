@@ -5,7 +5,7 @@ mod google_auth;
 /*
  * Noteworthy macOS shell (Tauri 2).
  *
- * Local-first SQLite schema — the single source of truth on this Mac.
+ * SQLite schema for the local Google Drive cache.
  * The frontend mirrors it (see src/lib/store.ts `BOOTSTRAP_SQL` + mirrorToSqlite).
  * Full-text search uses FTS5 so ⌘K stays instant with thousands of notes.
  *

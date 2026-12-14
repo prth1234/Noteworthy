@@ -2,7 +2,7 @@
   "name": "noteworthy",
   "private": true,
   "version": "0.1.0",
-  "description": "Noteworthy — lightweight local-first Markdown notes for macOS (Tauri + React + shadcn)",
+  "description": "Noteworthy — lightweight Markdown notes for macOS (Tauri + React + shadcn)",
   "type": "module",
   "scripts": {
     "dev": "vite",

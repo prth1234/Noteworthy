@@ -760,6 +760,21 @@ function TableBlock({
 /* ------------------------------------------------------------------ */
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
+export function editorLayoutClass(fullWidth: boolean | undefined, editorWidth: Settings["editorWidth"]) {
+  const width = fullWidth !== undefined
+      ? fullWidth
+        ? "max-w-[1120px]"
+        : "max-w-[760px]"
+      : editorWidth === "narrow"
+        ? "max-w-[620px]"
+        : editorWidth === "wide"
+          ? "max-w-[1120px]"
+          : "max-w-[760px]";
+  return cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", width);
+}
+
+export const editorTitleClass = "mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none";
+
 export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild }: {
   note: Note; settings: Settings;
   onChange: (title: string, body: string) => void;
@@ -1751,17 +1766,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     }
   }, [blocks, morphBlock, patchBlock, settings.smartUrl]);
 
-  const widthCls =
-    note.fullWidth !== undefined
-      ? note.fullWidth
-        ? "max-w-[1120px]"
-        : "max-w-[760px]"
-      : settings.editorWidth === "narrow"
-        ? "max-w-[620px]"
-        : settings.editorWidth === "wide"
-          ? "max-w-[1120px]"
-          : "max-w-[760px]";
-
   // Content-first placeholders: the hint renders only on a completely fresh
   // page, or on the empty block being hovered/focused. Toggling the native
   // placeholder attribute never changes the single-line box, so no jumping.
@@ -2144,7 +2148,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     <div
       ref={editorRef}
       tabIndex={-1}
-      className={cn("mx-auto w-full px-8 pb-32 pt-10 outline-none", widthCls)}
+      className={editorLayoutClass(note.fullWidth, settings.editorWidth)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
       onClickCapture={(e) => {
         const btn = (e.target as HTMLElement | null)?.closest?.("[data-copy-btn]") as HTMLElement | null;
@@ -2329,7 +2333,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         }}
         placeholder="Untitled"
         style={{ fontSize: `${settings.titleFontSize ?? 32}px` }}
-        className="mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]/55"
+        className={cn(editorTitleClass, "placeholder:text-[var(--noto-text-tertiary)]/55")}
       />
       {blocks.map((b, idx) => {
         const isBlockSelected = !!blockRange && idx >= blockRange.start && idx <= blockRange.end;

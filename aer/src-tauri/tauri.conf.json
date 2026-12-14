@@ -30,7 +30,7 @@
     "createUpdaterArtifacts": true,
     "targets": ["app"],
     "category": "Productivity",
-    "shortDescription": "Ultra-lightweight local-first Markdown notes",
+    "shortDescription": "Ultra-lightweight Markdown notes",
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": null

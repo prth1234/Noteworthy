@@ -45,8 +45,8 @@
     "createUpdaterArtifacts": true,
     "targets": ["dmg", "app"],
     "category": "Productivity",
-    "shortDescription": "Lightweight local-first Markdown notes",
-    "longDescription": "Noteworthy — Markdown underneath, beautiful blocks on top. Local SQLite, offline-first, keyboard-first.",
+    "shortDescription": "Lightweight Markdown notes",
+    "longDescription": "Noteworthy — Markdown underneath, beautiful blocks on top. Google Drive storage with a local SQLite cache.",
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": null

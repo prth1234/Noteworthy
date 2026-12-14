@@ -17,7 +17,7 @@ import { NoteIcon, tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
-import { Editor } from "@/components/Editor";
+import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
 import { QuickSearch } from "@/components/QuickSearch";
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
@@ -789,8 +789,8 @@ export default function App() {
         <div className="noto-canvas min-h-0 flex-1 overflow-y-auto">
           {activeNote ? (
             (activeNote.pendingRemote || store.hydratingId === activeNote.id) ? (
-              <div className="mx-auto w-full max-w-[680px] px-10 pb-24 pt-12">
-                <div className="mb-4 text-[2rem] font-bold tracking-tight text-[var(--noto-text)]">
+              <div className={editorLayoutClass(activeNote.fullWidth, settings.editorWidth)}>
+                <div className={cn(editorTitleClass, "truncate")} style={{ fontSize: `${settings.titleFontSize ?? 32}px` }}>
                   {activeNote.title.trim() || "Untitled"}
                 </div>
                 <div className="flex items-center gap-1.5 text-[13.5px] text-[var(--noto-text-tertiary)]">

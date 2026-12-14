@@ -904,7 +904,7 @@ export function SettingsDialog(p: Props) {
                   description={
                     p.googleAuth?.accessToken
                       ? `Signed in as ${p.googleAuth.email}${p.syncStatus === "syncing" ? " · Syncing…" : p.syncError ? ` · ${p.syncError}` : ""}`
-                      : "Not signed in (local-only mode)."
+                      : "Sign in with Google to access your notes."
                   }
                 >
                   <div className="flex items-center gap-1.5">
@@ -990,7 +990,7 @@ export function SettingsDialog(p: Props) {
 
             {section === "About" && (
               <div>
-                <Row label="Desktop app version" description="Local-first Markdown notes for macOS.">
+                <Row label="Desktop app version" description="Markdown notes for macOS.">
                   <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
                 </Row>
                 {p.updater && (
@@ -1033,7 +1033,7 @@ export function SettingsDialog(p: Props) {
                     )}
                   </Row>
                 )}
-                <Row label="Storage" description="Notes sync automatically with your Google Drive.">
+                <Row label="Storage" description="Google Drive stores your saved notes.">
                   <span className="text-xs text-[var(--noto-text-secondary)]">Google Drive</span>
                 </Row>
               </div>

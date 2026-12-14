@@ -67,9 +67,9 @@
 
   <g class="panel p3">
     <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 03 / 03</text>
-    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Google Drive Ground Truth + Offline Cache</text>
+    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Google Drive + Local Cache</text>
     <text x="28" y="96" font-size="13.5" class="txt-2">Sign in once with Google to store notes in private appDataFolder. New Macs</text>
-    <text x="28" y="118" font-size="13.5" class="txt-2">start straight from Drive; cached pages open in under 1 ms even offline.</text>
+    <text x="28" y="118" font-size="13.5" class="txt-2">start straight from Drive; cached pages open quickly.</text>
     <text x="28" y="142" font-size="12.5" class="txt-3">~/Library/Application Support/com.noto.notes/google_auth.json</text>
   </g>
 

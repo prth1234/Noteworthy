@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 205" width="900" height="205" role="img" aria-label="Noteworthy — local-first Markdown notes for macOS">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 205" width="900" height="205" role="img" aria-label="Noteworthy — Markdown notes for macOS">
   <style>
   text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
   .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
@@ -76,11 +76,11 @@
 
   <circle cx="368" cy="26" r="3.5" class="dot"/>
   <circle cx="368" cy="26" r="3.5" class="ring nw-pulse"/>
-  <text x="380" y="30" font-size="12.5" font-weight="600" letter-spacing="1.1" class="mono acc">LOCAL-FIRST MACOS</text>
+  <text x="380" y="30" font-size="12.5" font-weight="600" letter-spacing="1.1" class="mono acc">GOOGLE DRIVE SYNC</text>
 
   <text x="450" y="78" text-anchor="middle" font-size="48" font-weight="700" letter-spacing="-1.2" class="fg">Noteworthy<tspan class="nw-caret">_</tspan></text>
 
-  <text x="450" y="112" text-anchor="middle" font-size="16.5" font-weight="400" class="mut nw-tag nw-t1">Local-first Markdown notes for macOS. Markdown underneath, blocks on top.</text>
+  <text x="450" y="112" text-anchor="middle" font-size="16.5" font-weight="400" class="mut nw-tag nw-t1">Markdown notes for macOS. Markdown underneath, blocks on top.</text>
   <text x="450" y="112" text-anchor="middle" font-size="16.5" font-weight="400" class="mut nw-tag nw-t2">Notion-style / blocks, spreadsheet tables, and code blocks with copy.</text>
   <text x="450" y="112" text-anchor="middle" font-size="16.5" font-weight="400" class="mut nw-tag nw-t3">Tauri 2 + React + SQLite FTS5. Zero cloud lock-in, instant Cmd+K search.</text>
 
@@ -98,6 +98,6 @@
     <text x="610" y="19" text-anchor="middle" font-size="13" font-weight="500" class="fg nw-pt4">16 Themes</text>
 
     <rect x="680" y="0" width="95" height="30" rx="8" class="bd nw-p5"/>
-    <text x="727" y="19" text-anchor="middle" font-size="13" font-weight="500" class="fg nw-pt5">Offline</text>
+    <text x="727" y="19" text-anchor="middle" font-size="13" font-weight="500" class="fg nw-pt5">Drive sync</text>
   </g>
 </svg>

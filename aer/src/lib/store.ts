@@ -35,7 +35,7 @@ function seed(): Persisted {
       {
         id,
         title: "Welcome to Noteworthy Aer",
-        body: "Ultra-lightweight, local-first Markdown notes.\n\n- Type `/` for headings, checklists, tables, code blocks, or images\n- Paste images directly (`⌘V`) or drop an image URL\n- Press `⌘K` to search, `⌘N` for a new note, `⌘B` to toggle sidebar, `⌘1–9` to jump",
+        body: "Ultra-lightweight Markdown notes backed by Google Drive.\n\n- Type `/` for headings, checklists, tables, code blocks, or images\n- Paste images directly (`⌘V`) or drop an image URL\n- Press `⌘K` to search, `⌘N` for a new note, `⌘B` to toggle sidebar, `⌘1–9` to jump",
         tags: [],
         favorite: false,
         pinned: false,

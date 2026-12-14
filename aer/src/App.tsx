@@ -633,8 +633,8 @@ export function App() {
         <div class="scroller">
           {store.activeNote ? (
             (store.activeNote.pendingRemote || store.hydratingId === store.activeNote.id) ? (
-              <div class={`ed${wide || store.activeNote.wide ? " wide" : ""}`}>
-                <div class="title-in" style={{ marginBottom: 14 }}>{store.activeNote.title.trim() || "Untitled"}</div>
+              <div class="editor">
+                <div class="doc-title" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{store.activeNote.title.trim() || "Untitled"}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, color: "var(--text-3)" }}>
                   <IconSpinner size={13} />
                   <span>Loading…</span>
