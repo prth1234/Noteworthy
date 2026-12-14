@@ -355,7 +355,14 @@ export async function pullDriveIndex(token: string): Promise<{ fileId: string | 
   const fileId = await findAppDataFile(token, INDEX_FILE_NAME);
   if (!fileId) return { fileId: null, index: { rev: 0, notes: [] } };
   const index = await downloadJson<DriveIndex>(token, fileId);
-  return { fileId, index: { rev: index.rev ?? 0, notes: Array.isArray(index.notes) ? index.notes : [] } };
+  return {
+    fileId,
+    index: {
+      rev: index.rev ?? 0,
+      notes: Array.isArray(index.notes) ? index.notes : [],
+      tags: Array.isArray(index.tags) ? index.tags : undefined,
+    },
+  };
 }
 
 export async function listAppDataNoteIds(token: string): Promise<string[]> {
