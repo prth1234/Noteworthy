@@ -112,6 +112,7 @@ eq("rich-code", htmlToMarkdown("<code>x</code>"), "`x`");
 eq("rich-eq", htmlToMarkdown('<span data-math="1">E</span>'), "$E$");
 eq("rich-color", htmlToMarkdown('<span style="color:#ef4444">r</span>'), '<span style="color:#ef4444">r</span>');
 eq("rich-link", htmlToMarkdown('<a href="https://x.io">T</a>'), "[T](https://x.io)");
+eq("rich-note-link-icon-is-decoration", htmlToMarkdown('<a href="noto://note/example"><i data-note-link-icon="" contenteditable="false"><span>🎯</span></i>Example</a>'), "[Example](noto://note/example)");
 eq("rich-nested", htmlToMarkdown("<strong>a <em>b</em></strong>"), "**a *b***");
 eq("rich-br", htmlToMarkdown("a<br>b"), "a\nb");
 eq("rich-dollar-safe", htmlToMarkdown("costs $5 and $10"), "costs $5 and $10");

@@ -80,8 +80,12 @@ export function normalizeStyleSpans(s: string): string {
   return out;
 }
 
+export function stripNoteLinkIcons(html: string): string {
+  return html.replace(/<i\b[^>]*\bdata-note-link-icon=""[^>]*>[\s\S]*?<\/i>/gi, "");
+}
+
 export function htmlToMarkdown(html: string): string {
-  let s = html;
+  let s = stripNoteLinkIcons(html);
   s = s.replace(/<button\b[^>]*data-copy-btn="1"[^>]*>[\s\S]*?<\/button>/gi, "");
   // 0. Normalize: drop every attribute except href / style / data-math / data-copy, so
   //    browser- and renderer-added classes never leak into storage.

@@ -358,7 +358,7 @@ b, strong { font-weight: 700; }
   pointer-events: none;
   transition: opacity 120ms;
 }
-.code-box:hover .code-pill, .code-pill.open { opacity: 1; pointer-events: auto; }
+.code-box:hover .code-pill, .code-box:focus-within .code-pill, .code-pill.open { opacity: 1; pointer-events: auto; }
 .code-pill button {
   height: 20px;
   padding: 0 6px;
@@ -371,7 +371,12 @@ b, strong { font-weight: 700; }
 }
 .code-pill button:hover { background: var(--bg-hover); color: var(--text); }
 .code-pill button.del:hover { color: var(--danger); }
-.code-pill .sep { width: 1px; height: 11px; background: var(--border); margin: 0 2px; }
+.code-pill .code-options { position: absolute; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; }
+.code-pill .code-options .menu-item { color: var(--text); }
+.code-wrap-track { width: 26px; height: 14px; border-radius: 999px; background: var(--border-strong); padding: 2px; }
+.code-wrap-track::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+[aria-checked="true"] > .code-wrap-track { background: var(--amber); }
+[aria-checked="true"] > .code-wrap-track::after { transform: translateX(12px); background: var(--bg-canvas); }
 .code-body { padding: 12px 14px; }
 .code-body.fixed-h { overflow-y: auto; }
 .code-ta {
@@ -458,6 +463,7 @@ b, strong { font-weight: 700; }
 .tbl-copy-btn:hover { background: var(--bg-hover); color: var(--text); }
 .noto-copy-chip {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
   padding: 0 5px;
@@ -465,7 +471,9 @@ b, strong { font-weight: 700; }
   border: 1px solid var(--border);
   background: transparent;
 }
+[data-copy-val] { min-width: 0; overflow-wrap: anywhere; }
 [data-copy-btn] {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -4,7 +4,7 @@ import {
   enhancePastedBlocks, extractHtmlTable, htmlToInline, inlineToHtml, markdownShortcut, markdownToBlocks, uid,
   type Block, type BlockType, type Note,
 } from "./lib/blocks";
-import { IconCheck, IconCopy, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
+import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
 
 const LANGS = ["text", "typescript", "javascript", "python", "bash", "json", "sql", "html", "css", "go", "rust", "docker", "markdown"];
 const HEIGHTS = [0, 120, 180, 260, 380, 520];
@@ -91,7 +91,7 @@ function CodeBlock({
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
-  const [drop, setDrop] = useState<"lang" | "h" | null>(null);
+  const [drop, setDrop] = useState<"options" | "lang" | "h" | null>(null);
   const wrapped = !!block.wrap;
   const h = block.codeHeight ?? 0;
 
@@ -108,8 +108,13 @@ function CodeBlock({
   useEffect(() => {
     if (!drop) return;
     const close = () => setDrop(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [drop]);
 
   const copy = async () => {
@@ -136,39 +141,35 @@ function CodeBlock({
   return (
     <div class="code-box">
       <div class={`code-pill ${drop || copied ? "open" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
-        <div style={{ position: "relative" }}>
-          <button type="button" onClick={() => setDrop(drop === "lang" ? null : "lang")}>
-            {block.language ?? "text"} ▾
-          </button>
-          {drop === "lang" && (
-            <div class="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 118, maxHeight: 220, overflowY: "auto" }}>
-              {LANGS.map((l) => (
-                <button key={l} type="button" class="menu-item" onClick={() => { onPatch({ language: l }); setDrop(null); }}>
-                  <span class="m-lbl">{l}</span>
-                  {(block.language ?? "text") === l && <IconCheck size={11} />}
+        <button type="button" aria-label="Code block options" aria-expanded={!!drop}
+          onClick={() => setDrop(drop ? null : "options")}><IconDots size={13} /></button>
+        {drop && (
+          <div class="menu code-options">
+            {drop === "options" ? (
+              <>
+                <button type="button" class="menu-item" onClick={() => setDrop("lang")}><span class="m-lbl">Language</span>›</button>
+                <button type="button" class="menu-item" onClick={() => setDrop("h")}><span class="m-lbl">Height</span>›</button>
+                <button type="button" class="menu-item" role="switch" aria-checked={wrapped} onClick={() => onPatch({ wrap: !wrapped })}>
+                  <span class="m-lbl">Wrap lines</span><span class="code-wrap-track" aria-hidden="true" />
                 </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div style={{ position: "relative" }}>
-          <button type="button" onClick={() => setDrop(drop === "h" ? null : "h")}>
-            {h > 0 ? `${h}px` : "Auto"} ▾
-          </button>
-          {drop === "h" && (
-            <div class="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 96 }}>
-              {HEIGHTS.map((v) => (
-                <button key={v} type="button" class="menu-item" onClick={() => { onPatch({ codeHeight: v }); setDrop(null); }}>
-                  <span class="m-lbl">{v === 0 ? "Auto" : `${v}px`}</span>
-                  {h === v && <IconCheck size={11} />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <span class="sep" />
-        <button type="button" onClick={() => onPatch({ wrap: !wrapped })}>{wrapped ? "Unwrap" : "Wrap"}</button>
-        <button type="button" onClick={copy} title="Copy code">
+              </>
+            ) : (
+              <>
+                <button type="button" class="menu-item" onClick={() => setDrop("options")}>‹ {drop === "lang" ? "Language" : "Height"}</button>
+                {drop === "lang" ? LANGS.map((l) => (
+                  <button key={l} type="button" class="menu-item" onClick={() => { onPatch({ language: l }); setDrop(null); }}>
+                    <span class="m-lbl">{l}</span>{(block.language ?? "text") === l && <IconCheck size={11} />}
+                  </button>
+                )) : HEIGHTS.map((v) => (
+                  <button key={v} type="button" class="menu-item" onClick={() => { onPatch({ codeHeight: v }); setDrop(null); }}>
+                    <span class="m-lbl">{v === 0 ? "Auto" : `${v}px`}</span>{h === v && <IconCheck size={11} />}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        <button type="button" onClick={copy} title={copied ? "Copied" : "Copy code"} aria-label={copied ? "Copied code" : "Copy code"}>
           {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
         </button>
         <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>
@@ -776,7 +777,7 @@ export function Editor({
   useEffect(() => {
     const onSel = () => {
       const s = window.getSelection();
-      if (!s || s.isCollapsed || !s.toString().trim() || !edRef.current?.contains(s.anchorNode)) {
+      if (locked || blockSel || !s || !s.rangeCount || s.isCollapsed || !s.toString().trim() || !edRef.current?.contains(s.anchorNode) || !edRef.current?.contains(s.focusNode)) {
         setFmtBar(null);
         return;
       }
@@ -785,10 +786,33 @@ export function Editor({
       setFmtBar({ x: Math.max(12, Math.min(window.innerWidth - 180, r.left + r.width / 2 - 75)), y: Math.max(46, r.top - 34) });
     };
     document.addEventListener("selectionchange", onSel);
-    return () => document.removeEventListener("selectionchange", onSel);
-  }, []);
+    document.addEventListener("mouseup", onSel);
+    return () => {
+      document.removeEventListener("selectionchange", onSel);
+      document.removeEventListener("mouseup", onSel);
+    };
+  }, [locked, blockSel]);
 
   const execFmt = (cmd: string) => {
+    if (locked) return;
+    if (blockRange) {
+      const markers: Record<string, [string, string]> = {
+        bold: ["**", "**"], italic: ["*", "*"], underline: ["<u>", "</u>"],
+        strikeThrough: ["~~", "~~"], copy: ["<copy>", "</copy>"],
+      };
+      const pair = markers[cmd];
+      if (!pair) return;
+      const [start, end] = pair;
+      commit(title, blocks.map((block, index) => {
+        if (index < blockRange.s || index > blockRange.e || !block.text.trim() ||
+          !["paragraph", "h1", "h2", "h3", "bullet", "numbered", "todo", "quote", "callout"].includes(block.type)) return block;
+        const text = block.text.startsWith(start) && block.text.endsWith(end)
+          ? block.text.slice(start.length, -end.length)
+          : start + (cmd === "copy" ? block.text.replace(/<\/?copy>/g, "") : block.text) + end;
+        return { ...block, text };
+      }));
+      return;
+    }
     const active = document.activeElement as HTMLElement | null;
     if (cmd === "copy") {
       const s = window.getSelection();
@@ -962,6 +986,12 @@ export function Editor({
     if (!flushNow) focusBlock(blockId, "end");
   };
 
+  const selectedBlockRect = blockRange
+    ? edRef.current?.querySelector(`[data-bidx="${blockRange.e}"]`)?.getBoundingClientRect()
+    : undefined;
+  const toolbarPosition = selectedBlockRect
+    ? { x: selectedBlockRect.left + 8, y: Math.min(window.innerHeight - 34, selectedBlockRect.bottom + 8) }
+    : fmtBar;
   return (
     <div
       ref={edRef}
@@ -1484,8 +1514,8 @@ export function Editor({
         );
       })()}
 
-      {!locked && fmtBar && (
-        <div class="fmt-bar" style={{ left: fmtBar.x, top: fmtBar.y }} onMouseDown={(e) => e.preventDefault()}>
+      {!locked && toolbarPosition && (
+        <div class="fmt-bar" style={{ left: toolbarPosition.x, top: toolbarPosition.y }} onMouseDown={(e) => e.preventDefault()}>
           <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
           <button type="button" onClick={() => execFmt("italic")}><i>I</i></button>
           <button type="button" onClick={() => execFmt("underline")}><u>U</u></button>

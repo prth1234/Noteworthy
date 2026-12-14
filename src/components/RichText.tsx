@@ -1,4 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { NoteIcon } from "@/lib/noteIcons";
+import { stripNoteLinkIcons } from "@/lib/rich";
 import { renderInline } from "@/lib/blocks";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +34,7 @@ export function RichText(p: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const initializedFor = useRef<string | null>(null);
   const html = renderInline(p.text);
+  const [icons, setIcons] = useState<{ mount: HTMLElement; icon: string }[]>([]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -38,43 +42,59 @@ export function RichText(p: Props) {
     if (initializedFor.current !== p.blockId) {
       initializedFor.current = p.blockId;
       el.innerHTML = html;
-    } else if (document.activeElement !== el && el.innerHTML !== html) {
+    } else if (document.activeElement !== el && stripNoteLinkIcons(el.innerHTML) !== html) {
       el.innerHTML = html;
     }
-    if (p.resolveNoteLink) {
-      el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((a) => {
-        const id = a.getAttribute("data-note-link");
-        if (!id) return;
-        const target = p.resolveNoteLink?.(id);
-        if (!target) return;
-        const ico = target.icon && !/^[a-z0-9-]+$/i.test(target.icon) ? target.icon : null;
-        if (ico) a.setAttribute("data-note-emoji", ico);
-        else a.removeAttribute("data-note-emoji");
-        if (document.activeElement !== el && target.title.trim() && (a.textContent === "Untitled" || !a.textContent)) {
-          a.textContent = target.title.trim();
-        }
-      });
-    }
+    const nextIcons: typeof icons = [];
+    el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((link) => {
+      const id = link.dataset.noteLink;
+      const target = id ? p.resolveNoteLink?.(id) : null;
+      let mount = link.querySelector<HTMLElement>("i[data-note-link-icon]");
+      const label = (link.textContent ?? "").slice(mount?.textContent?.length ?? 0);
+      if (document.activeElement !== el && target?.title.trim() && (label === "Untitled" || !label)) {
+        link.textContent = target.title.trim();
+        mount = null;
+      }
+      if (!target?.icon) {
+        mount?.remove();
+        return;
+      }
+      if (!mount) {
+        mount = document.createElement("i");
+        mount.setAttribute("data-note-link-icon", "");
+        mount.setAttribute("contenteditable", "false");
+        mount.setAttribute("aria-hidden", "true");
+        link.prepend(mount);
+      }
+      nextIcons.push({ mount, icon: target.icon });
+    });
+    setIcons(nextIcons);
   }, [p.blockId, html, p.resolveNoteLink]);
 
   return (
-    <div
-      ref={(el) => {
-        ref.current = el;
-        p.registerRef(el);
-      }}
-      data-rich-block={p.blockId}
-      className={cn("min-h-[1.5em] w-full bg-transparent outline-none", p.className)}
-      contentEditable={!p.readOnly}
-      suppressContentEditableWarning
-      spellCheck={p.spellcheck}
-      data-ph={p.hint || undefined}
-      onInput={p.onInput}
-      onKeyDown={p.onKeyDown}
-      onPaste={p.onPaste}
-      onFocus={p.onFocus}
-      onBlur={p.onBlur}
-      onClick={p.onClickLink}
-    />
+    <>
+      <div
+        ref={(el) => {
+          ref.current = el;
+          p.registerRef(el);
+        }}
+        data-rich-block={p.blockId}
+        className={cn("min-h-[1.5em] w-full bg-transparent outline-none", p.className)}
+        contentEditable={!p.readOnly}
+        suppressContentEditableWarning
+        spellCheck={p.spellcheck}
+        data-ph={p.hint || undefined}
+        onInput={p.onInput}
+        onKeyDown={p.onKeyDown}
+        onPaste={p.onPaste}
+        onFocus={p.onFocus}
+        onBlur={p.onBlur}
+        onClick={p.onClickLink}
+      />
+      {icons.map(({ mount, icon }) => createPortal(
+        <NoteIcon id={icon} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />,
+        mount,
+      ))}
+    </>
   );
 }

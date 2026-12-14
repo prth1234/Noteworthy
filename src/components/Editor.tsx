@@ -10,6 +10,7 @@ import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
+import { NoteIcon, resolveNoteIcon } from "@/lib/noteIcons";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
@@ -267,12 +268,13 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
 }
 
 function NoteLinkMenu({
-  query, onQuery, withInput, notes, onPick, onCreateNew, onClose,
+  query, onQuery, withInput, notes, defaultIcon, onPick, onCreateNew, onClose,
 }: {
   query: string;
   onQuery?: (q: string) => void;
   withInput?: boolean;
   notes: Note[];
+  defaultIcon: string;
   onPick: (note: { id: string; title: string }) => void;
   onCreateNew?: () => void;
   onClose: () => void;
@@ -334,7 +336,7 @@ function NoteLinkMenu({
             idx === index ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)]",
           )}
         >
-          <span className="text-[12px] opacity-75">{n.icon && !/^[a-z0-9-]+$/i.test(n.icon) ? n.icon : "📄"}</span>
+          <NoteIcon id={resolveNoteIcon(n.icon, defaultIcon)} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
           <span className="flex-1 truncate">{n.title.trim() || "Untitled"}</span>
         </button>
       ))}
@@ -1331,8 +1333,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
 
   const resolveNoteLink = useCallback((id: string) => {
     const target = notes?.find((n) => n.id === id && !n.deletedAt);
-    return target ? { title: target.title, icon: target.icon } : null;
-  }, [notes]);
+    return target ? { title: target.title, icon: resolveNoteIcon(target.icon, settings.noteIcon) } : null;
+  }, [notes, settings.noteIcon]);
 
   const handleRichLinkClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const a = (e.target as HTMLElement).closest?.("a");
@@ -2589,6 +2591,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               <div className={cn("absolute left-0 z-30", openUp ? "bottom-full mb-1" : "top-full mt-1")}>
                 <NoteLinkMenu
                   query={linkPicker.query}
+                  defaultIcon={settings.noteIcon}
                   withInput={linkPicker.withInput}
                   onQuery={(q) => setLinkPicker((cur) => cur ? { ...cur, query: q } : null)}
                   notes={(notes ?? []).filter((n) => !n.deletedAt && n.id !== note.id)}
