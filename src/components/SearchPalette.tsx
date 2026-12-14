@@ -101,7 +101,7 @@ export function SearchPanel({ notes, noteIconDefault, iconPlacement, tags, onOpe
         />
       </div>
 
-      <div className="max-h-[340px] min-h-[200px] overflow-y-auto p-2">
+      <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
         {trimmed ? (
           <div className="mb-2 flex flex-wrap gap-1.5 px-1">
             <button
