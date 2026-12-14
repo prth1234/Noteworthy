@@ -286,6 +286,14 @@ export default function App() {
 
   const sidebarFocusedRef = useRef(false);
 
+  useEffect(() => {
+    if (store.syncError) {
+      toast.error(`Google Drive sync failed: ${store.syncError}`, {
+        action: { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
+      });
+    }
+  }, [store.syncError, store.syncDriveNow]);
+
   // Global macOS shortcuts.
   useEffect(() => {
     if (isQuick) return;

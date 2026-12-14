@@ -266,14 +266,17 @@ function SlashMenu({ query, onPick, onClose }: { query: string; onPick: (i: Slas
 }
 
 function NoteLinkMenu({
-  query, notes, onPick, onCreateNew, onClose,
+  query, onQuery, withInput, notes, onPick, onCreateNew, onClose,
 }: {
   query: string;
+  onQuery?: (q: string) => void;
+  withInput?: boolean;
   notes: Note[];
   onPick: (note: { id: string; title: string }) => void;
   onCreateNew?: () => void;
   onClose: () => void;
 }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const q = query.trim().toLowerCase();
   const items = useMemo(() => {
     const matched = notes.filter((n) => (n.title || "Untitled").toLowerCase().includes(q));
@@ -283,6 +286,9 @@ function NoteLinkMenu({
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [query]);
   useEffect(() => {
+    if (withInput) requestAnimationFrame(() => inputRef.current?.focus());
+  }, [withInput]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(i + 1, Math.max(0, total - 1))); }
       else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
@@ -290,15 +296,32 @@ function NoteLinkMenu({
         e.preventDefault();
         if (index < items.length) onPick(items[index]);
         else if (onCreateNew) onCreateNew();
-      } else if (e.key === "Escape") onClose();
+      } else if (e.key === "Escape") { e.preventDefault(); onClose(); }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [items, index, total, onPick, onCreateNew, onClose]);
 
   return (
-    <div className="max-h-[220px] w-[236px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/90 p-[3px] shadow-2xl backdrop-blur-2xl fade-enter" onMouseDown={(e) => e.preventDefault()}>
-      <div className="px-2 pb-0.5 pt-1 text-[10px] font-medium text-[var(--noto-text-tertiary)]">Link page</div>
+    <div
+      className="max-h-[260px] w-[244px] overflow-y-auto rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[4px] shadow-2xl backdrop-blur-2xl fade-enter"
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).tagName !== "INPUT") e.preventDefault();
+      }}
+    >
+      {withInput && onQuery ? (
+        <div className="px-1 pb-1 pt-0.5">
+          <input
+            ref={inputRef}
+            value={query}
+            placeholder="Search pages…"
+            onChange={(e) => onQuery(e.target.value)}
+            className="h-7 w-full rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[11.5px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+          />
+        </div>
+      ) : (
+        <div className="px-2 pb-0.5 pt-1 text-[10px] font-medium text-[var(--noto-text-tertiary)]">Link page</div>
+      )}
       {items.map((n, idx) => (
         <button
           key={n.id}
@@ -749,7 +772,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
-  const [linkPicker, setLinkPicker] = useState<{ blockId: string; query: string } | null>(null);
+  const [linkPicker, setLinkPicker] = useState<{ blockId: string; query: string; withInput?: boolean } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [findQ, setFindQ] = useState("");
@@ -1129,19 +1152,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     // Auto-clears: only the in-flight confirmation keystroke is consumed.
     setTimeout(() => { slashGuard.current = false; }, 0);
     const cur = snapRef.current.blocks.find((b) => b.id === blockId);
-    if (item.id === "page" && onCreateChild) {
+    if (item.id === "page") {
       const prefix = (cur?.text ?? "").replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
-      const childId = onCreateChild(note.id, "", false);
-      const linkMd = `[Untitled](noto://note/${childId})`;
-      const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
-      const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: nextText } : b));
+      const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: prefix } : b));
       commit(snapRef.current.title, next);
       setSlash(null);
+      setLinkPicker({ blockId, query: "", withInput: true });
       requestAnimationFrame(() => {
         const el = richRefs.current.get(blockId);
-        if (el) el.innerHTML = renderInline(nextText);
+        if (el) el.innerHTML = renderInline(prefix);
       });
-      onOpenNote?.(childId);
       return;
     }
     const prefix = (cur?.text ?? "").replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
@@ -1277,20 +1297,24 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     patchBlock(id, { text: md });
   }, [patchBlock, slash, linkPicker]);
 
-  const insertNoteLink = useCallback((blockId: string, target: { id: string; title: string }) => {
+  const insertNoteLink = useCallback((blockId: string, target: { id: string; title: string }, flushNow = false) => {
     const cur = snapRef.current.blocks.find((b) => b.id === blockId);
     const prefix = (cur?.text ?? "").replace(/(?:^|\s)\[\[[^\]\n]*$/, "").trimEnd();
     const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
     const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
     const next = snapRef.current.blocks.map((b) => (b.id === blockId ? { ...b, text: nextText } : b));
     commit(snapRef.current.title, next);
+    if (flushNow) {
+      if (pushTimer.current) clearTimeout(pushTimer.current);
+      onChange(snapRef.current.title, blocksToMarkdown(snapRef.current.title, next, false));
+    }
     setLinkPicker(null);
     requestAnimationFrame(() => {
       const el = richRefs.current.get(blockId);
       if (el) el.innerHTML = renderInline(nextText);
     });
-    focusBlock(blockId, "end");
-  }, [commit, focusBlock]);
+    if (!flushNow) focusBlock(blockId, "end");
+  }, [commit, focusBlock, onChange]);
 
   const resolveNoteLink = useCallback((id: string) => {
     const target = notes?.find((n) => n.id === id && !n.deletedAt);
@@ -2572,15 +2596,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               <div className={cn("absolute left-0 z-30", openUp ? "bottom-full mb-1" : "top-full mt-1")}>
                 <NoteLinkMenu
                   query={linkPicker.query}
+                  withInput={linkPicker.withInput}
+                  onQuery={(q) => setLinkPicker((cur) => cur ? { ...cur, query: q } : null)}
                   notes={(notes ?? []).filter((n) => !n.deletedAt && n.id !== note.id)}
                   onPick={(target) => insertNoteLink(b.id, target)}
                   onCreateNew={onCreateChild ? () => {
                     const childTitle = linkPicker.query.trim();
                     const childId = onCreateChild(note.id, childTitle, false);
-                    insertNoteLink(b.id, { id: childId, title: childTitle || "Untitled" });
+                    insertNoteLink(b.id, { id: childId, title: childTitle || "Untitled" }, true);
                     onOpenNote?.(childId);
                   } : undefined}
-                  onClose={() => setLinkPicker(null)}
+                  onClose={() => { setLinkPicker(null); focusBlock(b.id, "end"); }}
                 />
               </div>
             );

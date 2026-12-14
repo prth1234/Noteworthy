@@ -142,6 +142,7 @@ export function useStore() {
   const drivePushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncingRef = useRef(false);
   const pushingRef = useRef(false);
+  const repushRef = useRef(false);
 
   useEffect(() => {
     if (skipNextWrite.current) {
@@ -164,13 +165,25 @@ export function useStore() {
     const syncIn = async (preserveSelection = false) => {
       const fromDb = await loadFromSqlite(stateRef.current, preserveSelection);
       if (!alive || !fromDb) return;
+      const seen = new Set(fromDb.notes.map((n) => n.id));
+      const merged = [...fromDb.notes];
+      const now = Date.now();
+      for (const local of stateRef.current.notes) {
+        if (!seen.has(local.id) && (syncQueueRef.current.get(local.id)?.op === "upsert" || now - local.createdAt < 5000)) {
+          seen.add(local.id);
+          merged.unshift(local);
+        }
+      }
+      const curActive = stateRef.current.activeId;
+      const activeId = curActive && merged.some((n) => n.id === curActive && !n.deletedAt) ? curActive : fromDb.activeId;
+      const next: Persisted = { ...fromDb, notes: merged, activeId };
       skipNextWrite.current = true;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(fromDb)); } catch { /* quota */ }
-      stateRef.current = fromDb;
-      setPersisted(fromDb);
+      try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* quota */ }
+      stateRef.current = next;
+      setPersisted(next);
     };
     void syncIn(false);
-    const onFocus = () => { void syncIn(true); };
+    const onFocus = () => { if (!authRef.current?.accessToken) void syncIn(true); };
     window.addEventListener("focus", onFocus);
     return () => { alive = false; window.removeEventListener("focus", onFocus); };
   }, []);
@@ -250,7 +263,11 @@ export function useStore() {
 
   const pushDirtyNotes = useCallback(async () => {
     const curAuth = authRef.current;
-    if (!curAuth?.accessToken || syncQueueRef.current.size === 0 || pushingRef.current) return;
+    if (!curAuth?.accessToken || syncQueueRef.current.size === 0) return;
+    if (pushingRef.current) {
+      repushRef.current = true;
+      return;
+    }
     pushingRef.current = true;
     const pending = Array.from(syncQueueRef.current.values());
     const ids = pending.map((e) => e.noteId);
@@ -296,6 +313,10 @@ export function useStore() {
       setSyncError(msg);
     } finally {
       pushingRef.current = false;
+      if (repushRef.current && syncQueueRef.current.size > 0) {
+        repushRef.current = false;
+        void pushDirtyNotes();
+      }
     }
   }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
 
@@ -306,7 +327,7 @@ export function useStore() {
     persistQueueUpsert(entries);
     if (!authRef.current?.accessToken) return;
     if (drivePushTimerRef.current) clearTimeout(drivePushTimerRef.current);
-    drivePushTimerRef.current = setTimeout(() => { void pushDirtyNotes(); }, 1500);
+    drivePushTimerRef.current = setTimeout(() => { void pushDirtyNotes(); }, 500);
   }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   const hydrateRemoteNote = useCallback(async (noteId: string, knownFileId?: string | null) => {
@@ -451,17 +472,25 @@ export function useStore() {
           }
         }
         setPersisted((p) => {
+          const seen = new Set(nextNotes.map((n) => n.id));
+          const mergedNotes = [...nextNotes];
+          for (const local of p.notes) {
+            if (!seen.has(local.id) && syncQueueRef.current.get(local.id)?.op === "upsert") {
+              seen.add(local.id);
+              mergedNotes.unshift(local);
+            }
+          }
           const nextTags = index.tags && !syncQueueRef.current.has("__index__")
             ? index.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }))
             : p.tags;
-          const activeValid = p.activeId && nextNotes.some((n) => n.id === p.activeId && !n.deletedAt);
-          const nextActive = activeValid ? p.activeId : (nextNotes.find((n) => !n.deletedAt)?.id ?? null);
+          const activeValid = p.activeId && mergedNotes.some((n) => n.id === p.activeId && !n.deletedAt);
+          const nextActive = activeValid ? p.activeId : (mergedNotes.find((n) => !n.deletedAt)?.id ?? null);
           return {
             ...p,
-            notes: nextNotes,
+            notes: mergedNotes,
             tags: nextTags,
             activeId: nextActive,
-            openTabs: p.openTabs.filter((id) => nextNotes.some((n) => n.id === id && !n.deletedAt)),
+            openTabs: p.openTabs.filter((id) => mergedNotes.some((n) => n.id === id && !n.deletedAt)),
           };
         });
       } else {
@@ -637,6 +666,7 @@ export function useStore() {
     };
     stateRef.current = nextState;
     setPersisted(nextState);
+    void mirrorToSqlite(nextState);
     markDirty([res.targetId]);
     return res.targetId;
   }, [markDirty]);
@@ -658,6 +688,7 @@ export function useStore() {
     };
     stateRef.current = nextState;
     setPersisted(nextState);
+    void mirrorToSqlite(nextState);
     markDirty([id]);
     return id;
   }, [markDirty]);
@@ -769,6 +800,7 @@ export function useStore() {
   }, [patch, markDirty]);
 
   const purgeNote = useCallback((id: string) => {
+    pendingDbDeletes.add(id);
     patch((p) => ({
       ...p,
       notes: p.notes.filter((n) => n.id !== id),
@@ -779,6 +811,7 @@ export function useStore() {
 
   const emptyTrash = useCallback(() => {
     const trashedIds = stateRef.current.notes.filter((n) => !!n.deletedAt).map((n) => n.id);
+    for (const id of trashedIds) pendingDbDeletes.add(id);
     patch((p) => ({
       ...p,
       notes: p.notes.filter((n) => !n.deletedAt),
@@ -952,6 +985,8 @@ export function useStore() {
 
 export type Store = ReturnType<typeof useStore>;
 
+const pendingDbDeletes = new Set<string>();
+
 export const BOOTSTRAP_SQL = `
 CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, title TEXT, body_md TEXT, tags TEXT, favorite INTEGER, folder_id TEXT, created_at INTEGER, updated_at INTEGER);
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(title, body_md, tags, content='notes', content_rowid='rowid');
@@ -1042,9 +1077,11 @@ async function mirrorToSqlite(p: Persisted) {
     await db.execute(BOOTSTRAP_SQL);
     await ensureExtraCols(db);
     const keepIds = new Set(p.notes.map((n) => n.id));
-    const existing = await db.select<{ id: string }[]>("SELECT id FROM notes");
-    for (const row of existing) {
-      if (!keepIds.has(row.id)) await db.execute("DELETE FROM notes WHERE id = ?", [row.id]);
+    for (const delId of pendingDbDeletes) {
+      if (!keepIds.has(delId)) {
+        await db.execute("DELETE FROM notes WHERE id = ?", [delId]);
+        pendingDbDeletes.delete(delId);
+      }
     }
     for (const n of p.notes) {
       await db.execute(

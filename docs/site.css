@@ -110,6 +110,7 @@ a, button, input { -webkit-tap-highlight-color: transparent; }
 .gallery-caption strong { color: var(--ink); font: 700 .78rem/1.35 var(--sq-font-family-mono); }
 
 .section { padding-block: clamp(62px, 8.7vw, 122px); }
+#workspace, #sync, #download { scroll-margin-top: calc(-1 * clamp(26px, 5.6vw, 75px)); }
 .section-head { margin-bottom: var(--sq-size-32); }
 .section-head .sq-h2 { font-size: clamp(2.9rem, 7vw, 6.4rem); line-height: .87; letter-spacing: -.05em; margin-top: 16px; }
 .section-head > p:last-child { max-width: 38ch; color: var(--muted); font-size: var(--sq-font-size-p1); }
@@ -228,7 +229,8 @@ kbd { display: inline-block; white-space: nowrap; padding: 0 4px; border: 1px so
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   gap: 10px;
-  padding: clamp(20px, 3vw, 40px);
+  --edition-padding: clamp(20px, 3vw, 40px);
+  padding: var(--edition-padding);
   border: 1px solid var(--ink);
   border-radius: 9px;
   background: var(--edition-bg);
@@ -241,6 +243,21 @@ kbd { display: inline-block; white-space: nowrap; padding: 0 4px; border: 1px so
 .download-card p { max-width: 38ch; color: #3e3527; }
 .edition-action { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; margin-top: 10px; }
 .edition-action small { color: #3d3325; font: 500 .73rem/1.4 var(--sq-font-family-mono); }
+.edition-preview {
+  align-self: end;
+  margin: 14px calc(-1 * var(--edition-padding)) calc(-1 * var(--edition-padding));
+  padding: 12px var(--edition-padding) 0;
+  overflow: hidden;
+  aspect-ratio: 3.45;
+  background: linear-gradient(150deg, #00000018, transparent 62%), var(--edition-bg);
+}
+.edition-preview img {
+  width: 100%;
+  height: auto;
+  border: 1px solid #211e19;
+  border-radius: 7px 7px 0 0;
+  box-shadow: 0 3px 13px #1a101739;
+}
 .sq-button--dark:focus-visible { outline-color: var(--ink); }
 .release-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 15px; font-size: .9rem; color: var(--muted); }
 .release-line .text-link { flex: 0 0 auto; color: var(--ink); }

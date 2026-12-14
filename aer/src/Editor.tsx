@@ -28,7 +28,7 @@ const SLASH: { id: BlockType | "page"; label: string; hint: string; kw?: string 
 ];
 
 function Rich({
-  blockId, text, hint, cls, readOnly, regRef, onInput, onKeyDown, onPaste,
+  blockId, text, hint, cls, readOnly, regRef, onInput, onKeyDown, onPaste, resolveNoteLink,
 }: {
   blockId: string;
   text: string;
@@ -39,6 +39,7 @@ function Rich({
   onInput: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onPaste: (e: ClipboardEvent) => void;
+  resolveNoteLink?: (id: string) => { title: string } | null;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const lastText = useRef<string | null>(null);
@@ -46,11 +47,20 @@ function Rich({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (document.activeElement === el && lastText.current !== null) return;
-    if (lastText.current === text) return;
-    el.innerHTML = inlineToHtml(text);
-    lastText.current = text;
-  }, [text]);
+    if (!(document.activeElement === el && lastText.current !== null) && lastText.current !== text) {
+      el.innerHTML = inlineToHtml(text);
+      lastText.current = text;
+    }
+    if (resolveNoteLink) {
+      el.querySelectorAll<HTMLAnchorElement>("a[data-note-link]").forEach((a) => {
+        const id = a.getAttribute("data-note-link");
+        const target = id ? resolveNoteLink(id) : null;
+        if (target && document.activeElement !== el && target.title.trim() && (a.textContent === "Untitled" || !a.textContent)) {
+          a.textContent = target.title.trim();
+        }
+      });
+    }
+  }, [text, resolveNoteLink]);
 
   return (
     <div
@@ -412,7 +422,8 @@ export function Editor({
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
   const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
-  const [linkPick, setLinkPick] = useState<{ id: string; q: string; idx: number } | null>(null);
+  const [linkPick, setLinkPick] = useState<{ id: string; q: string; idx: number; withInput?: boolean } | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [findQ, setFindQ] = useState("");
@@ -812,6 +823,15 @@ export function Editor({
     }
   };
 
+  useEffect(() => {
+    if (linkPick?.withInput) requestAnimationFrame(() => linkInputRef.current?.focus());
+  }, [linkPick?.id, linkPick?.withInput]);
+
+  const resolveNoteLink = useCallback((id: string) => {
+    const target = (notes ?? []).find((n) => n.id === id && !n.deletedAt);
+    return target ? { title: target.title } : null;
+  }, [notes]);
+
   const applySlash = (id: string, type: BlockType | "page") => {
     setSlash(null);
     const i = blocks.findIndex((b) => b.id === id);
@@ -819,14 +839,10 @@ export function Editor({
     const cur = blocks[i];
     const prefix = cur.text.replace(/(?:^|\s)\/[^\s/]*$/, "").trimEnd();
     if (type === "page") {
-      if (!onCreateChild) return;
-      const childId = onCreateChild(note.id, "", false);
-      const linkMd = `[Untitled](noto://note/${childId})`;
-      const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
-      commit(title, blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b)));
+      commit(title, blocks.map((b, idx) => (idx === i ? { ...b, text: prefix } : b)));
       const el = richRefs.current.get(id);
-      if (el) el.innerHTML = inlineToHtml(nextText);
-      onOpenNote?.(childId);
+      if (el) el.innerHTML = inlineToHtml(prefix);
+      setLinkPick({ id, q: "", idx: 0, withInput: true });
       return;
     }
     const nonText = type === "table" || type === "divider" || type === "code" || type === "image" || type === "bookmark";
@@ -929,17 +945,21 @@ export function Editor({
       .slice(0, 12);
   }, [linkPick, notes, note.id]);
 
-  const insertNoteLink = (blockId: string, target: { id: string; title: string }) => {
+  const insertNoteLink = (blockId: string, target: { id: string; title: string }, flushNow = false) => {
     const i = blocks.findIndex((b) => b.id === blockId);
     if (i < 0) return;
     const prefix = blocks[i].text.replace(/(?:^|\s)\[\[[^\]\n]*$/, "").trimEnd();
     const linkMd = `[${target.title.trim() || "Untitled"}](noto://note/${target.id}) `;
     const nextText = prefix ? `${prefix} ${linkMd}` : linkMd;
-    commit(title, blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b)));
+    const next = blocks.map((b, idx) => (idx === i ? { ...b, text: nextText } : b));
+    commit(title, next);
+    if (flushNow) {
+      onChange(title, blocksToMarkdown(next));
+    }
     setLinkPick(null);
     const el = richRefs.current.get(blockId);
     if (el) el.innerHTML = inlineToHtml(nextText);
-    focusBlock(blockId, "end");
+    if (!flushNow) focusBlock(blockId, "end");
   };
 
   return (
@@ -1225,7 +1245,7 @@ export function Editor({
                 readOnly={locked}
                 cls={b.type === "paragraph" ? "" : `b-${b.type}`}
                 regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)} resolveNoteLink={resolveNoteLink}
               />
             )}
             {(b.type === "bullet" || b.type === "numbered") && (() => {
@@ -1253,7 +1273,7 @@ export function Editor({
                   <Rich
                     blockId={b.id} text={b.text} cls="flex-1" readOnly={locked}
                     regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                    onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                    onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)} resolveNoteLink={resolveNoteLink}
                   />
                 </div>
               );
@@ -1264,7 +1284,7 @@ export function Editor({
                 <Rich
                   blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)} resolveNoteLink={resolveNoteLink}
                 />
               </div>
             )}
@@ -1273,7 +1293,7 @@ export function Editor({
                 <Rich
                   blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)} resolveNoteLink={resolveNoteLink}
                 />
               </div>
             )}
@@ -1282,7 +1302,7 @@ export function Editor({
                 <Rich
                   blockId={b.id} text={b.text} readOnly={locked}
                   regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
-                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)}
+                  onInput={handleInput} onKeyDown={handleKey} onPaste={(e) => handlePaste(b.id, e)} resolveNoteLink={resolveNoteLink}
                 />
               </div>
             )}
@@ -1316,7 +1336,43 @@ export function Editor({
               </div>
             )}
             {linkPick?.id === b.id && (
-              <div class="slash" onMouseDown={(e) => e.preventDefault()}>
+              <div
+                class="slash"
+                style={{ width: 236 }}
+                onMouseDown={(e) => {
+                  if ((e.target as HTMLElement).tagName !== "INPUT") e.preventDefault();
+                }}
+              >
+                {linkPick.withInput && (
+                  <div style={{ padding: "2px 2px 6px" }}>
+                    <input
+                      ref={linkInputRef}
+                      value={linkPick.q}
+                      placeholder="Search pages…"
+                      onInput={(e) => setLinkPick((s) => s ? { ...s, q: (e.currentTarget as HTMLInputElement).value, idx: 0 } : null)}
+                      onKeyDown={(e) => {
+                        const total = linkItems.length + (onCreateChild ? 1 : 0);
+                        if (e.key === "ArrowDown") { e.preventDefault(); setLinkPick((s) => s ? { ...s, idx: Math.min(Math.max(0, total - 1), s.idx + 1) } : null); }
+                        else if (e.key === "ArrowUp") { e.preventDefault(); setLinkPick((s) => s ? { ...s, idx: Math.max(0, s.idx - 1) } : null); }
+                        else if (e.key === "Enter") {
+                          e.preventDefault();
+                          if (linkItems[linkPick.idx]) insertNoteLink(b.id, linkItems[linkPick.idx]);
+                          else if (onCreateChild) {
+                            const ct = linkPick.q.trim();
+                            const cid = onCreateChild(note.id, ct, false);
+                            insertNoteLink(b.id, { id: cid, title: ct || "Untitled" }, true);
+                            onOpenNote?.(cid);
+                          }
+                        } else if (e.key === "Escape") { e.preventDefault(); setLinkPick(null); focusBlock(b.id, "end"); }
+                      }}
+                      style={{
+                        width: "100%", height: 26, borderRadius: 6,
+                        border: "1px solid var(--border)", background: "var(--bg)",
+                        padding: "0 8px", fontSize: 12, color: "var(--text)", outline: "none",
+                      }}
+                    />
+                  </div>
+                )}
                 {linkItems.map((n, li) => (
                   <button
                     key={n.id}
@@ -1336,7 +1392,7 @@ export function Editor({
                     onClick={() => {
                       const ct = linkPick.q.trim();
                       const cid = onCreateChild(note.id, ct, false);
-                      insertNoteLink(b.id, { id: cid, title: ct || "Untitled" });
+                      insertNoteLink(b.id, { id: cid, title: ct || "Untitled" }, true);
                       onOpenNote?.(cid);
                     }}
                   >

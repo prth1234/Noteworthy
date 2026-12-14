@@ -78,6 +78,12 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), actionLabel ? 3600 : 1600);
   };
 
+  useEffect(() => {
+    if (store.syncError) {
+      showToast(`Google Drive sync failed: ${store.syncError}`, "Retry", () => { void store.syncDriveNow(); });
+    }
+  }, [store.syncError]);
+
   const visibleNotes = useMemo(() => {
     const filtered = store.notes.filter((n) => {
       if (filter === "favs") return n.favorite;
@@ -505,11 +511,23 @@ export function App() {
         <div class="sb-foot">
           <button
             type="button"
-            title={store.auth?.accessToken ? `Signed in as ${store.auth.email} — click to sign out` : "Sign in with Google"}
-            onClick={() => { void store.signOutGoogle(); }}
-            style={{ color: "inherit", opacity: store.syncStatus === "syncing" ? 0.9 : 0.7 }}
+            title={
+              store.syncStatus === "error"
+                ? `Drive sync failed: ${store.syncError ?? "Unknown error"} — click to retry`
+                : store.auth?.accessToken
+                  ? `Signed in as ${store.auth.email} — click to sign out`
+                  : "Sign in with Google"
+            }
+            onClick={() => {
+              if (store.syncStatus === "error") void store.syncDriveNow();
+              else void store.signOutGoogle();
+            }}
+            style={{
+              color: store.syncStatus === "error" ? "#f87171" : "inherit",
+              opacity: store.syncStatus === "syncing" || store.syncStatus === "error" ? 1 : 0.7,
+            }}
           >
-            {store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
+            {store.syncStatus === "error" ? "Sync failed" : store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
           </button>
           {(updater.status === "available" || updater.status === "downloading") && (
             <button

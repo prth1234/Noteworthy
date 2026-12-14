@@ -104,6 +104,7 @@ function isPlainClick(event) {
 }
 
 tablist.setAttribute("role", "tablist");
+tablist.setAttribute("aria-label", "Noteworthy screenshots");
 panel.setAttribute("role", "tabpanel");
 panel.tabIndex = 0;
 for (const tab of tabs) {
@@ -238,10 +239,6 @@ function filterExampleNotes() {
 }
 
 search.addEventListener("input", filterExampleNotes);
-searchDemo.addEventListener("submit", (event) => {
-  event.preventDefault();
-  filterExampleNotes();
-});
 filterExampleNotes();
 searchDemo.hidden = false;
 

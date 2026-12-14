@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -63,7 +63,7 @@
       <figure class="product-gallery" id="product-gallery">
         <div class="gallery-top">
           <p class="gallery-label"><svg class="icon" aria-hidden="true"><use href="#icon-mac"/></svg> Inside Noteworthy</p>
-          <div class="gallery-tabs" data-gallery-tabs aria-label="Noteworthy screenshots">
+          <div class="gallery-tabs" data-gallery-tabs>
             <a href="assets/gallery-editor.webp" id="view-editor" data-view="editor">Editor</a>
             <a href="assets/gallery-search.webp" id="view-search" data-view="search">Search</a>
             <a href="assets/gallery-themes.webp" id="view-themes" data-view="themes">Themes</a>
@@ -78,7 +78,7 @@
             <img id="product-screenshot" src="assets/gallery-editor.webp" width="1920" height="1080" fetchpriority="high" alt="Noteworthy’s Dark Graphite editor showing open tabs, tagged notes, and a launch checklist and table">
           </div>
         </div>
-        <figcaption class="gallery-caption">
+        <figcaption class="gallery-caption" aria-live="polite" aria-atomic="true">
           <strong id="gallery-title">Block editor</strong>
           <span id="gallery-description">Tabs, tags, and a launch checklist in Dark Graphite.</span>
         </figcaption>
@@ -109,7 +109,7 @@
               <button type="button" data-block="code" aria-pressed="false">Code</button>
             </div>
             <div class="block-example" data-example="checklist">
-              <ul class="note-list" aria-label="Example release checklist">
+              <ul class="note-list">
                 <li><label><input type="checkbox" checked> Review the first draft</label></li>
                 <li><label><input type="checkbox"> Test the download</label></li>
                 <li><label><input type="checkbox"> Publish release notes</label></li>
@@ -136,13 +136,13 @@
             <h3 class="sq-h3">Find the note you meant.</h3>
             <p>Search inside your notes with <kbd>⌘ K</kbd>. In Noteworthy, use <kbd>⌘ H</kbd> to open quick search from anywhere on your Mac.</p>
           </div>
-          <form class="search-demo" id="search-demo" autocomplete="off" hidden>
+          <div class="search-demo" id="search-demo" role="search" aria-label="Sample notes" hidden>
             <label for="demo-search">Try searching sample notes</label>
             <div class="search-field">
               <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
-              <input id="demo-search" type="search" placeholder="Try “release” or “design”">
+              <input id="demo-search" type="search" autocomplete="off" placeholder="Try “release” or “design”">
             </div>
-            <ul id="demo-results" aria-label="Matching sample notes">
+            <ul id="demo-results">
               <li data-content="publish build milestones" data-excerpt="Review the changelog, verify both Mac installers, then publish the release."><button type="button" aria-controls="sample-note-preview"><span>Release checklist</span><small>Project</small></button></li>
               <li data-content="colors typography palette" data-excerpt="Use cream and yellow for shared pages. Test body copy in Dark Graphite and Warm Paper."><button type="button" aria-controls="sample-note-preview"><span>Design system notes</span><small>Design</small></button></li>
               <li data-content="markdown code editor" data-excerpt="Keep a Markdown draft and its reference links together in one workspace."><button type="button" aria-controls="sample-note-preview"><span>Architecture overview</span><small>Engineering</small></button></li>
@@ -152,7 +152,7 @@
               <strong></strong><p></p>
             </div>
             <span id="search-status" class="sr-only" role="status"></span>
-          </form>
+          </div>
         </article>
       </div>
 
@@ -215,6 +215,9 @@
             <a class="sq-button sq-button--dark" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy.dmg"><svg class="icon" aria-hidden="true"><use href="#icon-apple"/></svg> Download Noteworthy</a>
             <small>Universal DMG</small>
           </div>
+          <div class="edition-preview">
+            <img src="assets/gallery-editor.webp" width="1920" height="1080" loading="lazy" alt="The Noteworthy workspace with open note tabs above the launch checklist">
+          </div>
         </article>
         <article class="download-card download-card--aer">
           <div class="edition-top"><img src="assets/logo-aer.png" width="66" height="66" loading="lazy" alt=""><span>Lightweight companion</span></div>
@@ -223,6 +226,9 @@
           <div class="edition-action">
             <a class="sq-button sq-button--outline" href="https://github.com/prth1234/Noteworthy/releases/download/latest/Noteworthy-Aer.dmg"><svg class="icon" aria-hidden="true"><use href="#icon-apple"/></svg> Download Aer</a>
             <small>Universal DMG</small>
+          </div>
+          <div class="edition-preview">
+            <img src="assets/gallery-aer.webp" width="1920" height="1080" loading="lazy" alt="Noteworthy Aer showing the same launch checklist in its streamlined editor">
           </div>
         </article>
       </div>
@@ -264,7 +270,7 @@
       </div>
     </div>
     <div class="screenshot-dialog__viewport" id="screenshot-viewport" role="region" aria-label="Screenshot detail" tabindex="0">
-      <img id="large-screenshot" width="1920" height="1080" alt="">
+      <img id="large-screenshot" src="assets/gallery-editor.webp" width="1920" height="1080" loading="lazy" alt="">
     </div>
   </dialog>
 </body>
