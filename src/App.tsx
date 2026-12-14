@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
+import { Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
-  Check, ComposeEditSquare, Copy, Dot, DotsHorizontal, DownloadSimple,
+  Check, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
-  SavedFilledXs, Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
+  Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
@@ -613,9 +613,11 @@ export default function App() {
             <>
               <Tooltip
                 content={
-                  store.updatingNoteIds.has(activeNote.id)
-                    ? tip("Save to Drive", "⌘S")
-                    : tip("Saved to Drive")
+                  store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
+                    ? tip("Saving to Drive…")
+                    : store.updatingNoteIds.has(activeNote.id)
+                      ? tip("Save to Drive", "⌘S")
+                      : tip("Saved to Drive")
                 }
                 side="bottom"
                 compact
@@ -627,18 +629,26 @@ export default function App() {
                   uniform
                   onClick={() => { void store.saveNote(activeNote.id); }}
                   aria-label={
-                    store.syncStatus === "syncing"
+                    store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
                       ? "Saving to Drive…"
                       : store.updatingNoteIds.has(activeNote.id)
                         ? "Unsaved changes — Save to Drive"
                         : "Saved to Drive"
                   }
                 >
-                  {store.syncStatus === "syncing"
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
+                  {store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
+                    ? <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
                     : store.updatingNoteIds.has(activeNote.id)
-                      ? <Dot className="h-5 w-5 text-amber-400" />
-                      : <SavedFilledXs className="h-3.5 w-3.5 text-amber-400" />}
+                      ? (
+                        <svg viewBox="0 0 16 16" style={{ width: 15, height: 15 }} aria-hidden="true">
+                          <circle cx="8" cy="8" r="4.5" fill="#facc15" />
+                        </svg>
+                      )
+                      : (
+                        <svg viewBox="0 0 24 24" style={{ width: 14, height: 14 }} aria-hidden="true">
+                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="#facc15" />
+                        </svg>
+                      )}
                 </Button>
               </Tooltip>
               <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
@@ -772,7 +782,10 @@ export default function App() {
                 <div className="mb-4 text-[2rem] font-bold tracking-tight text-[var(--noto-text)]">
                   {activeNote.title.trim() || "Untitled"}
                 </div>
-                <div className="text-[13.5px] text-[var(--noto-text-tertiary)]">Loading…</div>
+                <div className="flex items-center gap-1.5 text-[13.5px] text-[var(--noto-text-tertiary)]">
+                  <Loader className="h-3.5 w-3.5 animate-spin" />
+                  <span>Loading…</span>
+                </div>
               </div>
             ) : (
               <Editor

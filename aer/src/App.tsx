@@ -588,16 +588,16 @@ export function App() {
                 type="button"
                 class="icon-btn"
                 title={
-                  store.syncStatus === "syncing"
+                  store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id)
                     ? "Saving to Drive…"
                     : store.updatingNoteIds.has(store.activeNote.id)
                       ? "Unsaved — press ⌘S or lock to save to Drive"
                       : "Saved to Drive"
                 }
                 onClick={() => { void store.saveNote(store.activeNote!.id); }}
-                style={{ color: store.syncStatus === "syncing" ? "var(--text-2)" : "#facc15" }}
+                style={{ color: store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id) ? "var(--text-2)" : "#facc15" }}
               >
-                {store.syncStatus === "syncing"
+                {store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id)
                   ? <IconSpinner size={13} />
                   : store.updatingNoteIds.has(store.activeNote.id)
                     ? <IconDot size={16} />
@@ -624,7 +624,10 @@ export function App() {
             (store.activeNote.pendingRemote || store.hydratingId === store.activeNote.id) ? (
               <div class={`ed${wide || store.activeNote.wide ? " wide" : ""}`}>
                 <div class="title-in" style={{ marginBottom: 14 }}>{store.activeNote.title.trim() || "Untitled"}</div>
-                <div style={{ fontSize: 13.5, color: "var(--text-3)" }}>Loading…</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, color: "var(--text-3)" }}>
+                  <IconSpinner size={13} />
+                  <span>Loading…</span>
+                </div>
               </div>
             ) : (
               <Editor

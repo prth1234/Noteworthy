@@ -10,7 +10,7 @@ import { Select } from "@openai/apps-sdk-ui/components/Select";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
 import { Slider } from "@openai/apps-sdk-ui/components/Slider";
-import { Loader2 } from "lucide-react";
+import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
@@ -1008,7 +1008,7 @@ export function SettingsDialog(p: Props) {
                     ) : (
                       <div className="flex items-center gap-2">
                         {p.updater.status === "checking" && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
+                          <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
                         )}
                         <Button
                           color="secondary"

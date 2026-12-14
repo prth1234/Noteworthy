@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, ComposeEditSquare, ConnectApps, Copy, Dot, DotsHorizontal, ExpandLg, Heart, HeartFilled,
+  Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -413,9 +413,11 @@ export function Sidebar(p: Props) {
                         <span
                           title="Unsaved"
                           aria-label="Unsaved"
-                          className={cn("inline-flex shrink-0 items-center text-amber-400 group-hover:hidden", menuOpen && "hidden")}
+                          className={cn("inline-flex shrink-0 items-center group-hover:hidden", menuOpen && "hidden")}
                         >
-                          <Dot className="h-4 w-4" />
+                          <svg viewBox="0 0 16 16" style={{ width: 12, height: 12 }} aria-hidden="true">
+                            <circle cx="8" cy="8" r="4.5" fill="#facc15" />
+                          </svg>
                         </span>
                       )}
                       {n.favorite && (
