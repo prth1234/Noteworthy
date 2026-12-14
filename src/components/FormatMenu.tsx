@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Code, Copy } from "@openai/apps-sdk-ui/components/Icon";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import { Unlock } from "lucide-react";
 import type { BlockType } from "@/lib/types";
 import { BG_COLORS, TEXT_COLORS, type InlineKind } from "@/lib/inline";
 
@@ -51,7 +52,10 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: 
   if (onUnlock) {
     return (
       <div {...frame} aria-label="Locked text selection">
-        <button type="button" className={`${BTN} px-2`} onClick={onUnlock}>Unlock to edit</button>
+        <button type="button" className={`${BTN} gap-1.5 px-2`} onClick={onUnlock}>
+          <Unlock aria-hidden="true" className="h-3 w-3 shrink-0" />
+          Unlock to edit
+        </button>
       </div>
     );
   }

@@ -642,6 +642,7 @@ b, strong { font-weight: 700; }
   color: var(--text);
 }
 .fmt-bar button:hover { background: var(--bg-hover); }
+.fmt-bar .fmt-unlock { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Search palette modal */
 .backdrop {

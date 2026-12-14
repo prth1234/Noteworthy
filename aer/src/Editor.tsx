@@ -5,7 +5,7 @@ import {
   enhancePastedBlocks, extractHtmlTable, htmlToInline, inlineToHtml, markdownShortcut, markdownToBlocks, uid,
   type Block, type BlockType, type Note,
 } from "./lib/blocks";
-import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconPlus, IconTrash } from "./icons";
+import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconLock, IconPlus, IconTrash } from "./icons";
 
 import { preserveEditorSelection, readEditorSelection } from "../../src/lib/editorSelection";
 import { noteLinkIcon } from "./lib/noteLinkIcon";
@@ -1563,7 +1563,10 @@ export function Editor({
         <div class="fmt-bar" role="toolbar" aria-label={locked ? "Locked text selection" : "Text formatting"}
           style={{ left: toolbarPosition.x, top: toolbarPosition.y }} onMouseDown={(e) => e.preventDefault()}>
           {locked ? (
-            <button type="button" onClick={unlockSelection}>Unlock to edit</button>
+            <button type="button" class="fmt-unlock" onClick={unlockSelection}>
+              <IconLock size={12} />
+              Unlock to edit
+            </button>
           ) : (
             <>
               <button type="button" onClick={() => execFmt("bold")}><b>B</b></button>
