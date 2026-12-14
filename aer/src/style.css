@@ -645,7 +645,7 @@ b, strong { font-weight: 700; }
 .fmt-bar .fmt-unlock { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Search palette modal */
-html.quick body { background: transparent; }
+html.quick, html.quick body, html.quick #root { background: transparent; }
 .quick-search {
   height: 100%;
   display: grid;

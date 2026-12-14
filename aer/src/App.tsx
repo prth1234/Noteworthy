@@ -180,7 +180,7 @@ export function App() {
         return;
       }
       const k = e.key.toLowerCase();
-      if (k === "k") { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPaletteSession((n) => n + 1); return; }
+      if (k === "k" || (k === "h" && !e.shiftKey && !e.altKey)) { e.preventDefault(); setPalette((v) => !v); setPalQ(""); setPaletteSession((n) => n + 1); return; }
       if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
       if (k === "l" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "l" && e.shiftKey && !e.altKey && store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); return; }
