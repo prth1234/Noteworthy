@@ -415,7 +415,7 @@ export function Sidebar(p: Props) {
                           aria-label="Unsaved"
                           className={cn("inline-flex shrink-0 items-center text-amber-400 group-hover:hidden", menuOpen && "hidden")}
                         >
-                          <Dot className="h-3.5 w-3.5" />
+                          <Dot className="h-4 w-4" />
                         </span>
                       )}
                       {n.favorite && (

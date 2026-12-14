@@ -914,6 +914,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     pushTimer.current = setTimeout(() => onChange(t, blocksToMarkdown(t, b, false)), 250);
   }, [onChange]);
 
+  useEffect(() => {
+    const flushNow = () => {
+      if (!pushTimer.current) return;
+      clearTimeout(pushTimer.current);
+      pushTimer.current = null;
+      onChange(snapRef.current.title, blocksToMarkdown(snapRef.current.title, snapRef.current.blocks, false));
+    };
+    window.addEventListener("noto:flush-editor", flushNow);
+    return () => window.removeEventListener("noto:flush-editor", flushNow);
+  }, [onChange]);
+
   const commit = useCallback((t: string, b: Block[]) => {
     if (locked) return;
     recordHistory(snapRef.current.title, snapRef.current.blocks, t, b);

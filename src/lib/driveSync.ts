@@ -351,10 +351,29 @@ async function upsertAppDataJson(
   return created.id;
 }
 
-export async function pullDriveIndex(token: string): Promise<{ fileId: string | null; index: DriveIndex }> {
-  const fileId = await findAppDataFile(token, INDEX_FILE_NAME);
+export async function pullDriveIndex(
+  token: string,
+  knownFileId?: string | null,
+): Promise<{ fileId: string | null; index: DriveIndex }> {
+  const fileId = knownFileId || (await findAppDataFile(token, INDEX_FILE_NAME));
   if (!fileId) return { fileId: null, index: { rev: 0, notes: [] } };
-  const index = await downloadJson<DriveIndex>(token, fileId);
+  let index: DriveIndex;
+  try {
+    index = await downloadJson<DriveIndex>(token, fileId);
+  } catch (err) {
+    if (!knownFileId) throw err;
+    const refetchedId = await findAppDataFile(token, INDEX_FILE_NAME);
+    if (!refetchedId) return { fileId: null, index: { rev: 0, notes: [] } };
+    index = await downloadJson<DriveIndex>(token, refetchedId);
+    return {
+      fileId: refetchedId,
+      index: {
+        rev: index.rev ?? 0,
+        notes: Array.isArray(index.notes) ? index.notes : [],
+        tags: Array.isArray(index.tags) ? index.tags : undefined,
+      },
+    };
+  }
   return {
     fileId,
     index: {
@@ -393,10 +412,10 @@ export async function pushDriveNote(
   token: string,
   payload: DriveNotePayload,
   knownFileId?: string | null,
-): Promise<void> {
+): Promise<string> {
   const noteFileName = `note-${payload.id}.json`;
   const existingNoteId = knownFileId === undefined ? await findAppDataFile(token, noteFileName) : knownFileId;
-  await upsertAppDataJson(token, noteFileName, payload, existingNoteId);
+  return upsertAppDataJson(token, noteFileName, payload, existingNoteId);
 }
 
 export async function deleteDriveNote(

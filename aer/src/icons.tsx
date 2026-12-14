@@ -66,7 +66,7 @@ export const IconRestore = ({ size = 12, class: c }: P) => (
 );
 export const IconLock = ({ size = 13, locked, class: c }: P & { locked?: boolean }) =>
   locked ? (
-    <svg {...base(size, c)}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+    <svg {...base(size, c)}><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
   ) : (
     <svg {...base(size, c)}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.6-1.7" /></svg>
   );
@@ -82,13 +82,20 @@ export const IconFilter = ({ size = 12, class: c }: P) => (
     <line x1="10" y1="18" x2="14" y2="18" />
   </svg>
 );
-export const IconDot = ({ size = 12, class: c }: P) => (
+export const IconDot = ({ size = 15, class: c }: P) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
-    <circle cx="8" cy="8" r="4" />
+    <circle cx="8" cy="8" r="5" />
   </svg>
 );
 export const IconSaved = ({ size = 13, class: c }: P) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" class={c}>
-    <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm2.85 5.35-3.4 3.4a.75.75 0 0 1-1.06 0l-1.45-1.45a.75.75 0 1 1 1.06-1.06l.92.92 2.87-2.87a.75.75 0 1 1 1.06 1.06Z" />
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
+    <path d="M4 2.5A1.5 1.5 0 0 1 5.5 1h5A1.5 1.5 0 0 1 12 2.5v11.8a.4.4 0 0 1-.65.31L8 12l-3.35 2.61a.4.4 0 0 1-.65-.31V2.5Z" />
+  </svg>
+);
+export const IconSpinner = ({ size = 13, class: c }: P) => (
+  <svg {...base(size, c)} strokeWidth={2}>
+    <path d="M21 12a9 9 0 1 1-6.219-8.56">
+      <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.75s" repeatCount="indefinite" />
+    </path>
   </svg>
 );

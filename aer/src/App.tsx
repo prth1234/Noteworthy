@@ -6,7 +6,7 @@ import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import {
   IconCheck, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
-  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconTag, IconTrash,
+  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSpinner, IconTag, IconTrash,
 } from "./icons";
 
 export function App() {
@@ -494,7 +494,7 @@ export function App() {
                     <>
                       {store.updatingNoteIds.has(n.id) && (
                         <span title="Unsaved" aria-label="Unsaved" style={{ display: "inline-flex", alignItems: "center" }}>
-                          <IconDot size={12} />
+                          <IconDot size={15} />
                         </span>
                       )}
                       {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
@@ -587,11 +587,21 @@ export function App() {
               <button
                 type="button"
                 class="icon-btn"
-                title={store.updatingNoteIds.has(store.activeNote.id) ? "Unsaved — press ⌘S or lock to save to Drive" : "Saved to Drive"}
+                title={
+                  store.syncStatus === "syncing"
+                    ? "Saving to Drive…"
+                    : store.updatingNoteIds.has(store.activeNote.id)
+                      ? "Unsaved — press ⌘S or lock to save to Drive"
+                      : "Saved to Drive"
+                }
                 onClick={() => { void store.saveNote(store.activeNote!.id); }}
-                style={{ color: store.updatingNoteIds.has(store.activeNote.id) ? "#facc15" : "var(--text-3)" }}
+                style={{ color: store.syncStatus === "syncing" ? "var(--text-2)" : "#facc15" }}
               >
-                {store.updatingNoteIds.has(store.activeNote.id) ? <IconDot size={14} /> : <IconSaved size={13} />}
+                {store.syncStatus === "syncing"
+                  ? <IconSpinner size={13} />
+                  : store.updatingNoteIds.has(store.activeNote.id)
+                    ? <IconDot size={16} />
+                    : <IconSaved size={13} />}
               </button>
               <button
                 type="button"

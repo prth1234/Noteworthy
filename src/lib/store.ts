@@ -139,6 +139,7 @@ export function useStore() {
     );
   }, []);
   const driveIndexFileIdRef = useRef<string | null>(null);
+  const noteFileIdMapRef = useRef<Map<string, string>>(new Map());
   const baseSyncedUpdatedAtRef = useRef<Map<string, number>>(new Map());
   const drivePushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncingRef = useRef(false);
@@ -276,27 +277,54 @@ export function useStore() {
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
       if (nextAuth !== authRef.current) setAuth(nextAuth);
-      const fileMap = await listAppDataFileMap(token);
-      const { fileId: remoteIdxId, index: remoteIdx } = await pullDriveIndex(token);
+      const noteOps = pending.filter((e) => e.op !== "index");
+      const needsFileMap =
+        !driveIndexFileIdRef.current ||
+        noteOps.some(
+          (e) =>
+            !noteFileIdMapRef.current.has(e.noteId) &&
+            (e.op === "delete" || baseSyncedUpdatedAtRef.current.has(e.noteId)),
+        );
+      const [fileMap, { fileId: remoteIdxId, index: remoteIdx }] = await Promise.all([
+        needsFileMap ? listAppDataFileMap(token) : Promise.resolve(null),
+        pullDriveIndex(token, driveIndexFileIdRef.current),
+      ]);
+      if (fileMap) {
+        for (const [name, fid] of fileMap.entries()) {
+          if (name.startsWith("note-") && name.endsWith(".json")) {
+            noteFileIdMapRef.current.set(name.slice(5, -5), fid);
+          } else if (name === "noteworthy-index.json" && !driveIndexFileIdRef.current) {
+            driveIndexFileIdRef.current = fid;
+          }
+        }
+      }
       if (remoteIdxId) driveIndexFileIdRef.current = remoteIdxId;
-      const remoteById = new Map(remoteIdx.notes.map((r) => [r.id, r]));
 
       const uploadedIds = new Set<string>();
 
-      const noteOps = pending.filter((e) => e.op !== "index");
       for (let i = 0; i < noteOps.length; i += 4) {
         await Promise.all(
           noteOps.slice(i, i + 4).map(async (entry) => {
-            const knownId = fileMap.get(`note-${entry.noteId}.json`) ?? null;
+            const knownId = noteFileIdMapRef.current.get(entry.noteId) ?? null;
             if (entry.op === "delete") {
               await deleteDriveNote(token, entry.noteId, knownId);
+              noteFileIdMapRef.current.delete(entry.noteId);
               uploadedIds.add(entry.noteId);
               baseSyncedUpdatedAtRef.current.delete(entry.noteId);
               return;
             }
             const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
             if (!n) return;
-            await pushDriveNote(token, { ...toDriveEntry(n), body: n.body ?? "" }, knownId);
+            const payload = { ...toDriveEntry(n), body: n.body ?? "" };
+            let savedFileId: string;
+            try {
+              savedFileId = await pushDriveNote(token, payload, knownId);
+            } catch (err) {
+              if (!knownId) throw err;
+              noteFileIdMapRef.current.delete(entry.noteId);
+              savedFileId = await pushDriveNote(token, payload, undefined);
+            }
+            noteFileIdMapRef.current.set(n.id, savedFileId);
             uploadedIds.add(entry.noteId);
             baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
           }),
@@ -324,7 +352,7 @@ export function useStore() {
         notes: Array.from(mergedMap.values()),
         tags: stateRef.current.tags ?? remoteIdx.tags ?? [],
       };
-      driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current ?? fileMap.get("noteworthy-index.json") ?? null);
+      driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current);
       const confirmedIds = pending
         .filter((e) => uploadedIds.has(e.noteId) && syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
         .map((e) => e.noteId);
@@ -362,8 +390,9 @@ export function useStore() {
   }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
   const saveNote = useCallback(async (id?: string | null) => {
-    if (id) markDirty([id], "upsert", true);
-    else if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    if (id) markDirty([id], "upsert", false);
+    if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
       await pushDirtyNotes();
     }
   }, [markDirty, pushDirtyNotes]);
@@ -659,6 +688,7 @@ export function useStore() {
           syncQueueRef.current.clear();
           baseSyncedUpdatedAtRef.current.clear();
           driveIndexFileIdRef.current = null;
+      noteFileIdMapRef.current.clear();
           refreshPendingSyncIds();
           writeSyncQueueLocal(syncQueueRef.current);
           setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));
@@ -672,35 +702,10 @@ export function useStore() {
     };
     void init();
 
-    const flushAndSync = () => {
-      if (!authRef.current?.accessToken) return;
-      void syncDriveNow();
-    };
-    const onFocus = () => flushAndSync();
-    const onVisibility = () => { if (document.visibilityState === "visible") flushAndSync(); };
-    const onOnline = () => flushAndSync();
-    const onBeforeUnload = () => {
-      if (authRef.current?.accessToken && syncQueueRef.current.size > 0) {
-        if (drivePushTimerRef.current) clearTimeout(drivePushTimerRef.current);
-        void pushDirtyNotes();
-      }
-    };
-    const pollId = window.setInterval(() => {
-      if (document.visibilityState === "visible") flushAndSync();
-    }, 30_000);
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       alive = false;
-      window.clearInterval(pollId);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [pushDirtyNotes, refreshPendingSyncIds, syncDriveNow]);
+  }, [refreshPendingSyncIds, syncDriveNow]);
 
   useEffect(() => {
     const active = stateRef.current.notes.find((n) => n.id === persisted.activeId);
@@ -716,6 +721,7 @@ export function useStore() {
       syncQueueRef.current.clear();
       baseSyncedUpdatedAtRef.current.clear();
       driveIndexFileIdRef.current = null;
+      noteFileIdMapRef.current.clear();
       refreshPendingSyncIds();
       writeSyncQueueLocal(syncQueueRef.current);
       setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));

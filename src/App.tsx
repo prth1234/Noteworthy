@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Lock, RotateCcw, Unlock } from "lucide-react";
+import { Loader2, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
   Check, ComposeEditSquare, Copy, Dot, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
@@ -626,16 +626,29 @@ export default function App() {
                   size="xs"
                   uniform
                   onClick={() => { void store.saveNote(activeNote.id); }}
-                  aria-label={store.updatingNoteIds.has(activeNote.id) ? "Unsaved changes — Save to Drive" : "Saved to Drive"}
+                  aria-label={
+                    store.syncStatus === "syncing"
+                      ? "Saving to Drive…"
+                      : store.updatingNoteIds.has(activeNote.id)
+                        ? "Unsaved changes — Save to Drive"
+                        : "Saved to Drive"
+                  }
                 >
-                  {store.updatingNoteIds.has(activeNote.id)
-                    ? <Dot className="h-4 w-4 text-amber-400" />
-                    : <SavedFilledXs className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+                  {store.syncStatus === "syncing"
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
+                    : store.updatingNoteIds.has(activeNote.id)
+                      ? <Dot className="h-5 w-5 text-amber-400" />
+                      : <SavedFilledXs className="h-3.5 w-3.5 text-amber-400" />}
                 </Button>
               </Tooltip>
               <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘E")} side="bottom" compact>
                 <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
-                  {activeNote.locked ? <Lock className="h-3.5 w-3.5 text-[var(--noto-text)]" /> : <Unlock className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />}
+                  {activeNote.locked ? (
+                    <svg className="h-3.5 w-3.5 text-[var(--noto-text)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="4" y="11" width="16" height="10" rx="2.5" fill="currentColor" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                  ) : <Unlock className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />}
                 </Button>
               </Tooltip>
             </>
