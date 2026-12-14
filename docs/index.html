@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="vendor/squiggle-fonts.css">
   <link rel="stylesheet" href="site.css">
   <script src="site.js" defer></script>
+  <script src="sync-dither.js" type="module"></script>
 </head>
 <body id="top" class="sq-theme-light">
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -185,6 +186,7 @@
           </div>
 
           <div class="sync-map" aria-hidden="true">
+            <canvas class="sync-dither"></canvas>
             <div class="sync-endpoint sync-endpoint--mac">
               <span class="sync-endpoint__icon"><svg class="icon"><use href="#icon-mac"/></svg></span>
               <div><strong>This Mac</strong><span>Notes available offline</span></div>

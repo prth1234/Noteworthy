@@ -89,7 +89,6 @@ export interface Settings {
   showTabs: boolean;
   translucentSearch: boolean;
   translucentSidebar: boolean;
-  translucentSettingsSidebar: boolean;
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
@@ -131,7 +130,6 @@ export const DEFAULT_SETTINGS: Settings = {
   showTabs: true,
   translucentSearch: true,
   translucentSidebar: false,
-  translucentSettingsSidebar: false,
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",

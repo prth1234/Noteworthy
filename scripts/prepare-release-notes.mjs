@@ -27,6 +27,7 @@ export function collectEntries(commits) {
         const isInternal =
           !cleaned ||
           /^(chore|ci|build|deps|test|tests|docs|release|merge|bump|wip|revert)\b/i.test(cleaned) ||
+          /^(fix|fixes|update|updates|changes|misc|cleanup|refactor|style|minor|temp|test)$/i.test(cleaned) ||
           /^[v\d.\s-]+$/i.test(cleaned) ||
           /^look and feel$/i.test(cleaned);
         if (!isInternal) {

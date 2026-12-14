@@ -142,12 +142,15 @@
 .noto-border { border-color: var(--noto-border); }
 
 .noto-search-surface {
-  --noto-search-shade: 8%;
+  --noto-search-shade: 0%;
   --noto-search-opacity: 100%;
-  background-color: var(--noto-code);
+  background-color: var(--noto-elevated);
 }
 
-[data-theme="dark"] .noto-search-surface { --noto-search-shade: 26%; }
+[data-theme="dark"] .noto-search-surface {
+  --noto-search-shade: 26%;
+  background-color: var(--noto-code);
+}
 
 @supports (background-color: color-mix(in srgb, white, transparent)) {
   .noto-search-surface {
@@ -158,15 +161,25 @@
 }
 
 .noto-search-translucent {
-  --noto-search-opacity: 68%;
-  -webkit-backdrop-filter: blur(24px) saturate(85%);
-  backdrop-filter: blur(24px) saturate(85%);
+  --noto-search-opacity: 82%;
+  --noto-text-secondary: #4a4a4a;
+  --noto-text-tertiary: #666666;
+  --noto-active: rgb(0 0 0 / 8%);
+  --noto-hover: rgb(0 0 0 / 5%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 75%);
 }
 
 [data-theme="dark"] .noto-search-translucent {
   --noto-search-opacity: 58%;
+  --noto-text-secondary: #9b9b9b;
   --noto-text-tertiary: #a3a3a3;
   --noto-active: rgb(255 255 255 / 12%);
+  --noto-hover: rgb(255 255 255 / 6%);
+  -webkit-backdrop-filter: blur(24px) saturate(85%);
+  backdrop-filter: blur(24px) saturate(85%);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
 }
 
 .noto-sidebar-translucent {
@@ -175,16 +188,6 @@
 
 [data-theme="dark"] .noto-sidebar-translucent {
   background-color: color-mix(in srgb, var(--noto-sidebar) 28%, transparent);
-}
-
-.noto-settings-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 38%, transparent);
-  -webkit-backdrop-filter: blur(26px) saturate(135%);
-  backdrop-filter: blur(26px) saturate(135%);
-}
-
-[data-theme="dark"] .noto-settings-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 30%, transparent);
 }
 
 html[data-translucent-sidebar="true"],

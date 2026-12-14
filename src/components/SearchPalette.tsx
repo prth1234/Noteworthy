@@ -48,9 +48,10 @@ interface PanelProps {
   onOpen: (id: string) => void;
   onNew: (title: string) => void;
   onDismiss: () => void;
+  quickMode?: boolean;
 }
 
-export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
@@ -208,6 +209,12 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         <span>↑↓ navigate</span>
         <span>↵ open</span>
         <span>⌘N new</span>
+        {quickMode && (
+          <>
+            <span>⌘E open app</span>
+            <span>⌘, settings</span>
+          </>
+        )}
         <span className="ml-auto">esc close</span>
       </div>
     </div>

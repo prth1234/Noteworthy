@@ -310,6 +310,12 @@ export default function App() {
     else if (action === "create") {
       if (title?.trim()) createTitledNote(title);
       else newNote();
+    } else if (action === "settings") {
+      setSettingsSection(undefined);
+      setActiveModal("settings");
+    } else if (action === "open-empty") {
+      setActiveModal(null);
+      store.patch((p) => ({ ...p, activeId: null }));
     }
   };
   useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);

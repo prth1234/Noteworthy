@@ -2,7 +2,11 @@ const queryEvent = "noto:search-query";
 const resultEvent = "noto:search-results";
 const readyEvent = "noto:search-ready";
 
-export type QuickAction = { action: "open" | "create"; id?: string | null; title?: string | null };
+export type QuickAction = {
+  action: "open" | "create" | "settings" | "open-empty";
+  id?: string | null;
+  title?: string | null;
+};
 
 interface DesktopAPI {
   emitTo: (label: string, event: string, payload?: unknown) => Promise<void>;

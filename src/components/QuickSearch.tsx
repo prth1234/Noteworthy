@@ -55,18 +55,26 @@ export function QuickSearch() {
   }, []);
 
   useEffect(() => {
-    const closeOnShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "w") {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "w") {
         event.preventDefault();
         dismiss();
+      } else if (key === "," || key === "/") {
+        event.preventDefault();
+        quickAction({ action: "settings" });
+      } else if (key === "e") {
+        event.preventDefault();
+        quickAction({ action: "open-empty" });
       }
     };
     document.documentElement.classList.add("quick");
-    window.addEventListener("keydown", closeOnShortcut);
+    window.addEventListener("keydown", onShortcut);
     window.addEventListener("blur", dismiss);
     return () => {
       document.documentElement.classList.remove("quick");
-      window.removeEventListener("keydown", closeOnShortcut);
+      window.removeEventListener("keydown", onShortcut);
       window.removeEventListener("blur", dismiss);
     };
   }, [dismiss]);
@@ -86,6 +94,7 @@ export function QuickSearch() {
           noteIconDefault={preferences.noteIcon}
           iconPlacement={preferences.iconPlacement}
           tags={tags}
+          quickMode
           onOpen={(id) => quickAction({ action: "open", id })}
           onNew={(title) => quickAction({ action: "create", title })}
           onDismiss={dismiss}

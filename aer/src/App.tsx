@@ -278,6 +278,10 @@ export function App() {
     if (!store.auth?.accessToken) return;
     if (action === "open" && id && store.notes.some((note) => note.id === id)) store.setActive(id);
     else if (action === "create") handleNew();
+    else if (action === "open-empty") {
+      setPalette(false);
+      store.setActive(null);
+    }
   };
   useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);
 
