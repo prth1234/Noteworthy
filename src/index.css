@@ -170,17 +170,27 @@
 }
 
 .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 64%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(115%);
-  backdrop-filter: blur(24px) saturate(115%);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 36%, transparent);
 }
 
 [data-theme="dark"] .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 58%, transparent);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 28%, transparent);
 }
 
-html[data-translucent-sidebar="true"] body {
-  background: transparent;
+.noto-settings-translucent {
+  background-color: color-mix(in srgb, var(--noto-sidebar) 38%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  backdrop-filter: blur(26px) saturate(135%);
+}
+
+[data-theme="dark"] .noto-settings-translucent {
+  background-color: color-mix(in srgb, var(--noto-sidebar) 30%, transparent);
+}
+
+html[data-translucent-sidebar="true"],
+html[data-translucent-sidebar="true"] body,
+html[data-translucent-sidebar="true"] #root {
+  background: transparent !important;
 }
 
 [data-rich-block] {

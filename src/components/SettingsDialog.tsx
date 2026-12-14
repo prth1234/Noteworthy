@@ -236,7 +236,10 @@ export function SettingsDialog(p: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-4 fade-enter"
+      className={cn(
+        "fixed inset-0 z-30 flex items-center justify-center p-4 fade-enter",
+        s.translucentSettingsSidebar ? "bg-black/30" : "bg-black/55",
+      )}
       onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
     >
       <div
@@ -252,7 +255,7 @@ export function SettingsDialog(p: Props) {
         <aside
           className={cn(
             "flex w-[204px] shrink-0 flex-col px-3 pb-3 pt-4 select-none",
-            s.translucentSettingsSidebar ? "noto-sidebar-translucent" : "noto-sidebar",
+            s.translucentSettingsSidebar ? "noto-settings-translucent" : "noto-sidebar",
           )}
         >
           <h1 className="px-2 pb-3 text-[22px] font-semibold tracking-tight text-[var(--noto-text)]">
