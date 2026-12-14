@@ -10,10 +10,11 @@ import { collectEntries, releaseMarkdown } from "./prepare-release-notes.mjs";
 test("writes a clean release summary from explicit notes and user-facing commit types", () => {
   const entries = collectEntries([
     { subject: "feat: this title is superseded", trailers: "Release-note: A little less scrolling — Long lines wrap on demand.\nRelease-note-Aer: Fast search" },
-    { subject: "fix: Search returns the first match", trailers: "" },
-    { subject: "fix(ci): repair artifact upload", trailers: "" },
+    { subject: "V1.108: fix: Search returns the first match", trailers: "" },
+    { subject: "V1.107: fix(ci): repair artifact upload", trailers: "" },
     { subject: "build tooling", trailers: "" },
-    { subject: "Compact tab menu and add tab shortcuts", trailers: "" },
+    { subject: "V1.106: Compact tab menu and add tab shortcuts", trailers: "" },
+    { subject: "V1.105: chore: add commit tooling", trailers: "" },
     { subject: "add same note", trailers: "Release-note: A little less scrolling — Long lines wrap on demand." },
   ]);
   assert.deepEqual(entries, [

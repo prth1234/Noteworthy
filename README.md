@@ -145,6 +145,8 @@ macOS .app (Tauri 2)
 
 ## Release notes
 
+In a fresh clone, run `git config --local core.hooksPath .githooks` once. New commit subjects, including those created by `acp`, then get the next `V1.xxx:` prefix automatically.
+
 The release workflow collects highlights since the last published build and puts them in both apps and on GitHub. Each app shows its current version’s highlights once after sign-in.
 
 - Use `Release-note:` in a commit body for a short highlight. An em dash followed by a sentence adds detail.

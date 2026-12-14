@@ -15,14 +15,15 @@ export function collectEntries(commits) {
       return match ? [{ edition: match[1]?.toLowerCase() ?? "both", text: match[2] }] : [];
     });
     if (!notes.length) {
-      const match = /^(feat|fix)(?:\(([^)]+)\))?!?:\s+(.+)$/i.exec(subject);
+      const unversionedSubject = subject.replace(/^V\d+\.\d+:\s*/i, "");
+      const match = /^(feat|fix)(?:\(([^)]+)\))?!?:\s+(.+)$/i.exec(unversionedSubject);
       if (match) {
         const scope = match[2]?.toLowerCase();
         if (!["ci", "build", "deps", "test", "tests", "docs", "release"].includes(scope)) {
           notes.push({ edition: scope === "main" || scope === "aer" ? scope : "both", text: match[3] });
         }
       } else {
-        const cleaned = subject.trim();
+        const cleaned = unversionedSubject.trim();
         const isInternal =
           !cleaned ||
           /^(chore|ci|build|deps|test|tests|docs|release|merge|bump|wip|revert)\b/i.test(cleaned) ||

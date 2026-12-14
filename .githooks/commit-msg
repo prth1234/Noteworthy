@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+message_file=$1
+subject=$(git stripspace --strip-comments < "$message_file" | head -n 1)
+case "$subject" in
+    ''|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+esac
+if printf '%s\n' "$subject" | grep -Eq '^V[0-9]+\.[0-9]+:'; then
+    exit 0
+fi
+
+# Use the highest version visible in this checkout, including local branches.
+prefix=$(git log --all --format=%s | awk '
+    BEGIN { major = 1; minor = 0 }
+    /^V[0-9]+\.[0-9]+:/ {
+        split(substr($0, 2), version, /[.:]/)
+        if (version[1] + 0 > major || (version[1] + 0 == major && version[2] + 0 > minor)) {
+            major = version[1] + 0
+            minor = version[2] + 0
+        }
+    }
+    END { printf "V%d.%d:", major, minor + 1 }
+')
+
+temporary=$(mktemp "${message_file}.prefix.XXXXXX")
+trap 'unlink "$temporary" 2>/dev/null || true' EXIT
+
+NOTO_COMMIT_SUBJECT="$subject" NOTO_COMMIT_PREFIX="$prefix" awk '
+    !updated {
+        candidate = $0
+        sub(/[[:space:]]+$/, "", candidate)
+        if (candidate == ENVIRON["NOTO_COMMIT_SUBJECT"]) {
+            $0 = ENVIRON["NOTO_COMMIT_PREFIX"] " " $0
+            updated = 1
+        }
+    }
+    { print }
+' "$message_file" > "$temporary"
+mv "$temporary" "$message_file"
