@@ -9,6 +9,7 @@ import { PiDotsSixVertical } from "react-icons/pi";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Checkbox } from "@openai/apps-sdk-ui/components/Checkbox";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import type { Block, BlockType, Note, Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
@@ -432,21 +433,9 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
   };
   return (
     <div className="group/code relative my-1.5 rounded-lg border noto-border bg-transparent">
-      <button
-        type="button"
-        onClick={copy}
-        aria-label={copied ? "Copied code" : "Copy code"}
-        title={copied ? "Copied" : "Copy code"}
-        className={cn(
-          "absolute -left-6 top-0.5 z-10 grid size-6 place-items-center rounded-full text-[var(--noto-text-secondary)] transition-opacity hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] focus-visible:opacity-100",
-          copied ? "opacity-100" : "pointer-events-none opacity-0 focus-visible:pointer-events-auto group-hover/code:pointer-events-auto group-hover/code:opacity-100",
-        )}
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      </button>
       <div className={cn(
         "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 backdrop-blur-md transition-opacity group-focus-within/code:opacity-100 group-hover/code:opacity-100",
-        menuOpen ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within/code:pointer-events-auto group-hover/code:pointer-events-auto",
+        menuOpen || copied ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within/code:pointer-events-auto group-hover/code:pointer-events-auto",
       )}>
         <Menu onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
           <Menu.Trigger>
@@ -482,14 +471,28 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
                 ))}
               </Menu.SubContent>
             </Menu.Sub>
-            <Menu.Item onSelect={() => onPatch({ wrap: !wrapped })}>
-              <span className="flex w-full items-center justify-between gap-2">
+            <Menu.CheckboxItem
+              checked={wrapped}
+              onCheckedChange={(wrap) => onPatch({ wrap })}
+              onSelect={(event) => event.preventDefault()}
+              className="[&>div>div:first-child]:hidden"
+            >
+              <span className="flex w-full items-center justify-between gap-3">
                 Wrap lines
-                {wrapped && <Check className="size-3" />}
+                <span inert><Switch checked={wrapped} /></span>
               </span>
-            </Menu.Item>
+            </Menu.CheckboxItem>
           </Menu.Content>
         </Menu>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={copied ? "Copied code" : "Copy code"}
+          title={copied ? "Copied" : "Copy code"}
+          className="grid size-5 place-items-center rounded-md text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+        >
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+        </button>
         <button
           type="button"
           onClick={onDelete}
@@ -2346,7 +2349,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         >
           {/* Gutter controls — stay visible while this block's menu is open */}
           {!locked && (
-          <div className={cn("absolute -left-11 flex items-center gap-0.5 transition-opacity", b.type === "code" ? "top-7" : "top-1/2 -translate-y-1/2", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
+          <div className={cn("absolute -left-11 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity", hover === b.id || blockMenuFor === b.id ? "opacity-100" : "opacity-0")}>
             <button
               type="button"
               className="rounded-full p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
