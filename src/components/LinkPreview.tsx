@@ -15,7 +15,7 @@ import {
 } from "react-icons/pi";
 import type { Block } from "@/lib/types";
 import { openExternal, cn } from "@/lib/utils";
-import { domainOf, flipSiteTitle, unfurlUrl, type Unfurled } from "@/lib/urls";
+import { browserBookmarkIcon, domainOf, flipSiteTitle, unfurlUrl, type Unfurled } from "@/lib/urls";
 
 export const LINK_ICONS: { id: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "star-four", label: "Sparkle", Icon: PiStarFourLight },
@@ -42,16 +42,17 @@ export function siteLetter(url: string): string {
 }
 
 export function LetterTile({ url, icon, fallbackIcon, className }: { url: string; icon?: string; fallbackIcon?: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (icon && !failed) {
+  const source = icon || browserBookmarkIcon(url);
+  const [failedSource, setFailedSource] = useState<string>();
+  if (source && source !== failedSource) {
     return (
       <img
-        src={icon}
+        src={source}
         alt=""
         aria-hidden
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSource(source)}
         className={cn("h-4 w-4 shrink-0 rounded bg-[var(--noto-surface)] object-contain", className)}
       />
     );

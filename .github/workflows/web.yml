@@ -1,0 +1,72 @@
+name: Deploy Noteworthy Web
+
+on:
+  push:
+    branches:
+      - main
+      - pxrth/noteworthy-web
+    paths:
+      - ".github/workflows/web.yml"
+      - "index.html"
+      - "package*.json"
+      - "public/**"
+      - "scripts/prepare-release-notes.mjs"
+      - "scripts/web-service-worker.js"
+      - "src/**"
+      - "tsconfig*.json"
+      - "validate.ts"
+      - "vite.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: noteworthy-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - run: npm run validate
+      - run: node --test scripts/prepare-release-notes.test.mjs
+      - name: Prepare release notes
+        id: notes
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          WEB_VERSION: 0.1.${{ github.run_number }}
+        run: node scripts/prepare-release-notes.mjs "$WEB_VERSION" "" "$PUSH_BEFORE"
+      - name: Build site
+        run: npm run build
+        env:
+          VITE_WEB_BASE: ${{ format('{0}/', steps.pages.outputs.base_path) }}
+          VITE_RELEASE_NOTES: ${{ steps.notes.outputs.metadata }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
