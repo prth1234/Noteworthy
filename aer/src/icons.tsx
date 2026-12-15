@@ -28,8 +28,8 @@ export const IconHeart = ({ size = 14, class: c, filled }: P & { filled?: boolea
 export const IconTag = ({ size = 13, class: c }: P) => (
   <svg {...base(size, c)}><path d="M20.6 13.4 12.4 21.6a2 2 0 0 1-2.8 0L2 14V4h10l8.6 8.6a1.1 1.1 0 0 1 0 .8Z" /><circle cx="7.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></svg>
 );
-export const IconChevron = ({ direction }: { direction: "left" | "right" }) => (
-  <svg {...base(14)} aria-hidden="true"><path d={direction === "left" ? "m14 7-5 5 5 5" : "m10 7 5 5-5 5"} /></svg>
+export const IconChevron = ({ direction, size = 14 }: { direction: "left" | "right"; size?: number }) => (
+  <svg {...base(size)} aria-hidden="true"><path d={direction === "left" ? "m14 7-5 5 5 5" : "m10 7 5 5-5 5"} /></svg>
 );
 export const IconDots = ({ size = 14, class: c }: P) => (
   <svg {...base(size, c)} fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>

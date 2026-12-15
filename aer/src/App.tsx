@@ -42,6 +42,15 @@ export function App() {
   const updater = useUpdater();
   const isPhone = useIsPhoneLayout();
   const [phoneScreen, setPhoneScreen] = useState<"list" | "editor">("list");
+  const [swipeOffset, setSwipeOffset] = useState<number | null>(null);
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    active: boolean;
+    cancelled: boolean;
+    lastDx: number;
+  } | null>(null);
   const [sbOpen, setSbOpen] = useState(true);
   const [sbWidth, setSbWidth] = useState(() => {
     const v = Number(localStorage.getItem("noto.lite.sbWidth"));
@@ -135,8 +144,65 @@ export function App() {
 
   const openNote = useCallback((id: string) => {
     store.setActive(id);
-    if (isPhone) setPhoneScreen("editor");
+    if (isPhone) {
+      setSwipeOffset(null);
+      setPhoneScreen("editor");
+    }
   }, [store.setActive, isPhone]);
+
+  const handlePhoneTouchStart = useCallback((e: TouchEvent) => {
+    if (!isPhone || phoneScreen !== "editor" || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const target = e.target as HTMLElement | null;
+    const fromLeftEdge = t.clientX <= 42;
+    if (!fromLeftEdge && target?.closest?.("table, pre, .table-wrap")) return;
+    swipeRef.current = {
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: Date.now(),
+      active: false,
+      cancelled: false,
+      lastDx: 0,
+    };
+  }, [isPhone, phoneScreen]);
+
+  const handlePhoneTouchMove = useCallback((e: TouchEvent) => {
+    const s = swipeRef.current;
+    if (!s || s.cancelled || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - s.startX;
+    const dy = t.clientY - s.startY;
+    if (!s.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        s.cancelled = true;
+        return;
+      }
+      if (dx > 12 && dx > Math.abs(dy) * 1.35) {
+        s.active = true;
+        s.lastDx = dx;
+        setSwipeOffset(dx);
+      }
+      return;
+    }
+    const clamped = Math.max(0, dx);
+    s.lastDx = clamped;
+    setSwipeOffset(clamped);
+  }, []);
+
+  const handlePhoneTouchEnd = useCallback(() => {
+    const s = swipeRef.current;
+    swipeRef.current = null;
+    if (!s || !s.active) {
+      setSwipeOffset(null);
+      return;
+    }
+    const elapsed = Date.now() - s.startTime;
+    const threshold = Math.min(110, window.innerWidth * 0.28);
+    if (s.lastDx > threshold || (s.lastDx > 44 && elapsed < 260)) {
+      setPhoneScreen("list");
+    }
+    setSwipeOffset(null);
+  }, []);
 
   const handleNew = () => {
     const id = store.createNote();
@@ -337,10 +403,21 @@ export function App() {
   ].filter(Boolean).join(" ");
   const activeSaving = !!store.activeNote && store.syncStatus === "syncing" && store.updatingNoteIds.has(store.activeNote.id);
   const activeDirty = !!store.activeNote && store.updatingNoteIds.has(store.activeNote.id);
+  const phoneSwipeProgress = isPhone && swipeOffset !== null
+    ? Math.min(1, Math.max(0, swipeOffset / (typeof window !== "undefined" ? window.innerWidth : 390)))
+    : null;
+  const sidebarPhoneStyle = isPhone
+    ? phoneSwipeProgress !== null
+      ? { width: "100%", transform: `translate3d(${-26 * (1 - phoneSwipeProgress)}%, 0, 0)`, transition: "none" }
+      : { width: "100%" }
+    : { width: sbOpen ? sbWidth : 0 };
+  const mainPhoneStyle = isPhone && swipeOffset !== null
+    ? { transform: `translate3d(${swipeOffset}px, 0, 0)`, transition: "none" }
+    : undefined;
   return (
     <div class={shellClasses}>
       {/* Sidebar */}
-      <aside class={`sidebar${sbResizing ? " resizing" : ""}`} style={{ width: isPhone ? "100%" : sbOpen ? sbWidth : 0 }}>
+      <aside class={`sidebar${sbResizing ? " resizing" : ""}`} style={sidebarPhoneStyle}>
         {!isPhone && (
           <div class="sb-top" data-tauri-drag-region>
             <span class="traffic-pad" data-tauri-drag-region />
@@ -645,7 +722,14 @@ export function App() {
       </aside>
 
       {/* Main canvas */}
-      <main class="main">
+      <main
+        class="main"
+        style={mainPhoneStyle}
+        onTouchStart={handlePhoneTouchStart}
+        onTouchMove={handlePhoneTouchMove}
+        onTouchEnd={handlePhoneTouchEnd}
+        onTouchCancel={handlePhoneTouchEnd}
+      >
         <header class="topbar" data-tauri-drag-region={!isPhone || undefined}>
           {isPhone ? (
             <>
@@ -655,7 +739,7 @@ export function App() {
                 aria-label="Back to notes"
                 onClick={() => setPhoneScreen("list")}
               >
-                <IconChevron direction="left" />
+                <IconChevron direction="left" size={20} />
                 <span>Notes</span>
               </button>
               <button

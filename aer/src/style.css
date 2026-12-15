@@ -868,11 +868,11 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
 .phone-back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 0 10px 0 6px;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 12px 0 6px;
   border-radius: 9999px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text);
   touch-action: manipulation;
@@ -898,12 +898,32 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
   background: rgba(239, 68, 68, 0.18);
 }
 
+.shell.phone {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
 .shell.phone .sb-resize,
 .shell.phone .kbd-hint { display: none; }
 .shell.phone .sidebar {
+  position: absolute;
+  inset: 0;
   width: 100% !important;
+  z-index: 1;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+  will-change: transform;
+}
+.shell.phone.phone-list .sidebar {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.shell.phone.phone-editor .sidebar {
+  transform: translate3d(-26%, 0, 0);
+  opacity: 0.72;
+  pointer-events: none;
 }
 .shell.phone .brand-row { padding-top: 8px; }
 .shell.phone .nav-btn,
@@ -912,14 +932,39 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
   padding-top: 6px;
   padding-bottom: 6px;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.shell.phone .note-row .dots { opacity: 0.72; width: 32px; height: 32px; }
-.shell.phone.phone-list .main { display: none; }
-.shell.phone.phone-editor .sidebar { display: none; }
-.shell.phone.phone-editor .main {
+/* Prevent iOS WebKit first-tap hover heuristic from intercepting note taps */
+.shell.phone .note-row .dots {
+  display: inline-flex;
+  opacity: 0.65;
+  width: 32px;
+  height: 32px;
+}
+.shell.phone .note-row:hover .pin-dot,
+.shell.phone .note-row:hover .fav-dot,
+.shell.phone .note-row:hover .sync-dot {
+  display: inline-flex;
+}
+.shell.phone .main {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  z-index: 2;
+  background: var(--bg-canvas);
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.55);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.shell.phone.phone-list .main {
+  transform: translate3d(100%, 0, 0);
+  pointer-events: none;
+}
+.shell.phone.phone-editor .main {
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
 }
 .shell.phone .topbar {
   min-height: 48px;
