@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { Update } from "@tauri-apps/plugin-updater";
-
-const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+import { isIOS, isTauri } from "./platform";
 
 export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
 
@@ -12,7 +11,7 @@ export function useUpdater() {
   const [error, setError] = useState<string | null>(null);
 
   const checkNow = useCallback(async (silent = false): Promise<Update | null> => {
-    if (!isTauri()) return null;
+    if (!isTauri() || isIOS()) return null;
     if (!silent) {
       setStatus("checking");
       setError(null);
@@ -39,7 +38,7 @@ export function useUpdater() {
   }, []);
 
   const installNow = useCallback(async () => {
-    if (!isTauri()) return;
+    if (!isTauri() || isIOS()) return;
     let target = updateObj;
     if (!target) target = await checkNow(false);
     if (!target) return;
@@ -68,7 +67,7 @@ export function useUpdater() {
   }, [updateObj, checkNow]);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || isIOS()) return;
     const t = window.setTimeout(() => { void checkNow(true); }, 4000);
     return () => window.clearTimeout(t);
   }, [checkNow]);

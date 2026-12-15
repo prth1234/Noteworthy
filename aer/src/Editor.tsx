@@ -397,16 +397,73 @@ function TableCell({
 
 function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; locked?: boolean; onPatch: (p: Partial<Block>) => void; onCellSelect?: (sel: { x: number; y: number } | null) => void }) {
   const t = block.table ?? { headers: ["Column 1", "Column 2"], rows: [["", ""]] };
+  const [colWidths, setColWidths] = useState<Record<number, number>>({});
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
+
+  const startResizeCol = (colIdx: number, startX: number, thEl: HTMLElement | null) => {
+    const startW = colWidths[colIdx] ?? thEl?.getBoundingClientRect().width ?? 140;
+    const apply = (clientX: number) => {
+      const next = Math.round(Math.min(720, Math.max(72, startW + (clientX - startX))));
+      setColWidths((prev) => ({ ...prev, [colIdx]: next }));
+    };
+    const onMouseMove = (ev: MouseEvent) => apply(ev.clientX);
+    const onTouchMove = (ev: TouchEvent) => {
+      if (ev.touches[0]) {
+        ev.preventDefault();
+        apply(ev.touches[0].clientX);
+      }
+    };
+    const stop = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", stop);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", stop);
+      window.removeEventListener("touchcancel", stop);
+    };
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", stop);
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", stop);
+    window.addEventListener("touchcancel", stop);
+  };
+
+  const colStyle = (c: number) => {
+    const w = colWidths[c];
+    return w ? { width: `${w}px`, minWidth: `${w}px`, maxWidth: `${w}px` } : undefined;
+  };
+  const hasCustomWidths = Object.keys(colWidths).length > 0;
+
   return (
     <div class="tbl-outer">
       <div class="tbl-wrap">
-        <table class="tbl">
+        <table class={`tbl${hasCustomWidths ? " custom-widths" : ""}`}>
         <thead>
           <tr>
             {t.headers.map((h, c) => (
-              <th key={c}>
+              <th key={c} style={colStyle(c)}>
                 <TableCell value={h} placeholder={`Col ${c + 1}`} bold locked={locked} onChange={(v) => set(t.headers.map((x, i) => (i === c ? v : x)), t.rows)} onSelectChange={onCellSelect} />
+                <div
+                  class="tbl-col-resize"
+                  title="Drag to resize column (double-click to reset)"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    startResizeCol(c, e.clientX, (e.currentTarget as HTMLElement).parentElement);
+                  }}
+                  onTouchStart={(e) => {
+                    if (!e.touches[0]) return;
+                    e.stopPropagation();
+                    startResizeCol(c, e.touches[0].clientX, (e.currentTarget as HTMLElement).parentElement);
+                  }}
+                  onDblClick={(e) => {
+                    e.stopPropagation();
+                    setColWidths((prev) => {
+                      const next = { ...prev };
+                      delete next[c];
+                      return next;
+                    });
+                  }}
+                />
               </th>
             ))}
             <th class="tbl-act" style={{ textAlign: "right" }}>
@@ -420,7 +477,7 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
           {t.rows.map((row, r) => (
             <tr key={r}>
               {row.map((cell, c) => (
-                <td key={c}>
+                <td key={c} style={colStyle(c)}>
                   <TableCell value={cell} placeholder="…" locked={locked} onChange={(v) => set(t.headers, t.rows.map((rw, ri) => rw.map((cl, ci) => (ri === r && ci === c ? v : cl))))} onSelectChange={onCellSelect} />
                 </td>
               ))}

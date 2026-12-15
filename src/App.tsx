@@ -16,6 +16,7 @@ import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
 import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "@/lib/noteHistory";
 import { NoteIcon, tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
+import { useIsPhoneLayout } from "@/lib/platform";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
 import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
@@ -43,6 +44,17 @@ const tip = (label: string, shortcut?: string) => (
 export default function App() {
   const store = useStore();
   const { activeNote, settings } = store;
+  const isPhone = useIsPhoneLayout();
+  const [phoneScreen, setPhoneScreen] = useState<"list" | "editor">("list");
+  const [swipeOffset, setSwipeOffset] = useState<number | null>(null);
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    active: boolean;
+    cancelled: boolean;
+    lastDx: number;
+  } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     try {
@@ -235,7 +247,65 @@ export default function App() {
         : [id],
       activeId: id,
     }));
-  }, [store, settings.showTabs]);
+    if (isPhone) {
+      setSwipeOffset(null);
+      setPhoneScreen("editor");
+    }
+  }, [store, settings.showTabs, isPhone]);
+
+  const handlePhoneTouchStart = useCallback((e: React.TouchEvent) => {
+    if (!isPhone || phoneScreen !== "editor" || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const target = e.target as HTMLElement | null;
+    const fromLeftEdge = t.clientX <= 42;
+    if (!fromLeftEdge && target?.closest?.("table, pre")) return;
+    swipeRef.current = {
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: Date.now(),
+      active: false,
+      cancelled: false,
+      lastDx: 0,
+    };
+  }, [isPhone, phoneScreen]);
+
+  const handlePhoneTouchMove = useCallback((e: React.TouchEvent) => {
+    const s = swipeRef.current;
+    if (!s || s.cancelled || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - s.startX;
+    const dy = t.clientY - s.startY;
+    if (!s.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        s.cancelled = true;
+        return;
+      }
+      if (dx > 12 && dx > Math.abs(dy) * 1.35) {
+        s.active = true;
+        s.lastDx = dx;
+        setSwipeOffset(dx);
+      }
+      return;
+    }
+    const clamped = Math.max(0, dx);
+    s.lastDx = clamped;
+    setSwipeOffset(clamped);
+  }, []);
+
+  const handlePhoneTouchEnd = useCallback(() => {
+    const s = swipeRef.current;
+    swipeRef.current = null;
+    if (!s || !s.active) {
+      setSwipeOffset(null);
+      return;
+    }
+    const elapsed = Date.now() - s.startTime;
+    const threshold = Math.min(110, window.innerWidth * 0.28);
+    if (s.lastDx > threshold || (s.lastDx > 44 && elapsed < 260)) {
+      setPhoneScreen("list");
+    }
+    setSwipeOffset(null);
+  }, []);
 
   const historyAccount = store.auth?.accessToken ? store.auth.email : null;
   const historyNoteId = store.activeNote?.id ?? null;
@@ -293,8 +363,12 @@ export default function App() {
   const newNote = useCallback(() => {
     const id = store.createNote();
     setAutoFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+    if (isPhone) {
+      setSwipeOffset(null);
+      setPhoneScreen("editor");
+    }
     return id;
-  }, [store]);
+  }, [store, isPhone]);
 
   const createTitledNote = useCallback((title: string) => {
     const id = store.createNote();
@@ -545,40 +619,55 @@ export default function App() {
     );
   }
 
+  const phoneSwipeProgress = isPhone && swipeOffset !== null
+    ? Math.min(1, Math.max(0, swipeOffset / (typeof window !== "undefined" ? window.innerWidth : 390)))
+    : null;
+  const sidebarPhoneStyle = isPhone
+    ? phoneSwipeProgress !== null
+      ? { width: "100%", transform: `translate3d(${-26 * (1 - phoneSwipeProgress)}%, 0, 0)`, transition: "none" }
+      : { width: "100%" }
+    : { width: sidebarOpen ? sidebarWidth : 0 };
+  const mainPhoneStyle = isPhone && swipeOffset !== null
+    ? { transform: `translate3d(${swipeOffset}px, 0, 0)`, transition: "none" }
+    : undefined;
+
   return (
     <div
       className={cn(
         "flex h-full overflow-hidden text-[var(--noto-text)]",
-        sidebarOpen ? (settings.translucentSidebar ? "bg-transparent" : "noto-sidebar") : "noto-canvas",
+        isPhone ? `noto-phone noto-phone-${phoneScreen}` : (sidebarOpen ? (settings.translucentSidebar ? "bg-transparent" : "noto-sidebar") : "noto-canvas"),
       )}
     >
       {/* Unified full-height ChatGPT-style sidebar panel */}
       <div
         className={cn(
           "flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out",
+          isPhone && "noto-phone-sidebar",
           settings.translucentSidebar ? "noto-sidebar-translucent" : "noto-sidebar",
         )}
-        style={{ width: sidebarOpen ? sidebarWidth : 0 }}
-        aria-hidden={!sidebarOpen}
+        style={sidebarPhoneStyle}
+        aria-hidden={!isPhone && !sidebarOpen}
       >
-        <div
-          data-tauri-drag-region
-          className="flex h-10 shrink-0 select-none items-center pr-2.5"
-        >
-          <span data-tauri-drag-region className="w-[78px] shrink-0" />
-          {sidebarOpen && (
-            <>
-              <Tooltip content={tip("Hide sidebar", "⌘B")} side="bottom" compact>
-                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(false)} aria-label="Hide sidebar">
-                  <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                </Button>
-              </Tooltip>
-              <span data-tauri-drag-region className="flex-1" />
-            </>
-          )}
-        </div>
-        {sidebarOpen && (
-          <div className="flex items-center justify-between px-4 pb-3 pt-1.5 select-none">
+        {!isPhone && (
+          <div
+            data-tauri-drag-region
+            className="flex h-10 shrink-0 select-none items-center pr-2.5"
+          >
+            <span data-tauri-drag-region className="w-[78px] shrink-0" />
+            {sidebarOpen && (
+              <>
+                <Tooltip content={tip("Hide sidebar", "⌘B")} side="bottom" compact>
+                  <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(false)} aria-label="Hide sidebar">
+                    <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                  </Button>
+                </Tooltip>
+                <span data-tauri-drag-region className="flex-1" />
+              </>
+            )}
+          </div>
+        )}
+        {(isPhone || sidebarOpen) && (
+          <div className="flex items-center justify-between px-4 pb-3 pt-2 select-none">
             <span
               className="inline-flex min-w-0 items-center gap-2 text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]"
               style={settings.appTitleColor ? { color: settings.appTitleColor } : undefined}
@@ -586,6 +675,16 @@ export default function App() {
               {settings.appTitleIcon ? <NoteIcon id={settings.appTitleIcon} className="h-5 w-5 shrink-0" /> : null}
               <span className="truncate">{settings.appTitle?.trim() || "Noteworthy"}</span>
             </span>
+            {isPhone && (
+              <div className="flex items-center gap-1">
+                <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setActiveModal("search")} aria-label="Search">
+                  <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+                <Button color="secondary" variant="ghost" size="sm" uniform onClick={newNote} aria-label="New note">
+                  <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+              </div>
+            )}
           </div>
         )}
         <div className="min-h-0 flex-1">
@@ -636,52 +735,78 @@ export default function App() {
       </div>
 
       {/* Main canvas */}
-      <main className={cn("noto-canvas flex min-w-0 flex-1 flex-col overflow-hidden", sidebarOpen && "rounded-l-[14px]")}>
+      <main
+        className={cn("noto-canvas flex min-w-0 flex-1 flex-col overflow-hidden", sidebarOpen && !isPhone && "rounded-l-[14px]", isPhone && "noto-phone-main")}
+        style={mainPhoneStyle}
+        onTouchStart={handlePhoneTouchStart}
+        onTouchMove={handlePhoneTouchMove}
+        onTouchEnd={handlePhoneTouchEnd}
+        onTouchCancel={handlePhoneTouchEnd}
+      >
         <header
           id="titlebar"
-          data-tauri-drag-region
+          data-tauri-drag-region={!isPhone || undefined}
           className={cn(
-            "flex h-10 shrink-0 select-none items-center gap-1 pr-3",
-            sidebarOpen ? "pl-3" : "pl-[78px]",
+            "flex shrink-0 select-none items-center gap-1 pr-3",
+            isPhone ? "h-12 pl-2" : cn("h-10", sidebarOpen ? "pl-3" : "pl-[78px]"),
           )}
         >
-          {!sidebarOpen && (
-            <div className="mr-1 flex items-center gap-0.5">
-              <Tooltip content={tip("Show sidebar", "⌘B")} side="bottom" compact>
-                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(true)} aria-label="Show sidebar">
-                  <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                </Button>
-              </Tooltip>
-              <Tooltip content={tip("New note", "⌘N")} side="bottom" compact>
-                <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
-                  <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                </Button>
-              </Tooltip>
-              <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
-                <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Search">
-                  <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                </Button>
-              </Tooltip>
+          {isPhone ? (
+            <div className="mr-1 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPhoneScreen("list")}
+                aria-label="Back to notes"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 text-[15px] font-semibold text-[var(--noto-text)] active:bg-[var(--noto-active)]"
+              >
+                <ChevronLeft className="size-5" />
+                <span>Notes</span>
+              </button>
+              <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setActiveModal("search")} aria-label="Search">
+                <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+              </Button>
             </div>
+          ) : (
+            <>
+              {!sidebarOpen && (
+                <div className="mr-1 flex items-center gap-0.5">
+                  <Tooltip content={tip("Show sidebar", "⌘B")} side="bottom" compact>
+                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(true)} aria-label="Show sidebar">
+                      <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                    </Button>
+                  </Tooltip>
+                  <Tooltip content={tip("New note", "⌘N")} side="bottom" compact>
+                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
+                      <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                    </Button>
+                  </Tooltip>
+                  <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
+                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Search">
+                      <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                    </Button>
+                  </Tooltip>
+                </div>
+              )}
+              <div className="mr-1 flex items-center gap-0.5">
+                <Tooltip content={tip("Back", "⌘[")} side="bottom" compact>
+                  <span className="inline-flex">
+                    <Button color="secondary" variant="ghost" size="xs" uniform
+                      disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)} aria-label="Back">
+                      <ChevronLeft className="size-3.5" />
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Tooltip content={tip("Forward", "⌘]")} side="bottom" compact>
+                  <span className="inline-flex">
+                    <Button color="secondary" variant="ghost" size="xs" uniform
+                      disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)} aria-label="Forward">
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </span>
+                </Tooltip>
+              </div>
+            </>
           )}
-          <div className="mr-1 flex items-center gap-0.5">
-            <Tooltip content={tip("Back", "⌘[")} side="bottom" compact>
-              <span className="inline-flex">
-                <Button color="secondary" variant="ghost" size="xs" uniform
-                  disabled={!previousVisit} onClick={() => navigateHistory(previousVisit)} aria-label="Back">
-                  <ChevronLeft className="size-3.5" />
-                </Button>
-              </span>
-            </Tooltip>
-            <Tooltip content={tip("Forward", "⌘]")} side="bottom" compact>
-              <span className="inline-flex">
-                <Button color="secondary" variant="ghost" size="xs" uniform
-                  disabled={!nextVisit} onClick={() => navigateHistory(nextVisit)} aria-label="Forward">
-                  <ChevronRight className="size-3.5" />
-                </Button>
-              </span>
-            </Tooltip>
-          </div>
           {settings.showTabs ? (
             <Tabs
               tabs={tabs}

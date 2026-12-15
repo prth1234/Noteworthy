@@ -2,6 +2,8 @@ import { useState } from "preact/hooks";
 import loginBg from "./assets/login-bg.svg";
 import { Dither } from "./Dither";
 
+import { isIOS } from "./lib/platform";
+
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
 interface Props {
@@ -20,12 +22,19 @@ export function GoogleLoginScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clientId = initialClientId || env?.VITE_GOOGLE_CLIENT_ID || "";
-  const clientSecret = initialClientSecret || env?.VITE_GOOGLE_CLIENT_SECRET || "";
+  const ios = isIOS();
+  const clientId = ios
+    ? (env?.VITE_GOOGLE_IOS_CLIENT_ID || initialClientId || "")
+    : (initialClientId || env?.VITE_GOOGLE_CLIENT_ID || "");
+  const clientSecret = ios ? "" : (initialClientSecret || env?.VITE_GOOGLE_CLIENT_SECRET || "");
 
   const handleSignIn = async () => {
     if (!clientId.trim()) {
-      setError("Google OAuth is not configured in this build.");
+      setError(
+        ios
+          ? "iOS Google OAuth Client ID (VITE_GOOGLE_IOS_CLIENT_ID) is not configured in this build."
+          : "Google OAuth is not configured in this build.",
+      );
       return;
     }
     setBusy(true);

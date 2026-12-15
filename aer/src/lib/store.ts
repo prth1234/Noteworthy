@@ -762,6 +762,45 @@ export function useStore() {
     }, 220);
   }, [data]);
 
+  useEffect(() => {
+    const flushForSuspend = () => {
+      if (timer.current) {
+        window.clearTimeout(timer.current);
+        timer.current = null;
+      }
+      try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
+      writeSyncQueueLocal(syncQueueRef.current);
+      if (isTauri()) void mirrorSqlite(stateRef.current);
+      if (syncQueueRef.current.size > 0 && authRef.current?.accessToken && !pushingRef.current) {
+        void pushDirtyNotes();
+      }
+    };
+    const handleResume = () => {
+      if (!authRef.current?.accessToken) return;
+      if (syncQueueRef.current.size > 0) {
+        void pushDirtyNotes().then((ok) => {
+          if (ok) void syncDriveNow();
+        });
+      } else {
+        void syncDriveNow();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushForSuspend();
+      else if (document.visibilityState === "visible") handleResume();
+    };
+    window.addEventListener("pagehide", flushForSuspend);
+    window.addEventListener("pageshow", handleResume);
+    window.addEventListener("online", handleResume);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", flushForSuspend);
+      window.removeEventListener("pageshow", handleResume);
+      window.removeEventListener("online", handleResume);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [pushDirtyNotes, syncDriveNow]);
+
   const refreshNotes = useCallback(async () => {
     if (isTauri()) {
       const fromDb = await loadSharedSqlite(stateRef.current, true);

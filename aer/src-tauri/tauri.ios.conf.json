@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "title": "Noteworthy Aer"
+      }
+    ],
+    "macOSPrivateApi": false
+  },
+  "bundle": {
+    "iOS": {
+      "developmentTeam": "ZR3847S2Q9"
+    }
+  }
+}
