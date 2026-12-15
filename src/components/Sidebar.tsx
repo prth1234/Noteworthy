@@ -466,16 +466,16 @@ export function Sidebar(p: Props) {
                     <NoteIcon id={iconId} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
                   ) : null}
 
-                  <span className="min-w-0 flex-1 truncate leading-[1.45]">
+                  <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "decoration-wavy underline-offset-[3px]",
+                        "noto-sidebar-note-title relative block w-fit max-w-full",
                         active || menuOpen
-                          ? "underline decoration-[#ffe32e]"
-                          : "group-hover:underline group-hover:decoration-[#ffe32e]/45 group-focus-visible:underline group-focus-visible:decoration-[#ffe32e]/45",
+                          ? "after:opacity-100"
+                          : "group-hover:after:opacity-45 group-focus-visible:after:opacity-45",
                       )}
                     >
-                      {n.title.trim() || "Untitled"}
+                      <span className="block truncate leading-[1.45]">{n.title.trim() || "Untitled"}</span>
                     </span>
                   </span>
 
