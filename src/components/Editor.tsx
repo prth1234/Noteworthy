@@ -1354,6 +1354,34 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     });
   }, [focusBlock, push, title]);
 
+  useEffect(() => {
+    const onDeleteBlock = (e: Event) => {
+      if (locked) return;
+      const id = (e as CustomEvent<{ blockId?: string }>).detail?.blockId;
+      if (id) deleteBlock(id);
+    };
+    const onUnlink = (e: Event) => {
+      if (locked) return;
+      const { blockId, url } = (e as CustomEvent<{ blockId?: string; url?: string }>).detail ?? {};
+      if (!blockId || !url) return;
+      const cur = blocks.find((b) => b.id === blockId);
+      if (!cur) return;
+      const escaped = url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const nextText = cur.text
+        .replace(new RegExp(`\\[([^\\]]*)\\]\\(${escaped}\\)`, "g"), "$1")
+        .replace(new RegExp(escaped, "g"), "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      patchBlock(blockId, { text: nextText });
+    };
+    window.addEventListener("noto:delete-block", onDeleteBlock);
+    window.addEventListener("noto:remove-inline-link", onUnlink);
+    return () => {
+      window.removeEventListener("noto:delete-block", onDeleteBlock);
+      window.removeEventListener("noto:remove-inline-link", onUnlink);
+    };
+  }, [blocks, deleteBlock, locked, patchBlock]);
+
   /** Serialize a rich block and pick up "/" slash state. */
   const handleRichInput = useCallback((id: string) => {
     const el = richRefs.current.get(id);

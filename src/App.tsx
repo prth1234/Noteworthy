@@ -76,7 +76,7 @@ export default function App() {
     setZoomHud(Math.round((scale / 16) * 100));
     zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
   }, []);
-  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; url: string; text: string } | null>(null);
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; kind: "link" | "image"; url: string; text: string; blockIdx?: number } | null>(null);
   const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | undefined>(undefined);
   const updater = useUpdater();
 
@@ -168,18 +168,30 @@ export default function App() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
-  // Secondary-click on any rendered link: copy actions, Google search, open.
+  // Secondary-click on any rendered link or image: copy actions, Google search, open, remove.
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {
       const t = e.target as HTMLElement | null;
+      const blockEl = t?.closest?.("[data-block-idx]") as HTMLElement | null;
+      const blockIdx = blockEl ? Number(blockEl.dataset.blockIdx) : undefined;
       const tagged = t?.closest?.("[data-link-url]") as HTMLElement | null;
       const anchor = t?.closest?.("a[href]") as HTMLAnchorElement | null;
-      const raw = tagged?.dataset.linkUrl || anchor?.getAttribute("href") || "";
-      if (!/^https?:\/\//i.test(raw)) return;
-      e.preventDefault();
-      const label =
-        tagged?.dataset.linkText || anchor?.textContent || raw;
-      setLinkMenu({ x: e.clientX, y: e.clientY, url: raw, text: label.trim().slice(0, 120) || raw });
+      if (tagged || anchor) {
+        const raw = tagged?.dataset.linkUrl || anchor?.getAttribute("href") || "";
+        if (!/^https?:\/\//i.test(raw)) return;
+        e.preventDefault();
+        const label = tagged?.dataset.linkText || anchor?.textContent || raw;
+        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "link", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx });
+        return;
+      }
+      const img = blockEl ? (t?.closest?.("img") as HTMLImageElement | null) : null;
+      if (img) {
+        const raw = img.currentSrc || img.getAttribute("src") || "";
+        if (!raw) return;
+        e.preventDefault();
+        const label = img.alt || raw;
+        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "image", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx });
+      }
     };
     const dismiss = () => setLinkMenu(null);
     const onKey = (e: KeyboardEvent) => {
@@ -1176,53 +1188,95 @@ export default function App() {
           });
         }}
       />
-      {linkMenu && (
-        <div
-          className="fixed z-[100] min-w-[220px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-2xl fade-enter"
-          style={{
-            left: Math.min(linkMenu.x, window.innerWidth - 240),
-            top: Math.min(linkMenu.y, window.innerHeight - 200),
-          }}
-          onClick={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.preventDefault()}
-          role="menu"
-          aria-label="Link actions"
-        >
-          {([
-            {
-              label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
-              run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
-            },
-            {
-              label: "Copy link", icon: <Copy className="h-4 w-4" />,
-              run: () => void copyLinkText("Link", linkMenu.url),
-            },
-            {
-              label: `Copy “${linkMenu.text.length > 28 ? `${linkMenu.text.slice(0, 28)}…` : linkMenu.text}”`,
-              icon: <Text className="h-4 w-4" />,
-              run: () => void copyLinkText("Text", linkMenu.text),
-            },
-            {
-              label: "Search with Google", icon: <Search className="h-4 w-4" />,
-              run: () => {
-                const q = linkMenu.text && linkMenu.text !== linkMenu.url ? linkMenu.text : linkMenu.url;
-                void openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
-                setLinkMenu(null);
+      {linkMenu && (() => {
+        const targetBlock = activeNote && !activeNote.locked && linkMenu.blockIdx !== undefined
+          ? activeNote.blocks[linkMenu.blockIdx]
+          : undefined;
+        const canRemove = !!targetBlock && (
+          linkMenu.kind === "image"
+            ? targetBlock.type === "image"
+            : true
+        );
+        const items: { label: string; icon: React.ReactNode; danger?: boolean; run: () => void }[] = linkMenu.kind === "image"
+          ? [
+              ...(/^https?:\/\//i.test(linkMenu.url) ? [
+                {
+                  label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
+                  run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
+                },
+                {
+                  label: "Copy image link", icon: <Copy className="h-4 w-4" />,
+                  run: () => void copyLinkText("Link", linkMenu.url),
+                },
+              ] : []),
+            ]
+          : [
+              {
+                label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
+                run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
               },
+              {
+                label: "Copy link", icon: <Copy className="h-4 w-4" />,
+                run: () => void copyLinkText("Link", linkMenu.url),
+              },
+              {
+                label: `Copy “${linkMenu.text.length > 28 ? `${linkMenu.text.slice(0, 28)}…` : linkMenu.text}”`,
+                icon: <Text className="h-4 w-4" />,
+                run: () => void copyLinkText("Text", linkMenu.text),
+              },
+              {
+                label: "Search with Google", icon: <Search className="h-4 w-4" />,
+                run: () => {
+                  const q = linkMenu.text && linkMenu.text !== linkMenu.url ? linkMenu.text : linkMenu.url;
+                  void openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
+                  setLinkMenu(null);
+                },
+              },
+            ];
+        if (canRemove && targetBlock) {
+          items.push({
+            label: linkMenu.kind === "image" ? "Remove image" : "Remove link",
+            icon: <Trash className="h-4 w-4" />,
+            danger: true,
+            run: () => {
+              if (targetBlock.type === "bookmark" || targetBlock.type === "image") {
+                window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: targetBlock.id } }));
+              } else {
+                window.dispatchEvent(new CustomEvent("noto:remove-inline-link", { detail: { blockId: targetBlock.id, url: linkMenu.url } }));
+              }
+              setLinkMenu(null);
             },
-          ] as const).map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.run}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]"
-            >
-              <span className="text-[var(--noto-text-secondary)]">{item.icon}</span>
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
+          });
+        }
+        return (
+          <div
+            className="fixed z-[100] min-w-[220px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-2xl fade-enter"
+            style={{
+              left: Math.min(linkMenu.x, window.innerWidth - 240),
+              top: Math.min(linkMenu.y, window.innerHeight - 240),
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            role="menu"
+            aria-label={linkMenu.kind === "image" ? "Image actions" : "Link actions"}
+          >
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.run}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--noto-hover)]",
+                  item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
+                )}
+              >
+                <span className={item.danger ? "text-[#ef6461]" : "text-[var(--noto-text-secondary)]"}>{item.icon}</span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        );
+      })()}
       {zoomHud !== null && (
         <div className="pointer-events-none fixed right-4 top-12 z-40 rounded-md border noto-border bg-[var(--noto-elevated)]/90 px-2 py-0.5 font-mono text-[11px] text-[var(--noto-text-secondary)] backdrop-blur-md">
           {zoomHud}%
