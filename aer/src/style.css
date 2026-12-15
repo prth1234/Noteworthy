@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-sidebar: #171717;
   --bg-canvas: #111111;
   --bg-elevated: rgba(28, 28, 28, 0.86);
@@ -959,7 +960,16 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-/* Prevent iOS WebKit first-tap hover heuristic from intercepting note taps */
+/* Prevent iOS WebKit first-tap hover heuristic & sticky touch/active highlights */
+.shell.phone .note-row:hover,
+.shell.phone .note-row.active,
+.shell.phone .note-row:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+.shell.phone .note-row:active {
+  background: var(--bg-active);
+}
 .shell.phone .note-row .dots {
   display: inline-flex;
   opacity: 0.65;
