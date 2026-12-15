@@ -46,7 +46,7 @@ export function showReleaseNotes(edition: Edition) {
         <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
         <svg class="release-notes-doodle" viewBox="0 0 180 120" fill="none" aria-hidden="true">
           <path class="release-notes-squiggle-line" d="M16 71 C 46 18, 58 91, 92 60 C 116 39, 134 74, 166 34" stroke="#111111" stroke-width="4.5" stroke-linecap="round" />
-          <path d="M142 70 L147 80 L158 85 L147 90 L142 100 L137 90 L126 85 L137 80 Z" fill="#fcdca6" />
+          <path d="M142 70 L147 80 L158 85 L147 90 L142 100 L137 90 L126 85 L137 80 Z" fill="#fef280" />
           <path d="M88 16 L91 22 L97 25 L91 28 L88 34 L85 28 L79 25 L85 22 Z" fill="#e5daf6" />
           <circle cx="48" cy="26" r="5.5" fill="#ffffff" />
           <circle cx="118" cy="94" r="4.5" fill="#111111" />
