@@ -17,9 +17,24 @@ on:
       - "noto"
       - "aer/Makefile"
   workflow_dispatch:
+    inputs:
+      runner_mode:
+        description: "macOS build runner mode"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - local
+          - cloud
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   prepare:
@@ -29,15 +44,26 @@ jobs:
       version: ${{ steps.notes.outputs.version }}
       metadata: ${{ steps.notes.outputs.metadata }}
       body: ${{ steps.notes.outputs.body }}
+      runner: ${{ steps.select.outputs.runner }}
+      runner_reason: ${{ steps.select.outputs.reason }}
+      prepare_started_at: ${{ steps.timing.outputs.started_at }}
+      prepare_ended_at: ${{ steps.select.outputs.ended_at }}
     steps:
+      - name: Record prepare start time
+        id: timing
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
       - name: Test release note generation
         run: node --test scripts/prepare-release-notes.test.mjs
+
       - name: Collect release highlights
         id: notes
         env:
@@ -51,38 +77,153 @@ jobs:
           fi
           node scripts/prepare-release-notes.mjs "$RELEASE_VERSION" "$PREVIOUS_MANIFEST" "$PUSH_BEFORE"
 
-  build-noteworthy:
+      - name: Select macOS build runner
+        id: select
+        env:
+          INPUT_MODE: ${{ github.event.inputs.runner_mode }}
+          VAR_MODE: ${{ vars.RUNNER_MODE }}
+          VAR_AVAILABLE: ${{ vars.RUNNER_AVAILABLE }}
+          RUNNER_CHECK_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
+          DEFAULT_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          MODE="${INPUT_MODE:-${VAR_MODE:-auto}}"
+          RUNNER="cloud"
+          REASON="Default cloud fallback"
+
+          # Security guard: never route untrusted PRs or forks to the personal Mac.
+          if [[ "$REPO_NAME" != "prth1234/Noteworthy" || "$EVENT_NAME" == "pull_request" || "$EVENT_NAME" == "pull_request_target" ]]; then
+            RUNNER="cloud"
+            REASON="Untrusted context forced to cloud"
+          elif [[ "$MODE" == "cloud" ]]; then
+            RUNNER="cloud"
+            REASON="Explicit cloud mode"
+          elif [[ "$MODE" == "local" ]]; then
+            RUNNER="local"
+            REASON="Explicit local mode"
+          else
+            API_TOKEN="${RUNNER_CHECK_TOKEN:-$DEFAULT_TOKEN}"
+            API_STATUS=""
+            for attempt in 1 2 3; do
+              if RESPONSE=$(GH_TOKEN="$API_TOKEN" gh api "repos/${REPO_NAME}/actions/runners" 2>/dev/null); then
+                API_STATUS="ok"
+                STATE=$(node -e '
+                  const data = JSON.parse(process.argv[1]);
+                  const runners = (data.runners || []).filter((r) =>
+                    (r.labels || []).some((l) => l.name === "noteworthy-builder")
+                  );
+                  const online = runners.find((r) => r.status === "online");
+                  if (!online) { console.log("offline"); process.exit(0); }
+                  console.log(online.busy ? "busy" : "idle");
+                ' "$RESPONSE")
+                if [[ "$STATE" == "idle" ]]; then
+                  RUNNER="local"
+                  REASON="Local M3 Pro runner online and idle"
+                  break
+                elif [[ "$STATE" == "busy" && "$attempt" -lt 3 ]]; then
+                  sleep 5
+                elif [[ "$STATE" == "busy" ]]; then
+                  RUNNER="cloud"
+                  REASON="Local runner busy; falling back to cloud"
+                else
+                  RUNNER="cloud"
+                  REASON="Local runner offline; falling back to cloud"
+                  break
+                fi
+              else
+                API_STATUS="forbidden"
+                break
+              fi
+            done
+
+            if [[ "$API_STATUS" == "forbidden" ]]; then
+              if [[ "$VAR_AVAILABLE" == "true" ]]; then
+                RUNNER="local"
+                REASON="RUNNER_AVAILABLE=true (set RUNNER_CHECK_TOKEN for live API status)"
+              else
+                RUNNER="cloud"
+                REASON="RUNNER_AVAILABLE!=true and live runner API token not configured"
+              fi
+            fi
+          fi
+
+          ENDED_AT=$(date +%s)
+          echo "runner=${RUNNER}" >> "$GITHUB_OUTPUT"
+          echo "reason=${REASON}" >> "$GITHUB_OUTPUT"
+          echo "ended_at=${ENDED_AT}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Runner Selection"
+            echo "- **Requested mode:** \`${MODE}\`"
+            echo "- **Selected target:** \`${RUNNER}\`"
+            echo "- **Reason:** ${REASON}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-local:
     needs: prepare
-    runs-on: macos-latest
-    timeout-minutes: 45
-
+    if: >-
+      needs.prepare.outputs.runner == 'local' &&
+      github.repository == 'prth1234/Noteworthy' &&
+      github.event_name != 'pull_request' &&
+      github.event_name != 'pull_request_target'
+    runs-on: [self-hosted, macOS, ARM64, noteworthy-builder]
+    timeout-minutes: 30
+    outputs:
+      build_ended_at: ${{ steps.summary.outputs.ended_at }}
     steps:
-      - name: Checkout repository
+      - name: Record queue duration
+        id: queue
+        env:
+          PREPARE_END: ${{ needs.prepare.outputs.prepare_ended_at }}
+        run: |
+          NOW=$(date +%s)
+          QUEUE_SEC=$(( NOW - PREPARE_END ))
+          echo "job_start=${NOW}" >> "$GITHUB_OUTPUT"
+          echo "queue_sec=${QUEUE_SEC}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository (preserve caches)
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          clean: false
 
-      - name: Install Rust toolchain (universal macOS targets)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Prepare environment & persistent dependencies
+        id: prep
+        run: |
+          PREP_START=$(date +%s)
+          export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri"
+          # Reset any leftover artifacts or stamped configs from an interrupted run.
+          git checkout -- src-tauri/tauri.conf.json aer/src-tauri/tauri.conf.json || true
+          rm -rf out aer/out
 
-      - name: Install frontend dependencies
-        run: npm ci --no-audit --no-fund
+          node -v
+          rustc --version
+          cargo --version
 
-      - name: Run validation
-        run: npm run validate
+          # Install npm dependencies only when lockfiles change.
+          ROOT_HASH=$(shasum -a 256 package-lock.json | awk '{print $1}')
+          if [[ ! -d node_modules || "$(cat node_modules/.noto-lock-hash 2>/dev/null || true)" != "$ROOT_HASH" ]]; then
+            npm ci --no-audit --no-fund
+            echo "$ROOT_HASH" > node_modules/.noto-lock-hash
+          else
+            echo "Reusing cached root node_modules ($ROOT_HASH)"
+          fi
 
-      - name: Stamp CI version & build universal macOS DMG + Updater
+          AER_HASH=$(shasum -a 256 aer/package-lock.json | awk '{print $1}')
+          if [[ ! -d aer/node_modules || "$(cat aer/node_modules/.noto-lock-hash 2>/dev/null || true)" != "$AER_HASH" ]]; then
+            (cd aer && npm ci --no-audit --no-fund)
+            echo "$AER_HASH" > aer/node_modules/.noto-lock-hash
+          else
+            echo "Reusing cached aer/node_modules ($AER_HASH)"
+          fi
+
+          npm run validate
+          PREP_END=$(date +%s)
+          echo "prep_sec=$(( PREP_END - PREP_START ))" >> "$GITHUB_OUTPUT"
+
+      - name: Build Noteworthy (universal macOS DMG + Updater)
+        id: build_noto
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
@@ -91,6 +232,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
+          export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          T_START=$(date +%s)
           node -e '
             const fs = require("fs");
             const p = "src-tauri/tauri.conf.json";
@@ -99,18 +242,21 @@ jobs:
             fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
           '
           npx tauri build --target universal-apple-darwin --bundles app,dmg
+          T_END=$(date +%s)
+          echo "compile_sec=$(( T_END - T_START ))" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare DMG & updater manifest
+      - name: Package Noteworthy DMG & updater manifest
+        id: pkg_noto
         env:
           RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
           RELEASE_BODY: ${{ needs.prepare.outputs.body }}
         run: |
+          P_START=$(date +%s)
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy.dmg
           TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
           SIG_FILE="${TAR_GZ}.sig"
           cp "$TAR_GZ" out/Noteworthy.app.tar.gz
-          SIG=$(cat "$SIG_FILE")
           node -e '
             const fs = require("fs");
             const sig = fs.readFileSync(process.argv[1], "utf8").trim();
@@ -130,46 +276,28 @@ jobs:
             };
             fs.writeFileSync("out/latest.json", JSON.stringify(manifest, null, 2) + "\n");
           ' "$SIG_FILE"
+          P_END=$(date +%s)
+          echo "pkg_sec=$(( P_END - P_START ))" >> "$GITHUB_OUTPUT"
 
-      - name: Upload DMG & updater artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload Noteworthy DMG & updater artifacts
+        id: up_noto_start
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
         with:
           name: Noteworthy-macOS-DMG
           path: out/*
           retention-days: 1
           compression-level: 0
 
-  build-aer:
-    needs: prepare
-    runs-on: macos-latest
-    timeout-minutes: 45
+      - name: Record Noteworthy upload duration
+        id: up_noto
+        env:
+          T0: ${{ steps.up_noto_start.outputs.t }}
+        run: echo "up_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: "aer/package-lock.json"
-
-      - name: Install Rust toolchain (universal macOS targets)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "aer/src-tauri"
-
-      - name: Install frontend dependencies
-        working-directory: aer
-        run: npm ci --no-audit --no-fund
-
-      - name: Stamp CI version & build universal macOS DMG + Updater
+      - name: Build Noteworthy Aer (sequential, universal macOS DMG + Updater)
+        id: build_aer
         working-directory: aer
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -179,6 +307,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
+          export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          T_START=$(date +%s)
           node -e '
             const fs = require("fs");
             const p = "src-tauri/tauri.conf.json";
@@ -187,13 +317,17 @@ jobs:
             fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
           '
           npx tauri build --target universal-apple-darwin --bundles app,dmg
+          T_END=$(date +%s)
+          echo "compile_sec=$(( T_END - T_START ))" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare DMG & updater manifest
+      - name: Package Aer DMG & updater manifest
+        id: pkg_aer
         working-directory: aer
         env:
           RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
           RELEASE_BODY: ${{ needs.prepare.outputs.body }}
         run: |
+          P_START=$(date +%s)
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy-Aer.dmg
           TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
@@ -218,6 +352,263 @@ jobs:
             };
             fs.writeFileSync("out/latest-aer.json", JSON.stringify(manifest, null, 2) + "\n");
           ' "$SIG_FILE"
+          P_END=$(date +%s)
+          echo "pkg_sec=$(( P_END - P_START ))" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Aer DMG & updater artifacts
+        id: up_aer_start
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Noteworthy-Aer-macOS-DMG
+          path: aer/out/*
+          retention-days: 1
+          compression-level: 0
+
+      - name: Cleanup stamped configs & publish build summary
+        id: summary
+        if: always()
+        env:
+          UP_AER_T0: ${{ steps.up_aer_start.outputs.t }}
+          QUEUE_SEC: ${{ steps.queue.outputs.queue_sec }}
+          PREP_SEC: ${{ steps.prep.outputs.prep_sec }}
+          NOTO_COMPILE: ${{ steps.build_noto.outputs.compile_sec }}
+          NOTO_PKG: ${{ steps.pkg_noto.outputs.pkg_sec }}
+          NOTO_UP: ${{ steps.up_noto.outputs.up_sec }}
+          AER_COMPILE: ${{ steps.build_aer.outputs.compile_sec }}
+          AER_PKG: ${{ steps.pkg_aer.outputs.pkg_sec }}
+        run: |
+          NOW=$(date +%s)
+          AER_UP=$(( NOW - ${UP_AER_T0:-$NOW} ))
+          echo "ended_at=${NOW}" >> "$GITHUB_OUTPUT"
+          git checkout -- src-tauri/tauri.conf.json aer/src-tauri/tauri.conf.json || true
+          rm -rf out aer/out
+          {
+            echo "### Local Build Summary (M3 Pro Apple Silicon)"
+            echo "| Phase | Duration |"
+            echo "| --- | --- |"
+            echo "| Runner queue | ${QUEUE_SEC:-0}s |"
+            echo "| Environment prep & validation | ${PREP_SEC:-0}s |"
+            echo "| Noteworthy compile + sign + DMG | ${NOTO_COMPILE:-0}s |"
+            echo "| Noteworthy manifest packaging | ${NOTO_PKG:-0}s |"
+            echo "| Noteworthy artifact upload | ${NOTO_UP:-0}s |"
+            echo "| Aer compile + sign + DMG | ${AER_COMPILE:-0}s |"
+            echo "| Aer manifest packaging | ${AER_PKG:-0}s |"
+            echo "| Aer artifact upload | ${AER_UP:-0}s |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-noteworthy-cloud:
+    needs: prepare
+    if: needs.prepare.outputs.runner == 'cloud'
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Record queue duration
+        id: queue
+        env:
+          PREPARE_END: ${{ needs.prepare.outputs.prepare_ended_at }}
+        run: echo "queue_sec=$(( $(date +%s) - PREPARE_END ))" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Rust toolchain (universal macOS targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri"
+
+      - name: Install frontend dependencies & validate
+        id: prep
+        run: |
+          T0=$(date +%s)
+          npm ci --no-audit --no-fund
+          npm run validate
+          echo "prep_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp CI version & build universal macOS DMG + Updater
+        id: compile
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          T0=$(date +%s)
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(p, "utf8"));
+            c.version = process.env.RELEASE_VERSION;
+            fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
+          '
+          npx tauri build --target universal-apple-darwin --bundles app,dmg
+          echo "compile_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare DMG & updater manifest
+        id: pkg
+        env:
+          RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
+          RELEASE_BODY: ${{ needs.prepare.outputs.body }}
+        run: |
+          T0=$(date +%s)
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy.dmg
+          TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
+          SIG_FILE="${TAR_GZ}.sig"
+          cp "$TAR_GZ" out/Noteworthy.app.tar.gz
+          node -e '
+            const fs = require("fs");
+            const sig = fs.readFileSync(process.argv[1], "utf8").trim();
+            const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy.app.tar.gz";
+            const release = JSON.parse(process.env.RELEASE_METADATA);
+            const manifest = {
+              version: release.version,
+              commit: release.commit,
+              release_notes: release,
+              notes: process.env.RELEASE_BODY,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "darwin-universal": { signature: sig, url },
+                "darwin-aarch64": { signature: sig, url },
+                "darwin-x86_64": { signature: sig, url }
+              }
+            };
+            fs.writeFileSync("out/latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "$SIG_FILE"
+          echo "pkg_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Upload DMG & updater artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noteworthy-macOS-DMG
+          path: out/*
+          retention-days: 1
+          compression-level: 0
+
+      - name: Write Cloud Build Summary (Noteworthy)
+        if: always()
+        env:
+          Q: ${{ steps.queue.outputs.queue_sec }}
+          P: ${{ steps.prep.outputs.prep_sec }}
+          C: ${{ steps.compile.outputs.compile_sec }}
+          K: ${{ steps.pkg.outputs.pkg_sec }}
+        run: |
+          {
+            echo "### Cloud Build Summary — Noteworthy"
+            echo "- Queue: ${Q:-0}s | Prep: ${P:-0}s | Compile+Sign+DMG: ${C:-0}s | Package: ${K:-0}s"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-aer-cloud:
+    needs: prepare
+    if: needs.prepare.outputs.runner == 'cloud'
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Record queue duration
+        id: queue
+        env:
+          PREPARE_END: ${{ needs.prepare.outputs.prepare_ended_at }}
+        run: echo "queue_sec=$(( $(date +%s) - PREPARE_END ))" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "aer/package-lock.json"
+
+      - name: Install Rust toolchain (universal macOS targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "aer/src-tauri"
+
+      - name: Install frontend dependencies
+        id: prep
+        working-directory: aer
+        run: |
+          T0=$(date +%s)
+          npm ci --no-audit --no-fund
+          echo "prep_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp CI version & build universal macOS DMG + Updater
+        id: compile
+        working-directory: aer
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          T0=$(date +%s)
+          node -e '
+            const fs = require("fs");
+            const p = "src-tauri/tauri.conf.json";
+            const c = JSON.parse(fs.readFileSync(p, "utf8"));
+            c.version = process.env.RELEASE_VERSION;
+            fs.writeFileSync(p, JSON.stringify(c, null, 2) + "\n");
+          '
+          npx tauri build --target universal-apple-darwin --bundles app,dmg
+          echo "compile_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare DMG & updater manifest
+        id: pkg
+        working-directory: aer
+        env:
+          RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
+          RELEASE_BODY: ${{ needs.prepare.outputs.body }}
+        run: |
+          T0=$(date +%s)
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Noteworthy-Aer.dmg
+          TAR_GZ=$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz | head -n 1)
+          SIG_FILE="${TAR_GZ}.sig"
+          cp "$TAR_GZ" out/Noteworthy-Aer.app.tar.gz
+          node -e '
+            const fs = require("fs");
+            const sig = fs.readFileSync(process.argv[1], "utf8").trim();
+            const url = "https://github.com/${{ github.repository }}/releases/download/latest/Noteworthy-Aer.app.tar.gz";
+            const release = JSON.parse(process.env.RELEASE_METADATA);
+            const manifest = {
+              version: release.version,
+              commit: release.commit,
+              release_notes: release,
+              notes: process.env.RELEASE_BODY,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "darwin-universal": { signature: sig, url },
+                "darwin-aarch64": { signature: sig, url },
+                "darwin-x86_64": { signature: sig, url }
+              }
+            };
+            fs.writeFileSync("out/latest-aer.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "$SIG_FILE"
+          echo "pkg_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
 
       - name: Upload DMG & updater artifacts
         uses: actions/upload-artifact@v4
@@ -227,8 +618,28 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+      - name: Write Cloud Build Summary (Aer)
+        if: always()
+        env:
+          Q: ${{ steps.queue.outputs.queue_sec }}
+          P: ${{ steps.prep.outputs.prep_sec }}
+          C: ${{ steps.compile.outputs.compile_sec }}
+          K: ${{ steps.pkg.outputs.pkg_sec }}
+        run: |
+          {
+            echo "### Cloud Build Summary — Noteworthy Aer"
+            echo "- Queue: ${Q:-0}s | Prep: ${P:-0}s | Compile+Sign+DMG: ${C:-0}s | Package: ${K:-0}s"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   release:
-    needs: [prepare, build-noteworthy, build-aer]
+    needs: [prepare, build-local, build-noteworthy-cloud, build-aer-cloud]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      (
+        (needs.prepare.outputs.runner == 'local' && needs.build-local.result == 'success') ||
+        (needs.prepare.outputs.runner == 'cloud' && needs.build-noteworthy-cloud.result == 'success' && needs.build-aer-cloud.result == 'success')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -255,3 +666,18 @@ jobs:
           body: ${{ needs.prepare.outputs.body }}
           files: dmgs/*
           make_latest: "true"
+
+      - name: Publish Release Pipeline Summary
+        env:
+          STARTED_AT: ${{ needs.prepare.outputs.prepare_started_at }}
+          RUNNER: ${{ needs.prepare.outputs.runner }}
+          REASON: ${{ needs.prepare.outputs.runner_reason }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          TOTAL_SEC=$(( $(date +%s) - STARTED_AT ))
+          {
+            echo "### Release Pipeline Summary"
+            echo "- **Version:** \`${VERSION}\`"
+            echo "- **Build runner:** \`${RUNNER}\` (${REASON})"
+            echo "- **Total end-to-end duration:** ${TOTAL_SEC}s"
+          } >> "$GITHUB_STEP_SUMMARY"
