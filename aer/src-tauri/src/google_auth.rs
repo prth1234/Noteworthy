@@ -1,8 +1,12 @@
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::io::{Read, Write};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::net::TcpListener;
 use std::path::PathBuf;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::time::{Duration, Instant};
 use tauri::Manager;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_opener::OpenerExt;
 
 fn home_config_dir() -> Option<PathBuf> {
@@ -175,6 +179,7 @@ pub fn google_auth_clear(app: tauri::AppHandle) -> Result<(), String> {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn url_encode_component(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -188,6 +193,7 @@ fn url_encode_component(s: &str) -> String {
     out
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
