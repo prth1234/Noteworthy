@@ -3,7 +3,7 @@ import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
 import { scoreNoteSearch } from "@/lib/search";
-import type { Note, Tag } from "@/lib/types";
+import type { Block, Note, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type ResultNote = Pick<Note, "id" | "title" | "icon" | "favorite" | "tags" | "updatedAt">;
@@ -11,6 +11,15 @@ type NoteSearchResult = { note: ResultNote; score: number; snippet: string };
 
 const searchResultNote = ({ id, title, icon, favorite, tags, updatedAt }: Note): ResultNote =>
   ({ id, title, icon, favorite, tags, updatedAt });
+
+function blockSearchText(b: Block): string {
+  const raw = b.table
+    ? [b.text, ...b.table.headers, ...b.table.rows.flat()].filter(Boolean).join(" ")
+    : b.url && !b.text
+      ? b.url
+      : b.text;
+  return raw.replace(/<\/?copy>/g, "");
+}
 
 export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSearchResult[] {
   const query = value.trim();
@@ -22,7 +31,7 @@ export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSear
       {
         id: n.id,
         title: n.title,
-        bodyText: n.blocks.map((b) => b.text).join(" "),
+        bodyText: n.blocks.map(blockSearchText).join(" "),
         tagNames,
         updatedAt: n.updatedAt,
         pinned: n.pinned,

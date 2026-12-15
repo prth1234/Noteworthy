@@ -363,9 +363,66 @@ export function App() {
   useEffect(() => {
     if (!menu && !recentsMenu) return;
     const close = () => { setMenu(null); setRecentsMenu(null); };
+    const onMenuKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.altKey) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (!menu) return;
+      const targetNote = store.notes.find((n) => n.id === menu.noteId);
+      if (!targetNote) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (!mod && !e.shiftKey) {
+        if (k === "f") {
+          e.preventDefault(); e.stopPropagation();
+          store.toggleFavorite(targetNote.id);
+          setMenu(null);
+        } else if (k === "p") {
+          e.preventDefault(); e.stopPropagation();
+          store.togglePin(targetNote.id);
+          setMenu(null);
+        } else if (k === "d") {
+          e.preventDefault(); e.stopPropagation();
+          store.duplicateNote(targetNote.id);
+          setMenu(null);
+          showToast("Duplicated note");
+        } else if (k === "c") {
+          e.preventDefault(); e.stopPropagation();
+          void navigator.clipboard.writeText(`# ${targetNote.title.trim() || "Untitled"}\n\n${targetNote.body}`).catch(() => {});
+          setMenu(null);
+        } else if (k === "r") {
+          e.preventDefault(); e.stopPropagation();
+          setMenu(null);
+          void store.refreshNotes().then(() => showToast("Refreshed"));
+        }
+        return;
+      }
+      if (mod && !e.shiftKey && k === "l") {
+        e.preventDefault(); e.stopPropagation();
+        store.toggleLock(targetNote.id);
+        setMenu(null);
+      } else if (mod && e.shiftKey && k === "l" && menu.toolbar && store.canLockAllNotes) {
+        e.preventDefault(); e.stopPropagation();
+        store.lockAllNotes();
+        setMenu(null);
+      } else if (mod && !e.shiftKey && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault(); e.stopPropagation();
+        const id = targetNote.id;
+        const title = targetNote.title.trim() || "Untitled";
+        deleteVisibleNote(id);
+        setMenu(null);
+        showToast(`Moved “${title}” to Trash`, "Restore", () => {
+          store.restoreNote(id);
+          showToast("Restored note");
+        });
+      }
+    };
     window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [menu, recentsMenu]);
+    window.addEventListener("keydown", onMenuKey, true);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onMenuKey, true);
+    };
+  }, [menu, recentsMenu, store.notes]);
 
   useEffect(() => { if (newTagOpen) requestAnimationFrame(() => tagInputRef.current?.focus()); }, [newTagOpen]);
   useEffect(() => { if (palette) requestAnimationFrame(() => palInputRef.current?.focus()); }, [palette]);

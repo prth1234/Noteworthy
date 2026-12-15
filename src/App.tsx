@@ -68,6 +68,7 @@ export default function App() {
     try { localStorage.setItem("noto.sbWidth", String(sidebarWidth)); } catch { /* quota */ }
   }, [sidebarWidth]);
   const [activeModal, setActiveModal] = useState<"search" | "settings" | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [zoomHud, setZoomHud] = useState<number | null>(null);
   const zoomTimer = useRef<number | null>(null);
   const showZoomHud = useCallback((scale: number) => {
@@ -530,6 +531,67 @@ export default function App() {
     toast.success("Exported as Markdown");
   }, [activeNote]);
 
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onMenuKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.altKey) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (!mod && !e.shiftKey) {
+        if (k === "t") {
+          e.preventDefault(); e.stopPropagation();
+          store.setSettings({ showTabs: !settings.showTabs });
+          setMoreMenuOpen(false);
+          return;
+        }
+        if (k === "r") {
+          e.preventDefault(); e.stopPropagation();
+          setMoreMenuOpen(false);
+          void store.refreshNotes().then(() => toast("Refreshed"));
+          return;
+        }
+        if (!activeNote) return;
+        if (k === "f") {
+          e.preventDefault(); e.stopPropagation();
+          store.toggleFavorite(activeNote.id);
+          setMoreMenuOpen(false);
+        } else if (k === "p") {
+          e.preventDefault(); e.stopPropagation();
+          store.togglePin(activeNote.id);
+          setMoreMenuOpen(false);
+        } else if (k === "d") {
+          e.preventDefault(); e.stopPropagation();
+          store.duplicateNote(activeNote.id);
+          setMoreMenuOpen(false);
+        } else if (k === "c") {
+          e.preventDefault(); e.stopPropagation();
+          void copyLinkText("Markdown", blocksToMarkdown(activeNote.title, activeNote.blocks));
+          setMoreMenuOpen(false);
+        } else if (k === "e") {
+          e.preventDefault(); e.stopPropagation();
+          exportMd();
+          setMoreMenuOpen(false);
+        }
+        return;
+      }
+      if (mod && !e.shiftKey && k === "l" && activeNote) {
+        e.preventDefault(); e.stopPropagation();
+        store.toggleLock(activeNote.id);
+        setMoreMenuOpen(false);
+      } else if (mod && e.shiftKey && k === "l" && store.canLockAllNotes) {
+        e.preventDefault(); e.stopPropagation();
+        store.lockAllNotes();
+        setMoreMenuOpen(false);
+      } else if (mod && !e.shiftKey && (e.key === "Backspace" || e.key === "Delete") && activeNote) {
+        e.preventDefault(); e.stopPropagation();
+        deleteNote(activeNote.id);
+        setMoreMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onMenuKey, true);
+    return () => window.removeEventListener("keydown", onMenuKey, true);
+  }, [moreMenuOpen, activeNote, store, settings.showTabs, exportMd, deleteNote]);
+
   const exportJson = useCallback(() => {
     const raw = localStorage.getItem("noto.v1") ?? "{}";
     const blob = new Blob([raw], { type: "application/json" });
@@ -875,7 +937,11 @@ export default function App() {
               </Tooltip>
             </>
           )}
-          <Menu>
+          <Menu
+            forceOpen={moreMenuOpen}
+            onOpen={() => setMoreMenuOpen(true)}
+            onClose={() => setMoreMenuOpen(false)}
+          >
             <Menu.Trigger>
               <Button color="secondary" variant="ghost" size="xs" uniform aria-label="More actions">
                 <DotsHorizontal className="h-4 w-4 text-[var(--noto-text-secondary)]" />

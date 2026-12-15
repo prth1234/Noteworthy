@@ -240,7 +240,7 @@ export function SettingsDialog(p: Props) {
       onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
     >
       <div
-        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
+        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[760px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
