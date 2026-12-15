@@ -1,3 +1,4 @@
+import { isTauri } from "@/lib/platform";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, BookBookmark, Check, ChevronDown, Code, Copy, DotsHorizontal,
@@ -981,7 +982,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (pushTimer.current) clearTimeout(pushTimer.current);
     // includeTitle=false: the title has its own column; embedding it would
     // duplicate an H1 on every reload.
-    pushTimer.current = setTimeout(() => onChange(t, blocksToMarkdown(t, b, false)), 250);
+    if (!isTauri()) {
+      onChange(t, blocksToMarkdown(t, b, false));
+      return;
+    }
+    pushTimer.current = setTimeout(() => {
+      pushTimer.current = null;
+      onChange(t, blocksToMarkdown(t, b, false));
+    }, 250);
   }, [onChange]);
 
   useEffect(() => {

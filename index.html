@@ -3,12 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Write Markdown notes, organize bookmarks and tables, and work offline with Noteworthy." />
+    <meta name="apple-mobile-web-app-title" content="Noteworthy" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/noteworthy-32.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/noteworthy-180.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <meta name="theme-color" content="#111111" />
     <title>Noteworthy — Local Markdown Notes</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Noteworthy needs JavaScript to open your notes.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

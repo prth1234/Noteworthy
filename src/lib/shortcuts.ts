@@ -1,3 +1,5 @@
+import { isTauri } from "./utils";
+
 /** Canonical keyboard shortcuts (macOS conventions, ⌘-first). */
 export interface Shortcut { id: string; label: string; keys: string; action: string }
 
@@ -36,3 +38,22 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "prev-tab", label: "Previous tab", keys: "⌃ ⇧ Tab", action: "Go to previous open note" },
   { id: "close-tab", label: "Close tab", keys: "⌘ W", action: "Close current tab" },
 ];
+
+const webKeys: Record<string, string> = {
+  "new-note": "⌘ ⌥ N",
+  "new-titled": "⌘ ⌥ ⇧ N",
+  search: "⌘ K / ⌘ ⌥ K",
+  "lock-note": "⌘ L / ⌘ ⌥ L",
+  "close-tab": "⌘ ⌥ W",
+  "next-tab": "⌘ ⌥ ↓",
+  "prev-tab": "⌘ ⌥ ⇧ ↓",
+};
+
+export const desktopShortcutIds = new Set(["quick-open", "zoom-in", "zoom-out", "zoom-reset"]);
+
+export function shortcutKeys(id: string): string {
+  const native = SHORTCUTS.find((shortcut) => shortcut.id === id)?.keys ?? "";
+  if (isTauri()) return native;
+  const keys = webKeys[id] ?? native;
+  return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? keys : keys.replace(/⌘/g, "Ctrl").replace(/⌥/g, "Alt");
+}

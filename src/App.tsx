@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
   Check, ChevronLeft, ChevronRight, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
@@ -17,6 +17,8 @@ import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit 
 import { NoteIcon, tabIconId } from "@/lib/noteIcons";
 import { cn, isTauri, openExternal } from "@/lib/utils";
 import { useIsPhoneLayout } from "@/lib/platform";
+import { browserGoogleClientId, preloadGoogleOAuth } from "@/lib/browserGoogle";
+import { shortcutKeys } from "@/lib/shortcuts";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
 import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
@@ -25,10 +27,14 @@ import { backgroundWorkspace, listenWorkspace, serveQuickSearch, type QuickActio
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
 import { searchNotes, SearchPalette } from "@/components/SearchPalette";
-import { SettingsDialog } from "@/components/SettingsDialog";
-import { GoogleLoginScreen } from "@/components/GoogleLoginScreen";
 import { showReleaseNotes } from "@/lib/releaseNotes";
 import "@/components/ReleaseNotes.css";
+
+const desktop = isTauri();
+const SettingsDialog = lazy(() => import("@/components/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
+const DesktopLogin = __NOTEWORTHY_NATIVE_BUILD__
+  ? lazy(() => import("@/components/GoogleLoginScreen").then((module) => ({ default: module.GoogleLoginScreen })))
+  : null;
 
 const tip = (label: string, shortcut?: string) => (
   <span className="inline-flex items-center gap-1.5">
@@ -77,8 +83,36 @@ export default function App() {
     zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
   }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; kind: "link" | "image"; url: string; text: string; blockIdx?: number } | null>(null);
-  const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | undefined>(undefined);
+  const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | "Data" | undefined>(undefined);
   const updater = useUpdater();
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [googleExpired, setGoogleExpired] = useState(false);
+
+  useEffect(() => {
+    if (desktop) return;
+    const update = () => { setOnline(navigator.onLine); preloadGoogleOAuth(); };
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (desktop || !store.auth) { setGoogleExpired(false); return; }
+    const remaining = store.auth.expiresAt - Date.now() - 60_000;
+    setGoogleExpired(remaining <= 0);
+    if (remaining > 0) {
+      const timer = window.setTimeout(() => setGoogleExpired(true), remaining);
+      return () => clearTimeout(timer);
+    }
+  }, [store.auth]);
+
+  const needsGoogleReconnect = !desktop && (googleExpired || /\(401\)$/.test(store.syncError ?? ""));
+  const browserSyncReady = !desktop && !!store.auth?.accessToken && !needsGoogleReconnect && online;
+  const openDataSettings = () => { setSettingsSection("Data"); setActiveModal("settings"); };
 
   const openCheckUpdates = useCallback(() => {
     setSettingsSection("About");
@@ -116,6 +150,8 @@ export default function App() {
       ? meta.kind === "Dark"
       : settings.appearance === "dark" || (settings.appearance === "system" && systemDark);
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#111111" : "#ffffff");
     document.documentElement.dataset.notoTheme = settings.theme;
     document.documentElement.dataset.translucentSidebar = settings.translucentSidebar ? "true" : "false";
 
@@ -156,6 +192,7 @@ export default function App() {
   // Open rendered links (bookmark pills, inline previews) in the browser.
   // Target=_blank alone won't leave the Tauri webview, so intercept centrally.
   useEffect(() => {
+    if (!desktop) return;
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
       if (!a) return;
@@ -421,12 +458,14 @@ export default function App() {
   const sidebarFocusedRef = useRef(false);
 
   useEffect(() => {
-    if (store.syncError) {
-      toast.error(`Google Drive sync failed: ${store.syncError}`, {
-        action: { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
+    if (store.syncError && (desktop || online)) {
+      toast.error(needsGoogleReconnect ? "Reconnect Google Drive to resume sync." : `Google Drive sync failed: ${store.syncError}`, {
+        action: needsGoogleReconnect
+          ? { label: "Reconnect", onClick: openDataSettings }
+          : { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
       });
     }
-  }, [store.syncError, store.syncDriveNow]);
+  }, [store.syncError, store.syncDriveNow, online, needsGoogleReconnect]);
 
   // Global macOS shortcuts.
   useEffect(() => {
@@ -442,35 +481,43 @@ export default function App() {
       }
     };
     const onKey = (e: KeyboardEvent) => {
+      if (!store.workspaceReady || e.defaultPrevented || e.isComposing) return;
       const mod = e.metaKey || e.ctrlKey;
+      const webAlt = !desktop && mod && e.altKey;
       if (mod && !e.altKey && !e.shiftKey && !e.isComposing && (e.key === "[" || e.key === "]")) {
         e.preventDefault();
         if (!e.repeat && activeModal === null) navigateHistory(e.key === "[" ? previousVisit : nextVisit);
         return;
       }
       // Interface zoom (browser-style, works everywhere including inputs).
-      if (mod && !e.altKey && (e.key === "=" || e.key === "+")) {
+      if (desktop && mod && !e.altKey && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
         const next = Math.min(18, settings.uiScale + 1);
         store.setSettings({ uiScale: next });
         showZoomHud(next);
         return;
       }
-      if (mod && !e.altKey && (e.key === "-" || e.key === "_")) {
+      if (desktop && mod && !e.altKey && (e.key === "-" || e.key === "_")) {
         e.preventDefault();
         const next = Math.max(13, settings.uiScale - 1);
         store.setSettings({ uiScale: next });
         showZoomHud(next);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && e.key === "0") {
+      if (desktop && mod && !e.shiftKey && !e.altKey && e.key === "0") {
         e.preventDefault();
         store.setSettings({ uiScale: 16 });
         showZoomHud(16);
         return;
       }
-      if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); setActiveModal((modal) => modal === "search" ? null : "search"); }
-      else if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); newNote(); }
+      if (mod && !e.shiftKey && ((!e.altKey && e.key.toLowerCase() === "k") || (webAlt && e.code === "KeyK"))) {
+        e.preventDefault();
+        if (!e.repeat) setActiveModal((modal) => modal === "search" ? null : "search");
+      }
+      else if ((desktop && mod && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
+        e.preventDefault();
+        if (!e.repeat && activeModal === null) newNote();
+      }
       else if (mod && !e.shiftKey && !e.altKey && (e.key === "\\" || e.key.toLowerCase() === "b")) {
         const s = window.getSelection();
         if (e.key.toLowerCase() === "b" && s && !s.isCollapsed) return;
@@ -491,21 +538,21 @@ export default function App() {
       else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         if (store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); }
       }
-      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
+      else if (mod && !e.shiftKey && ((!e.altKey && e.key.toLowerCase() === "l") || (webAlt && e.code === "KeyL"))) {
         if (store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); }
       }
       else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
         if (store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); }
       }
-      else if (mod && e.key.toLowerCase() === "w") {
+      else if ((desktop && mod && e.key.toLowerCase() === "w") || (webAlt && !e.shiftKey && e.code === "KeyW")) {
         const id = store.activeId;
         if (e.repeat || !id || (!settings.showTabs && (e.altKey || e.shiftKey))) return;
         e.preventDefault();
-        if (e.altKey && e.shiftKey) closeTabsToRight(id);
-        else if (e.altKey) closeOtherTabs(id);
-        else if (e.shiftKey) closeAllTabs();
+        if (desktop && e.altKey && e.shiftKey) closeTabsToRight(id);
+        else if (desktop && e.altKey) closeOtherTabs(id);
+        else if (desktop && e.shiftKey) closeAllTabs();
         else closeTab(id);
-      } else if (e.ctrlKey && e.key === "Tab") {
+      } else if ((desktop && e.ctrlKey && e.key === "Tab") || (webAlt && e.code === "ArrowDown")) {
         e.preventDefault();
         const tabs = store.openTabs;
         const i = tabs.indexOf(store.activeId ?? "");
@@ -521,7 +568,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit]);
+  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit, store.workspaceReady]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -605,7 +652,7 @@ export default function App() {
   }, [moreMenuOpen, activeNote, store, settings.showTabs, exportMd, deleteNote]);
 
   const exportJson = useCallback(() => {
-    const raw = localStorage.getItem("noto.v1") ?? "{}";
+    const raw = store.exportBackup();
     const blob = new Blob([raw], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -613,9 +660,13 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(a.href);
     toast.success("Backup downloaded");
-  }, []);
+  }, [store.exportBackup]);
 
   const importJson = useCallback((text: string) => {
+    if (!desktop) {
+      void store.replaceBrowserLibrary(text).catch((error: Error) => toast.error(error.message));
+      return;
+    }
     try {
       const data = JSON.parse(text);
       if (!Array.isArray(data.notes)) throw new Error("bad backup");
@@ -624,14 +675,17 @@ export default function App() {
     } catch {
       toast.error("That file is not a valid Noto backup");
     }
-  }, []);
+  }, [store.replaceBrowserLibrary]);
 
   const resetAll = useCallback(() => {
-    if (window.confirm("Delete ALL local notes and settings? This cannot be undone.")) {
-      localStorage.removeItem("noto.v1");
-      window.location.reload();
+    if (!window.confirm("Delete ALL local notes and settings? This cannot be undone.")) return;
+    if (!desktop) {
+      void store.replaceBrowserLibrary().catch((error: Error) => toast.error(error.message));
+      return;
     }
-  }, []);
+    localStorage.removeItem("noto.v1");
+    window.location.reload();
+  }, [store.replaceBrowserLibrary]);
 
   // Cleanup job: notes with no real title and no real content.
   const emptyNotes = useMemo(
@@ -677,21 +731,38 @@ export default function App() {
     });
   }, [emptyNotes, store]);
 
-  const canShowReleaseNotes = store.authLoaded && !!store.auth?.accessToken && activeModal === null;
+  const canShowReleaseNotes = store.authLoaded && (desktop ? !!store.auth?.accessToken : store.workspaceReady) && activeModal === null;
   useEffect(() => {
     if (canShowReleaseNotes) return showReleaseNotes("main");
   }, [canShowReleaseNotes]);
 
-  if (store.authLoaded && !store.auth?.accessToken) {
+  if (!store.workspaceReady) {
     return (
-      <GoogleLoginScreen
-        appName="Noteworthy"
-        initialClientId={store.auth?.clientId ?? ""}
-        initialClientSecret={store.auth?.clientSecret ?? ""}
-        onSignIn={store.signInGoogle}
-      />
+      <main className="noto-canvas flex h-full items-center justify-center p-6 text-[var(--noto-text)]">
+        <p role={store.storageError ? "alert" : "status"}>{store.storageError || "Opening your notes…"}</p>
+      </main>
     );
   }
+
+  if (DesktopLogin && desktop && store.authLoaded && !store.auth?.accessToken) {
+    return (
+      <Suspense fallback={null}>
+        <DesktopLogin
+          appName="Noteworthy"
+          initialClientId={store.auth?.clientId ?? ""}
+          initialClientSecret={store.auth?.clientSecret ?? ""}
+          onSignIn={store.signInGoogle}
+        />
+      </Suspense>
+    );
+  }
+
+  const pendingDriveSave = !!activeNote && store.updatingNoteIds.has(activeNote.id);
+  const driveSaving = (desktop || browserSyncReady) && store.syncStatus === "syncing" && pendingDriveSave;
+  const saveLabel = driveSaving ? "Saving to Drive…"
+    : desktop || browserSyncReady
+      ? pendingDriveSave ? "Save to Drive" : "Saved to Drive"
+      : store.storageError ? "Retry saving to this browser" : "Saved on this device";
 
   const phoneSwipeProgress = isPhone && swipeOffset !== null
     ? Math.min(1, Math.max(0, swipeOffset / (typeof window !== "undefined" ? window.innerWidth : 390)))
@@ -849,7 +920,7 @@ export default function App() {
                       <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
                     </Button>
                   </Tooltip>
-                  <Tooltip content={tip("New note", "⌘N")} side="bottom" compact>
+                  <Tooltip content={tip("New note", shortcutKeys("new-note"))} side="bottom" compact>
                     <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
                       <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
                     </Button>
@@ -898,13 +969,7 @@ export default function App() {
           {activeNote && (
             <>
               <Tooltip
-                content={
-                  store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
-                    ? tip("Saving to Drive…")
-                    : store.updatingNoteIds.has(activeNote.id)
-                      ? tip("Save to Drive", "⌘S")
-                      : tip("Saved to Drive")
-                }
+                content={tip(saveLabel, "⌘S")}
                 side="bottom"
                 compact
               >
@@ -914,17 +979,11 @@ export default function App() {
                   size="xs"
                   uniform
                   onClick={() => { void store.saveNote(activeNote.id); }}
-                  aria-label={
-                    store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
-                      ? "Saving to Drive…"
-                      : store.updatingNoteIds.has(activeNote.id)
-                        ? "Unsaved changes — Save to Drive"
-                        : "Saved to Drive"
-                  }
+                  aria-label={saveLabel}
                 >
-                  {store.syncStatus === "syncing" && store.updatingNoteIds.has(activeNote.id)
+                  {driveSaving
                     ? <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
-                    : store.updatingNoteIds.has(activeNote.id)
+                    : (desktop || browserSyncReady) && pendingDriveSave
                       ? (
                         <svg viewBox="0 0 16 16" style={{ width: 15, height: 15 }} aria-hidden="true">
                           <circle cx="8" cy="8" r="4.5" fill="#facc15" />
@@ -937,7 +996,7 @@ export default function App() {
                       )}
                 </Button>
               </Tooltip>
-              <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", "⌘L")} side="bottom" compact>
+              <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", shortcutKeys("lock-note"))} side="bottom" compact>
                 <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
                   {activeNote.locked ? (
                     <svg className="h-3.5 w-3.5 text-[var(--noto-text)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -998,7 +1057,7 @@ export default function App() {
                         ? <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/85" />
                         : <Unlock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />}
                       <span className="flex-1">{activeNote.locked ? "Unlock" : "Lock"}</span>
-                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘L</span>
+                      <span className="text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("lock-note")}</span>
                     </span>
                   </Menu.Item>
                   <Menu.Item onSelect={() => store.duplicateNote(activeNote.id)}>
@@ -1102,7 +1161,7 @@ export default function App() {
               <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
               <div className="w-[264px] space-y-1">
                 {[
-                  { label: "New note", Icon: ComposeEditSquare, keys: ["⌘", "N"], onClick: newNote },
+                  { label: "New note", Icon: ComposeEditSquare, keys: shortcutKeys("new-note").split(" "), onClick: newNote },
                   { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
                   { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
                 ].map(({ label, Icon, keys, onClick }) => (
@@ -1143,51 +1202,62 @@ export default function App() {
         onOpen={openNote}
         onNew={createTitledNote}
       />
-      <SettingsDialog
-        open={activeModal === "settings"}
-        settings={settings}
-        onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
-        onChange={store.setSettings}
-        effectiveShortcut={effectiveShortcut}
-        onApplyShortcut={applyShortcut}
-        onExportMd={exportMd}
-        onExportJson={exportJson}
-        onImportJson={importJson}
-        onReset={resetAll}
-        emptyCount={emptyNotes.length}
-        onDeleteEmptyNotes={deleteEmptyNotes}
-        tags={store.tags}
-        onAddTag={store.addTag}
-        onRenameTag={store.renameTag}
-        onSetTagIcon={store.setTagIcon}
-        onMoveTag={store.moveTag}
-        onDeleteTag={(id) => {
-          const undo = store.deleteTag(id);
-          return undo;
-        }}
-        googleAuth={store.auth}
-        syncStatus={store.syncStatus}
-        syncError={store.syncError}
-        dataDir={store.dataDir}
-        onLockAllNotes={store.lockAllNotes}
-        canLockAllNotes={store.canLockAllNotes}
-        onSyncNow={() => { void store.syncDriveNow(); }}
-        onSignOutGoogle={() => { void store.signOutGoogle(); }}
-        onChooseDataDir={() => {
-          void store.chooseDataDir().then((next) => {
-            if (next) toast.success("Data folder updated");
-          }).catch((e) => {
-            toast.error(e instanceof Error ? e.message : "Could not change data folder");
-          });
-        }}
-        updater={updater}
-        initialSection={settingsSection}
-        onResetDataDir={() => {
-          void store.resetDataDir().then((next) => {
-            if (next) toast.success("Data folder reset to default");
-          });
-        }}
-      />
+      <Suspense fallback={null}>
+        <SettingsDialog
+          open={activeModal === "settings"}
+          settings={settings}
+          onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
+          onChange={store.setSettings}
+          effectiveShortcut={effectiveShortcut}
+          onApplyShortcut={applyShortcut}
+          onExportMd={exportMd}
+          onExportJson={exportJson}
+          onImportJson={importJson}
+          onReset={resetAll}
+          emptyCount={emptyNotes.length}
+          onDeleteEmptyNotes={deleteEmptyNotes}
+          tags={store.tags}
+          onAddTag={store.addTag}
+          onRenameTag={store.renameTag}
+          onSetTagIcon={store.setTagIcon}
+          onMoveTag={store.moveTag}
+          onDeleteTag={(id) => {
+            const undo = store.deleteTag(id);
+            return undo;
+          }}
+          googleAuth={store.auth}
+          syncStatus={store.syncStatus}
+          syncError={store.syncError}
+          dataDir={store.dataDir}
+          onLockAllNotes={store.lockAllNotes}
+          canLockAllNotes={store.canLockAllNotes}
+          onSyncNow={desktop || browserSyncReady ? () => { void store.syncDriveNow(); } : undefined}
+          googleReconnect={needsGoogleReconnect}
+          googleConfigured={desktop || !!browserGoogleClientId}
+          online={online}
+          onSignInGoogle={desktop ? undefined : async () => { await store.signInGoogle(browserGoogleClientId); }}
+          onSignOutGoogle={desktop || store.auth ? () => { void store.signOutGoogle(); } : undefined}
+          onChooseDataDir={desktop ? () => {
+            void store.chooseDataDir().then((next) => {
+              if (next) toast.success("Data folder updated");
+            }).catch((e) => {
+              toast.error(e instanceof Error ? e.message : "Could not change data folder");
+            });
+          } : undefined}
+          updater={desktop ? updater : undefined}
+          initialSection={settingsSection}
+          onResetDataDir={desktop ? () => {
+            void store.resetDataDir().then((next) => {
+              if (next) toast.success("Data folder reset to default");
+            });
+          } : undefined}
+        />
+      </Suspense>
+      {store.storageError && (
+        <div role="alert" className="fixed bottom-3 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-lg bg-[var(--noto-elevated)] px-3 py-2 text-sm shadow-lg">
+          {store.storageError}
+        </div>
+      )}
       {linkMenu && (() => {
         const targetBlock = activeNote && !activeNote.locked && linkMenu.blockIdx !== undefined
           ? activeNote.blocks[linkMenu.blockIdx]
