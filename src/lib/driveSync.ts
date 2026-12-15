@@ -1,5 +1,7 @@
 import { isTauri } from "./utils";
 
+import { iosReversedClientIdScheme, isIOS } from "./platform";
+
 const AUTH_LS_KEY = "noto.google_auth.v1";
 const INDEX_FILE_NAME = "noteworthy-index.json";
 const SCOPES = [
@@ -142,13 +144,17 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
   const trimmedId = clientId.trim();
   const trimmedSecret = clientSecret?.trim() || undefined;
   if (!trimmedId) throw new Error("Google OAuth Client ID is required");
-  if (!isTauri()) throw new Error("Google sign-in requires the desktop app");
+  if (!isTauri()) throw new Error("Google sign-in requires the desktop or mobile app");
 
+  const ios = isIOS();
   const verifier = randomVerifier();
   const challenge = await pkceChallenge(verifier);
+  const redirectTemplate = ios
+    ? `${iosReversedClientIdScheme(trimmedId)}:/oauth2redirect/google`
+    : "{REDIRECT_URI}";
   const params = new URLSearchParams({
     client_id: trimmedId,
-    redirect_uri: "{REDIRECT_URI}",
+    redirect_uri: redirectTemplate,
     response_type: "code",
     scope: SCOPES,
     access_type: "offline",
@@ -156,7 +162,9 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
-  const authUrlTemplate = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString().replace("%7BREDIRECT_URI%7D", "{REDIRECT_URI}")}`;
+  const authUrlTemplate = ios
+    ? `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+    : `https://accounts.google.com/o/oauth2/v2/auth?${params.toString().replace("%7BREDIRECT_URI%7D", "{REDIRECT_URI}")}`;
 
   const resJson = await invokeCmd<string>("google_oauth_listen", { authUrlTemplate });
   const { code, redirect_uri } = JSON.parse(resJson) as { code: string; redirect_uri: string };
@@ -168,7 +176,7 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
     grant_type: "authorization_code",
     code_verifier: verifier,
   });
-  if (trimmedSecret) body.set("client_secret", trimmedSecret);
+  if (!ios && trimmedSecret) body.set("client_secret", trimmedSecret);
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",

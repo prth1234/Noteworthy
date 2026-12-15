@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { isTauri } from "./utils";
+import { isIOS } from "./platform";
 
 export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
 
@@ -20,7 +21,7 @@ export function useUpdater(): UpdaterState {
   const [error, setError] = useState<string | null>(null);
 
   const checkNow = useCallback(async (silent = false): Promise<Update | null> => {
-    if (!isTauri()) return null;
+    if (!isTauri() || isIOS()) return null;
     if (!silent) {
       setStatus("checking");
       setError(null);
@@ -47,7 +48,7 @@ export function useUpdater(): UpdaterState {
   }, []);
 
   const installNow = useCallback(async () => {
-    if (!isTauri()) return;
+    if (!isTauri() || isIOS()) return;
     let target = updateObj;
     if (!target) {
       target = await checkNow(false);
@@ -78,7 +79,7 @@ export function useUpdater(): UpdaterState {
   }, [updateObj, checkNow]);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || isIOS()) return;
     const t = setTimeout(() => { void checkNow(true); }, 4000);
     return () => clearTimeout(t);
   }, [checkNow]);
