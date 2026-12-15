@@ -776,13 +776,30 @@ export default function App() {
     ? { transform: `translate3d(${swipeOffset}px, 0, 0)`, transition: "none" }
     : undefined;
 
+  const webSidebarToggle = !desktop && !isPhone;
+  const sidebarToggleLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
+
   return (
     <div
       className={cn(
         "flex h-full overflow-hidden text-[var(--noto-text)]",
+        webSidebarToggle && "relative",
         isPhone ? `noto-phone noto-phone-${phoneScreen}` : (sidebarOpen ? (settings.translucentSidebar ? "bg-transparent" : "noto-sidebar") : "noto-canvas"),
       )}
     >
+      {webSidebarToggle && (
+        <div className="absolute left-3 top-0 z-10 flex h-10 items-center">
+          <Tooltip content={tip(sidebarToggleLabel, "⌘B")} side="bottom" compact>
+            <Button color="secondary" variant="ghost" size="xs" uniform
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label={sidebarToggleLabel}
+              aria-expanded={sidebarOpen}
+            >
+              <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+            </Button>
+          </Tooltip>
+        </div>
+      )}
       {/* Unified full-height ChatGPT-style sidebar panel */}
       <div
         className={cn(
@@ -798,8 +815,8 @@ export default function App() {
             data-tauri-drag-region
             className="flex h-10 shrink-0 select-none items-center pr-2.5"
           >
-            <span data-tauri-drag-region className="w-[78px] shrink-0" />
-            {sidebarOpen && (
+            {desktop && <span data-tauri-drag-region className="w-[78px] shrink-0" />}
+            {desktop && sidebarOpen && (
               <>
                 <Tooltip content={tip("Hide sidebar", "⌘B")} side="bottom" compact>
                   <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(false)} aria-label="Hide sidebar">
@@ -893,7 +910,8 @@ export default function App() {
           data-tauri-drag-region={!isPhone || undefined}
           className={cn(
             "flex shrink-0 select-none items-center gap-1 pr-3",
-            isPhone ? "h-12 pl-2" : cn("h-10", sidebarOpen ? "pl-3" : "pl-[78px]"),
+            isPhone ? "h-12 pl-2" : "h-10",
+            !isPhone && (sidebarOpen ? "pl-3" : desktop ? "pl-[78px]" : "pl-10"),
           )}
         >
           {isPhone ? (
@@ -915,11 +933,13 @@ export default function App() {
             <>
               {!sidebarOpen && (
                 <div className="mr-1 flex items-center gap-0.5">
-                  <Tooltip content={tip("Show sidebar", "⌘B")} side="bottom" compact>
-                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(true)} aria-label="Show sidebar">
-                      <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                    </Button>
-                  </Tooltip>
+                  {desktop && (
+                    <Tooltip content={tip("Show sidebar", "⌘B")} side="bottom" compact>
+                      <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setSidebarOpen(true)} aria-label="Show sidebar">
+                        <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                      </Button>
+                    </Tooltip>
+                  )}
                   <Tooltip content={tip("New note", shortcutKeys("new-note"))} side="bottom" compact>
                     <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
                       <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />

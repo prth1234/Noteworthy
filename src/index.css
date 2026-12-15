@@ -194,6 +194,19 @@
   background-color: color-mix(in srgb, var(--noto-sidebar) 28%, transparent);
 }
 
+@layer components {
+  .noto-sidebar-note-title::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -3px;
+    height: 5px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 2.5 Q2 -.5 4 2.5 T8 2.5' fill='none' stroke='%23ffe32e' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center / 8px 5px;
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+
 html[data-translucent-sidebar="true"],
 html[data-translucent-sidebar="true"] body,
 html[data-translucent-sidebar="true"] #root {

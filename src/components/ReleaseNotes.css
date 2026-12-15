@@ -96,7 +96,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transform: rotate(2deg);
+  transform: rotate(-3deg);
 }
 
 .release-notes-heading h2 {
