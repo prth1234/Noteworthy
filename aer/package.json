@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build --bundles app"
+    "tauri:build": "tauri build --bundles app",
+    "ios:init": "tauri ios init",
+    "ios:sim": "tauri ios build --target aarch64-sim --debug --no-sign --ci",
+    "ios:device": "tauri ios build --target aarch64 --debug --ci"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
