@@ -1,8 +1,12 @@
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::io::{Read, Write};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::net::TcpListener;
 use std::path::PathBuf;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::time::{Duration, Instant};
 use tauri::Manager;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_opener::OpenerExt;
 
 fn home_config_dir() -> Option<PathBuf> {
@@ -78,6 +82,7 @@ pub fn shared_db_url(app: tauri::AppHandle) -> Result<String, String> {
     Ok(format!("sqlite:{}", db_path.to_string_lossy()))
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn data_dir_pick() -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -96,6 +101,12 @@ pub async fn data_dir_pick() -> Result<Option<String>, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn data_dir_pick() -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]
@@ -168,6 +179,7 @@ pub fn google_auth_clear(app: tauri::AppHandle) -> Result<(), String> {
     }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn url_encode_component(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -203,6 +215,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub async fn google_oauth_listen(
     app: tauri::AppHandle,
@@ -279,4 +292,106 @@ pub async fn google_oauth_listen(
     .map_err(|e| e.to_string())??;
 
     Ok(serde_json::json!({ "code": code, "redirect_uri": redirect_uri }).to_string())
+}
+
+#[cfg(target_os = "ios")]
+extern "C" {
+    fn noto_ios_oauth_start(
+        auth_url_c: *const std::ffi::c_char,
+        callback_scheme_c: *const std::ffi::c_char,
+        ctx: *mut std::ffi::c_void,
+        cb: extern "C" fn(*mut std::ffi::c_void, *const std::ffi::c_char, *const std::ffi::c_char),
+    );
+}
+
+#[cfg(target_os = "ios")]
+extern "C" fn ios_oauth_cb(
+    ctx: *mut std::ffi::c_void,
+    callback_url: *const std::ffi::c_char,
+    error_msg: *const std::ffi::c_char,
+) {
+    let tx = unsafe { Box::from_raw(ctx as *mut std::sync::mpsc::Sender<Result<String, String>>) };
+    let res = if !callback_url.is_null() {
+        let url = unsafe { std::ffi::CStr::from_ptr(callback_url) }
+            .to_string_lossy()
+            .into_owned();
+        Ok(url)
+    } else if !error_msg.is_null() {
+        let err = unsafe { std::ffi::CStr::from_ptr(error_msg) }
+            .to_string_lossy()
+            .into_owned();
+        Err(err)
+    } else {
+        Err("Sign-in cancelled".to_string())
+    };
+    let _ = tx.send(res);
+}
+
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn google_oauth_listen(
+    _app: tauri::AppHandle,
+    auth_url_template: String,
+) -> Result<String, String> {
+    use std::ffi::CString;
+
+    let query = auth_url_template.split_once('?').map(|x| x.1).unwrap_or("");
+    let redirect_uri = query
+        .split('&')
+        .filter_map(|p| p.split_once('='))
+        .find(|(k, _)| *k == "redirect_uri")
+        .map(|(_, v)| percent_decode(v))
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| "Missing redirect_uri in OAuth URL".to_string())?;
+
+    let callback_scheme = redirect_uri
+        .split(':')
+        .next()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Invalid iOS OAuth redirect URI scheme".to_string())?
+        .to_string();
+
+    let c_url = CString::new(auth_url_template).map_err(|e| e.to_string())?;
+    let c_scheme = CString::new(callback_scheme).map_err(|e| e.to_string())?;
+
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+    let ctx = Box::into_raw(Box::new(tx)) as *mut std::ffi::c_void;
+    unsafe {
+        noto_ios_oauth_start(c_url.as_ptr(), c_scheme.as_ptr(), ctx, ios_oauth_cb);
+    }
+
+    let callback_url = tauri::async_runtime::spawn_blocking(move || {
+        rx.recv()
+            .map_err(|_| "Google sign-in session ended unexpectedly".to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let cb_query = callback_url.split_once('?').map(|x| x.1).unwrap_or("");
+    let mut code: Option<String> = None;
+    let mut err: Option<String> = None;
+    for pair in cb_query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "code" {
+                code = Some(percent_decode(v));
+            } else if k == "error" {
+                err = Some(percent_decode(v));
+            }
+        }
+    }
+    if let Some(e) = err {
+        return Err(format!("Google sign-in failed: {}", e));
+    }
+    let code = code.ok_or_else(|| "Missing authorization code".to_string())?;
+    Ok(serde_json::json!({ "code": code, "redirect_uri": redirect_uri }).to_string())
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn google_oauth_listen(
+    app: tauri::AppHandle,
+    auth_url_template: String,
+) -> Result<String, String> {
+    let _ = (app, auth_url_template);
+    Err("Loopback OAuth listener is unavailable on Android.".to_string())
 }

@@ -11,7 +11,10 @@
     "validate": "esbuild validate.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/noto-validate.cjs --log-level=error && node node_modules/.cache/noto-validate.cjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "ios:init": "tauri ios init",
+    "ios:sim": "tauri ios build --target aarch64-sim --debug --no-sign --ci",
+    "ios:device": "tauri ios build --target aarch64 --debug --ci"
   },
   "dependencies": {
     "@openai/apps-sdk-ui": "^0.2.2",

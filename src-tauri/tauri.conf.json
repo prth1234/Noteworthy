@@ -56,6 +56,9 @@
       "minimumSystemVersion": "11.0",
       "signingIdentity": null
     },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
     "resources": { "icons/menu/LUCIDE-LICENSE.txt": "Licenses/Lucide.txt" },
     "icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   },
