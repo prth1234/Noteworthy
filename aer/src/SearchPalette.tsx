@@ -77,6 +77,17 @@ export function SearchPanel({ palInputRef, palQ, palResults, tags, onQuery, onOp
             else if (e.key === "Enter" && palResults[palIdx]) onOpen(palResults[palIdx].note.id);
           }}
         />
+        {palQ && (
+          <button
+            type="button"
+            class="palette-clear"
+            aria-label="Clear search"
+            onClick={() => { onQuery(""); setPalSelectedId(null); }}
+          >
+            ×
+          </button>
+        )}
+        <button type="button" class="palette-cancel" onClick={onDismiss}>Cancel</button>
       </div>
       <div class="palette-list">
         {palResults.map(({ note: n, snippet, matchTerm }, i) => {

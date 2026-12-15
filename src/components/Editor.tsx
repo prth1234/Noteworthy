@@ -685,21 +685,58 @@ function TableBlock({
   onCellSelect?: (sel: { el: HTMLDivElement; x: number; y: number; onSync: () => void } | null) => void;
 }) {
   const t = block.table ?? { headers: ["Name", "Value"], rows: [["", ""]] };
+  const [colWidths, setColWidths] = useState<Record<number, number>>({});
   const set = (headers: string[], rows: string[][]) => onPatch({ table: { headers, rows } });
   const setCell = (r: number, c: number, v: string) => {
     const rows = t.rows.map((row, ri) => row.map((cell, ci) => (ri === r && ci === c ? v : cell)));
     set(t.headers, rows);
   };
   const setHeader = (c: number, v: string) => set(t.headers.map((h, i) => (i === c ? v : h)), t.rows);
+  const startResizeCol = (colIdx: number, startX: number, thEl: HTMLElement | null) => {
+    const startW = colWidths[colIdx] ?? thEl?.getBoundingClientRect().width ?? 140;
+    const apply = (clientX: number) => {
+      const next = Math.round(Math.min(720, Math.max(72, startW + (clientX - startX))));
+      setColWidths((prev) => ({ ...prev, [colIdx]: next }));
+    };
+    const onMove = (ev: MouseEvent) => apply(ev.clientX);
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+  const colStyle = (c: number) => {
+    const w = colWidths[c];
+    return w ? { width: `${w}px`, minWidth: `${w}px`, maxWidth: `${w}px` } : undefined;
+  };
+  const hasCustomWidths = Object.keys(colWidths).length > 0;
   return (
     <div className="group/tbl relative my-3">
       <div className="overflow-x-auto rounded-lg border noto-border">
-        <table className="w-full border-collapse text-[13px]">
+        <table className={cn("border-collapse text-[13px]", hasCustomWidths ? "w-max min-w-full table-fixed" : "w-full")}>
         <thead>
           <tr className="border-b noto-border bg-[var(--noto-hover)]">
             {t.headers.map((h, c) => (
-              <th key={c} className={cn("min-w-[110px] noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)]", c < t.headers.length - 1 && "border-r")}>
+              <th key={c} style={colStyle(c)} className={cn("relative min-w-[110px] noto-border px-3 py-2 text-left align-top font-semibold text-[var(--noto-text)]", c < t.headers.length - 1 && "border-r")}>
                 <TableCell value={h} placeholder={`Column ${c + 1}`} bold locked={locked} onChange={(v) => setHeader(c, v)} onSelectChange={onCellSelect} />
+                <div
+                  title="Drag to resize column (double-click to reset)"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    startResizeCol(c, e.clientX, (e.currentTarget as HTMLElement).parentElement);
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setColWidths((prev) => {
+                      const next = { ...prev };
+                      delete next[c];
+                      return next;
+                    });
+                  }}
+                  className="absolute top-0 right-0 h-full w-2 cursor-col-resize opacity-0 transition-opacity hover:bg-[var(--noto-accent)]/40 hover:opacity-100 group-hover/tbl:opacity-60"
+                />
               </th>
             ))}
             <th className="w-7 px-1.5 py-2 text-right align-top">
@@ -720,7 +757,7 @@ function TableBlock({
           {t.rows.map((row, r) => (
             <tr key={r} className="group/row">
               {row.map((cell, c) => (
-                <td key={c} className={cn("min-w-[110px] noto-border px-3 py-2 align-top", c < row.length - 1 && "border-r")}>
+                <td key={c} style={colStyle(c)} className={cn("min-w-[110px] noto-border px-3 py-2 align-top", c < row.length - 1 && "border-r")}>
                   <TableCell value={cell} placeholder="—" locked={locked} onChange={(v) => setCell(r, c, v)} onSelectChange={onCellSelect} />
                 </td>
               ))}

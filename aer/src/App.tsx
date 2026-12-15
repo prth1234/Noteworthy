@@ -434,11 +434,27 @@ export function App() {
             <div class="phone-head-actions">
               <button
                 type="button"
-                class="icon-btn phone-icon-btn"
+                class={`icon-btn phone-icon-btn ${palette ? "active" : ""}`}
                 aria-label="Search notes"
                 onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}
               >
                 <IconSearch />
+              </button>
+              <button
+                type="button"
+                class={`icon-btn phone-icon-btn ${filter === "favs" ? "active" : ""}`}
+                aria-label="Favorites"
+                onClick={() => setFilter(filter === "favs" ? "all" : "favs")}
+              >
+                <IconHeart filled={filter === "favs"} />
+              </button>
+              <button
+                type="button"
+                class={`icon-btn phone-icon-btn ${filter === "trash" ? "active" : ""}`}
+                aria-label="Trash"
+                onClick={() => setFilter(filter === "trash" ? "all" : "trash")}
+              >
+                <IconTrash size={14} />
               </button>
               <button
                 type="button"
@@ -452,23 +468,25 @@ export function App() {
           )}
         </div>
 
-        <div class="sb-actions">
-          <button type="button" class="nav-btn" onClick={handleNew}>
-            <IconCompose class="ico" /><span class="lbl">New note</span>
-          </button>
-          <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}>
-            <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
-          </button>
-          <button type="button" class={`nav-btn ${filter === "favs" ? "active" : ""}`} onClick={() => setFilter(filter === "favs" ? "all" : "favs")}>
-            <IconHeart class="ico" filled={filter === "favs"} /><span class="lbl">Favorites</span>
-          </button>
-          {store.trashedNotes.length > 0 && (
-            <button type="button" class={`nav-btn ${filter === "trash" ? "active" : ""}`} onClick={() => setFilter(filter === "trash" ? "all" : "trash")}>
-              <IconTrash size={14} class="ico" /><span class="lbl">Trash</span>
-              <span class="kbd-hint">{store.trashedNotes.length}</span>
+        {!isPhone && (
+          <div class="sb-actions">
+            <button type="button" class="nav-btn" onClick={handleNew}>
+              <IconCompose class="ico" /><span class="lbl">New note</span>
             </button>
-          )}
-        </div>
+            <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}>
+              <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
+            </button>
+            <button type="button" class={`nav-btn ${filter === "favs" ? "active" : ""}`} onClick={() => setFilter(filter === "favs" ? "all" : "favs")}>
+              <IconHeart class="ico" filled={filter === "favs"} /><span class="lbl">Favorites</span>
+            </button>
+            {store.trashedNotes.length > 0 && (
+              <button type="button" class={`nav-btn ${filter === "trash" ? "active" : ""}`} onClick={() => setFilter(filter === "trash" ? "all" : "trash")}>
+                <IconTrash size={14} class="ico" /><span class="lbl">Trash</span>
+                <span class="kbd-hint">{store.trashedNotes.length}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Tags section — minimal inline create & delete */}
         <div class="sb-sec-head">
