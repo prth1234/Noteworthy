@@ -791,7 +791,6 @@ export default function App() {
             <Button color="secondary" variant="ghost" size="xs" uniform
               onClick={() => setSidebarOpen((open) => !open)}
               aria-label={sidebarToggleLabel}
-              aria-expanded={sidebarOpen}
             >
               <SidebarIcon className="h-4 w-4 text-[var(--noto-text-secondary)]" />
             </Button>

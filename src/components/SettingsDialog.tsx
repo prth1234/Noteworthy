@@ -348,7 +348,7 @@ export function SettingsDialog(p: Props) {
                     <SegmentedControl
                       aria-label="Sidebar selection style"
                       size="xs"
-                      value={s.sidebarSelectionStyle ?? "highlight"}
+                      value={s.sidebarSelectionStyle ?? "squiggle"}
                       onChange={(v) => set({ sidebarSelectionStyle: v as "highlight" | "squiggle" })}
                     >
                       <SegmentedControl.Option value="highlight">Highlight</SegmentedControl.Option>

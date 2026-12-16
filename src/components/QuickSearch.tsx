@@ -18,11 +18,36 @@ function readLocalQuickSnapshot(): {
   preferences: QuickSearchReply["preferences"];
 } {
   try {
-    const raw = localStorage.getItem("noto.v2");
+    const raw = localStorage.getItem("noto.v1");
     if (!raw) return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as { notes?: Note[]; tags?: Tag[]; settings?: Partial<Settings> };
+    const parsed = JSON.parse(raw) as {
+      notes?: (Partial<Note> & { id: string; body?: string })[];
+      tags?: Tag[];
+      settings?: Partial<Settings>;
+    };
+    const notes: Note[] = Array.isArray(parsed.notes)
+      ? parsed.notes
+          .filter((n) => !n.deletedAt)
+          .map((n) => ({
+            id: n.id,
+            title: n.title ?? "",
+            blocks: Array.isArray(n.blocks)
+              ? n.blocks
+              : [{ id: n.id, type: "paragraph", text: n.body ?? "" }],
+            tags: Array.isArray(n.tags) ? n.tags : [],
+            favorite: !!n.favorite,
+            pinned: !!n.pinned,
+            icon: n.icon ?? null,
+            parentId: n.parentId ?? null,
+            fullWidth: n.fullWidth,
+            locked: !!n.locked,
+            folderId: n.folderId ?? "quick",
+            createdAt: n.createdAt ?? 0,
+            updatedAt: n.updatedAt ?? 0,
+          }))
+      : [];
     return {
-      notes: Array.isArray(parsed.notes) ? parsed.notes.filter((n) => !n.deletedAt) : [],
+      notes,
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
       preferences: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
     };

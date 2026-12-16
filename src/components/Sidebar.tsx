@@ -436,7 +436,7 @@ export function Sidebar(p: Props) {
               const menuOpen = openMenuId === n.id;
               const iconId = sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
               const saving = p.syncStatus === "syncing" && !!p.updatingNoteIds?.has(n.id);
-              const selStyle = p.selectionStyle ?? "highlight";
+              const selStyle = p.selectionStyle ?? "squiggle";
               const rawSelColor = p.selectionColor ?? "#ffe32e";
               const useCustomColor = rawSelColor !== "default" && /^#[0-9a-f]{6}$/i.test(rawSelColor);
               const squiggleStroke = useCustomColor ? rawSelColor : "#ffe32e";

@@ -129,7 +129,7 @@ export const DEFAULT_SETTINGS: Settings = {
   codeBlockHeight: 0,
   uiScale: 16,
   sidebarDensity: "compact",
-  sidebarSelectionStyle: "highlight",
+  sidebarSelectionStyle: "squiggle",
   sidebarSelectionColor: "#ffe32e",
   showTabs: true,
   translucentSearch: true,
