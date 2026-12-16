@@ -22,6 +22,17 @@ export interface Unfurled {
   icon: string | null;
 }
 
+/** Use the bookmark's own origin and send no page URL to an external service. */
+export function browserBookmarkIcon(url: string): string | undefined {
+  if (isTauri()) return;
+  try {
+    const link = new URL(url);
+    if (link.protocol !== "https:" || link.username || link.password || link.port) return;
+    if (!/[a-z]\.[a-z]/i.test(link.hostname) || /\.(?:localhost|local|internal|test|invalid)$/i.test(link.hostname)) return;
+    return new URL("/favicon.ico", link.origin).href;
+  } catch { return undefined; }
+}
+
 const unfurlCache = new Map<string, Promise<Unfurled | null>>();
 
 /**
@@ -29,12 +40,12 @@ const unfurlCache = new Map<string, Promise<Unfurled | null>>();
  * Shell fetches it via Rust; outside Tauri it resolves null → domain fallback.
  */
 export function unfurlUrl(url: string): Promise<Unfurled | null> {
+  if (!isTauri()) return Promise.resolve(null);
   const key = url.trim();
   let p = unfurlCache.get(key);
   if (!p) {
     p = (async (): Promise<Unfurled | null> => {
       try {
-        if (!isTauri()) return null;
         const { invoke } = await import("@tauri-apps/api/core");
         const r = await invoke<Unfurled>("unfurl_url", { url: key });
         return r && r.title ? r : null;

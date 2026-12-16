@@ -20,7 +20,7 @@ export function notesForEdition(raw: string | undefined, edition: Edition): Rele
   }
 }
 
-const buildNotes = (import.meta as ImportMeta & { env?: { VITE_RELEASE_NOTES?: string } }).env?.VITE_RELEASE_NOTES;
+const buildNotes = import.meta.env.VITE_RELEASE_NOTES;
 const dismissedInSession = new Set<string>();
 
 export function showReleaseNotes(edition: Edition) {

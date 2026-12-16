@@ -1,9 +1,11 @@
+import { shortcutKeys } from "@/lib/shortcuts";
+import { isTauri } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
 import { scoreNoteSearch } from "@/lib/search";
-import type { Note, Tag } from "@/lib/types";
+import type { Block, Note, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type ResultNote = Pick<Note, "id" | "title" | "icon" | "favorite" | "tags" | "updatedAt">;
@@ -11,6 +13,15 @@ type NoteSearchResult = { note: ResultNote; score: number; snippet: string };
 
 const searchResultNote = ({ id, title, icon, favorite, tags, updatedAt }: Note): ResultNote =>
   ({ id, title, icon, favorite, tags, updatedAt });
+
+function blockSearchText(b: Block): string {
+  const raw = b.table
+    ? [b.text, ...b.table.headers, ...b.table.rows.flat()].filter(Boolean).join(" ")
+    : b.url && !b.text
+      ? b.url
+      : b.text;
+  return raw.replace(/<\/?copy>/g, "");
+}
 
 export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSearchResult[] {
   const query = value.trim();
@@ -22,7 +33,7 @@ export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSear
       {
         id: n.id,
         title: n.title,
-        bodyText: n.blocks.map((b) => b.text).join(" "),
+        bodyText: n.blocks.map(blockSearchText).join(" "),
         tagNames,
         updatedAt: n.updatedAt,
         pinned: n.pinned,
@@ -79,7 +90,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); onDismiss(); return; }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "n") {
+      if ((e.metaKey || e.ctrlKey) && (isTauri() ? !e.altKey && e.key.toLowerCase() === "n" : e.altKey && e.code === "KeyN")) {
         e.preventDefault();
         e.stopPropagation();
         onNew(e.shiftKey ? q : "");
@@ -137,7 +148,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
             >
               <Plus className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
               New note
-              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">⌘N</kbd>
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-note")}</kbd>
             </button>
             <button
               type="button"
@@ -146,7 +157,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
             >
               <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
               <span className="max-w-[220px] truncate">New “{trimmed}”</span>
-              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">⇧⌘N</kbd>
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-titled")}</kbd>
             </button>
           </div>
         ) : (
@@ -208,7 +219,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
         <span>↑↓ navigate</span>
         <span>↵ open</span>
-        <span>⌘N new</span>
+        <span>{shortcutKeys("new-note")} new</span>
         {quickMode && (
           <>
             <span>⌘E open app</span>

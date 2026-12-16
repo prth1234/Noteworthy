@@ -19,8 +19,8 @@ import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
-import { SHORTCUTS } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
+import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
+import { cn, isTauri } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -49,6 +49,10 @@ interface Props {
   canLockAllNotes: boolean;
   onSyncNow?: () => void;
   onSignOutGoogle?: () => void;
+  onSignInGoogle?: () => Promise<void>;
+  googleReconnect?: boolean;
+  googleConfigured?: boolean;
+  online?: boolean;
   onChooseDataDir?: () => void;
   onResetDataDir?: () => void;
   updater?: UpdaterState;
@@ -115,6 +119,8 @@ export function SettingsDialog(p: Props) {
   const [query, setQuery] = useState("");
   const [themeFilter, setThemeFilter] = useState<"All" | "Dark" | "Light">("All");
   const [recording, setRecording] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const desktop = isTauri();
   const [newTagName, setNewTagName] = useState("");
   const [customIconInput, setCustomIconInput] = useState("");
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
@@ -240,7 +246,7 @@ export function SettingsDialog(p: Props) {
       onMouseDown={(e) => { if (e.target === e.currentTarget && !recording) p.onClose(); }}
     >
       <div
-        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[800px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
+        className="noto-sidebar flex h-[560px] max-h-[84vh] w-[760px] max-w-[92vw] overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
@@ -915,6 +921,7 @@ export function SettingsDialog(p: Props) {
 
             {section === "Keyboard" && (
               <div className="divide-y divide-[var(--noto-border)]">
+                {desktop && <>
                 <Row label="Quick access shortcut" description="Open search from anywhere, even when Noteworthy is hidden.">
                   <Switch
                     checked={s.globalShortcutEnabled}
@@ -943,14 +950,16 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
-                {SHORTCUTS.map((k) => (
+                </>}
+
+                {SHORTCUTS.filter((key) => desktop || !desktopShortcutIds.has(key.id)).map((k) => (
                   <div key={k.id} className="flex items-center justify-between gap-4 py-2">
                     <div className="min-w-0">
                       <span className="text-[12.5px] font-medium text-[var(--noto-text)]">{k.label}</span>
                       <span className="ml-2 text-[11.5px] text-[var(--noto-text-secondary)]">{k.action}</span>
                     </div>
                     <kbd className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
-                      {k.id === "quick-open" ? displayedShortcut : k.keys}
+                      {k.id === "quick-open" ? displayedShortcut : shortcutKeys(k.id)}
                     </kbd>
                   </div>
                 ))}
@@ -967,20 +976,39 @@ export function SettingsDialog(p: Props) {
                 <Row
                   label="Google Drive Sync"
                   description={
-                    p.googleAuth?.accessToken
-                      ? `Signed in as ${p.googleAuth.email}${p.syncStatus === "syncing" ? " · Syncing…" : p.syncError ? ` · ${p.syncError}` : ""}`
-                      : "Sign in with Google to access your notes."
+                    p.online === false ? "Offline. Changes are saved on this device."
+                      : p.googleReconnect ? "Reconnect to send your saved changes to Google Drive."
+                      : p.googleAuth?.accessToken
+                        ? `Signed in as ${p.googleAuth.email}${p.syncStatus === "syncing" ? " · Syncing…" : p.syncError ? ` · ${p.syncError}` : ""}`
+                        : desktop ? "Sign in with Google to access your notes."
+                          : p.googleConfigured ? "Connect Google Drive to sync notes across your devices."
+                            : "Google Drive sync is unavailable on this deployment. Your notes are saved on this device."
                   }
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {p.googleAuth?.accessToken && p.onSyncNow && (
                       <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onSyncNow}>
                         {p.syncStatus === "syncing" ? "Syncing…" : "Sync now"}
                       </Button>
                     )}
+                    {p.onSignInGoogle && (!p.googleAuth?.accessToken || p.googleReconnect) && (
+                      <Button color="secondary" variant="soft" size="xs" pill={false}
+                        disabled={connecting || p.syncStatus === "syncing" || !p.googleConfigured || p.online === false}
+                        onClick={() => {
+                          setConnecting(true);
+                          void p.onSignInGoogle!().catch((error: unknown) => {
+                            toast.error(error instanceof Error ? error.message : "Could not connect Google Drive.");
+                          }).finally(() => setConnecting(false));
+                        }}
+                      >
+                        {connecting ? "Waiting for Google…" : p.googleReconnect ? "Reconnect" : "Connect Google Drive"}
+                      </Button>
+                    )}
                     {p.onSignOutGoogle && (
-                      <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => { p.onSignOutGoogle?.(); p.onClose(); }}>
-                        {p.googleAuth?.accessToken ? "Sign out" : "Sign in"}
+                      <Button color="secondary" variant="soft" size="xs" pill={false}
+                        disabled={!desktop && (connecting || p.syncStatus === "syncing")}
+                        onClick={() => { p.onSignOutGoogle?.(); if (desktop) p.onClose(); }}>
+                        {desktop ? (p.googleAuth?.accessToken ? "Sign out" : "Sign in") : "Disconnect"}
                       </Button>
                     )}
                   </div>
@@ -1055,8 +1083,8 @@ export function SettingsDialog(p: Props) {
 
             {section === "About" && (
               <div>
-                <Row label="Desktop app version" description="Markdown notes for macOS.">
-                  <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>
+                <Row label={desktop ? "Desktop app version" : "Noteworthy Web"} description={desktop ? "Markdown notes for macOS." : "Markdown notes with offline access."}>
+                  {desktop && <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>}
                 </Row>
                 {p.updater && (
                   <Row
@@ -1098,8 +1126,8 @@ export function SettingsDialog(p: Props) {
                     )}
                   </Row>
                 )}
-                <Row label="Storage" description="Google Drive stores your saved notes.">
-                  <span className="text-xs text-[var(--noto-text-secondary)]">Google Drive</span>
+                <Row label="Storage" description={desktop ? "Google Drive stores your saved notes." : "Notes are saved in this browser. Connect Google Drive in Data to sync across devices."}>
+                  <span className="text-xs text-[var(--noto-text-secondary)]">{desktop ? "Google Drive" : "On this device"}</span>
                 </Row>
               </div>
             )}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { THEMES } from "@/lib/themes";
-import { DEFAULT_SETTINGS, type Settings, type Tag } from "@/lib/types";
+import { DEFAULT_SETTINGS, type Note, type Settings, type Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { connectQuickSearch, hideQuickSearch, quickAction, requestQuickSearch } from "@/lib/desktopSearch";
-import { SearchPanel, type searchNotes } from "./SearchPalette";
+import { SearchPanel, searchNotes } from "./SearchPalette";
 
 export type QuickSearchReply = {
   results: ReturnType<typeof searchNotes>;
@@ -12,15 +12,44 @@ export type QuickSearchReply = {
   preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement">;
 };
 
+function readLocalQuickSnapshot(): {
+  notes: Note[];
+  tags: Tag[];
+  preferences: QuickSearchReply["preferences"];
+} {
+  try {
+    const raw = localStorage.getItem("noto.v2");
+    if (!raw) return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as { notes?: Note[]; tags?: Tag[]; settings?: Partial<Settings> };
+    return {
+      notes: Array.isArray(parsed.notes) ? parsed.notes.filter((n) => !n.deletedAt) : [],
+      tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+      preferences: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+    };
+  } catch {
+    return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
+  }
+}
+
 export function QuickSearch() {
-  const [results, setResults] = useState<QuickSearchReply["results"] | null>(null);
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(DEFAULT_SETTINGS);
+  const initial = useRef(readLocalQuickSnapshot());
+  const [results, setResults] = useState<QuickSearchReply["results"] | null>(() =>
+    searchNotes(initial.current.notes, initial.current.tags, ""),
+  );
+  const [tags, setTags] = useState<Tag[]>(() => initial.current.tags);
+  const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(() => initial.current.preferences);
   const [fresh, setFresh] = useState(0);
   const pending = useRef(0);
 
   const query = useCallback((value: string) => {
-    setResults(null);
+    const snap = readLocalQuickSnapshot();
+    if (snap.notes.length > 0) {
+      setResults(searchNotes(snap.notes, snap.tags, value));
+      setTags(snap.tags);
+      setPreferences(snap.preferences);
+    } else {
+      setResults(null);
+    }
     pending.current = requestQuickSearch(value);
   }, []);
 

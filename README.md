@@ -224,3 +224,13 @@ Install the same `.app` or `.dmg` on every Mac — one build, all machines.
 - **Shared across apps:** Both **Noteworthy** and **Noteworthy Aer** read and write the same shared Google auth session (`google_auth.json`) and local SQLite cache (`noto.db`).
 
 </details>
+
+## Noteworthy Web
+
+[Open Noteworthy Web](https://prth1234.github.io/Noteworthy/). The same editor runs in the browser. The browser saves notes, settings and pending sync changes locally, and can reopen offline after its first online visit. Use your browser's install menu or Safari's **Add to Home Screen** to install it. For changes needed on another device, connect Google Drive under **Settings → Data**. A web session may ask you to reconnect when its Google access expires.
+
+For development, run `npm ci` and `npm run dev`. To host it yourself, run `npm run build` and serve `dist/` over HTTPS. Set `VITE_WEB_BASE` for a subdirectory such as `/Noteworthy/`. GitHub Pages sets this path in the deployment workflow.
+
+To enable Google Drive sync, create an OAuth **Web application** client in the same Google Cloud project as the Mac and iOS apps. Enable the Drive API and configure the project's Google Auth consent screen for the intended audience. Add `https://prth1234.github.io` under **Authorized JavaScript origins**, and leave **Authorized redirect URIs** empty for the popup flow. Add `http://localhost:1420` for Vite development if needed. Supply the public client ID as `VITE_GOOGLE_CLIENT_ID` at build time, or as a GitHub Actions repository variable for GitHub Pages. The web build has no client secret.
+
+On the web, **⌘K**, **⌘S**, and **⌘L** work when the browser passes the keys to the app. **⌘⌥K** and **⌘⌥L** are available for search and locking when the browser reserves those keys. Use **Ctrl** and **Alt** on Windows and Linux. Browser tab and window commands keep their standard shortcuts.

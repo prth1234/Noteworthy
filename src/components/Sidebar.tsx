@@ -95,6 +95,52 @@ export function Sidebar(p: Props) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!openMenuId) return;
+    const menuNote = p.notes.find((n) => n.id === openMenuId);
+    if (!menuNote) return;
+    const onMenuKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.altKey) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (!mod && !e.shiftKey) {
+        if (k === "f") {
+          e.preventDefault(); e.stopPropagation();
+          p.onFavorite(menuNote.id);
+          setOpenMenuId(null);
+        } else if (k === "p") {
+          e.preventDefault(); e.stopPropagation();
+          p.onTogglePin(menuNote.id);
+          setOpenMenuId(null);
+        } else if (k === "d") {
+          e.preventDefault(); e.stopPropagation();
+          p.onDuplicate(menuNote.id);
+          setOpenMenuId(null);
+        } else if (k === "c") {
+          e.preventDefault(); e.stopPropagation();
+          p.onCopyMarkdown(menuNote);
+          setOpenMenuId(null);
+        } else if (k === "r") {
+          e.preventDefault(); e.stopPropagation();
+          setOpenMenuId(null);
+          p.onRefresh();
+        }
+        return;
+      }
+      if (mod && !e.shiftKey && k === "l") {
+        e.preventDefault(); e.stopPropagation();
+        p.onToggleLock(menuNote.id);
+        setOpenMenuId(null);
+      } else if (mod && !e.shiftKey && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault(); e.stopPropagation();
+        p.onDelete(menuNote.id);
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener("keydown", onMenuKey, true);
+    return () => window.removeEventListener("keydown", onMenuKey, true);
+  }, [openMenuId, p]);
+
+  useEffect(() => {
     if (!p.activeId) return;
     const el = document.querySelector(`[data-sidebar-note="${CSS.escape(p.activeId)}"]`);
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -186,30 +232,40 @@ export function Sidebar(p: Props) {
         : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
     );
 
+  const linkNavBtn = (active: boolean) =>
+    cn(
+      "group flex h-[27px] w-full cursor-pointer items-center gap-2 px-2.5 text-[13.5px] leading-none transition-colors",
+      active
+        ? "font-medium text-[var(--noto-text)]"
+        : "text-[var(--noto-text)]/85 hover:text-[var(--noto-text)]",
+    );
+
+  const linkLabelClass = "underline-offset-[3px] decoration-[var(--noto-border-strong)] group-hover:underline group-hover:decoration-[var(--noto-text)]";
+
   return (
     <div className={cn("relative flex h-full w-full flex-col overflow-hidden select-none", p.translucent ? "bg-transparent" : "noto-sidebar")}>
-      {/* Top ChatGPT-style quick actions */}
+      {/* Top quick actions */}
       <div className="space-y-px px-2.5 pt-0.5 pb-1.5">
-        <button type="button" onClick={p.onNew} className={navBtn(false)}>
-          <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
-          <span className="flex-1 text-left">New note</span>
+        <button type="button" onClick={p.onNew} className={linkNavBtn(false)}>
+          <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
+          <span className="flex-1 text-left"><span className={linkLabelClass}>New note</span></span>
         </button>
-        <button type="button" onClick={p.onSearch} className={navBtn(false)}>
-          <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
-          <span className="flex-1 text-left">Search</span>
+        <button type="button" onClick={p.onSearch} className={linkNavBtn(false)}>
+          <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
+          <span className="flex-1 text-left"><span className={linkLabelClass}>Search</span></span>
           <span className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">⌘K</span>
         </button>
         <button
           type="button"
           onClick={() => setSection(section === "favs" ? "all" : "favs")}
-          className={navBtn(section === "favs")}
+          className={linkNavBtn(section === "favs")}
         >
           {section === "favs" ? (
             <HeartFilled className="h-3.5 w-3.5 shrink-0 text-amber-400" />
           ) : (
-            <Heart className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+            <Heart className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
           )}
-          <span className="flex-1 text-left">Favorites</span>
+          <span className="flex-1 text-left"><span className={linkLabelClass}>Favorites</span></span>
         </button>
         {p.trashedNotes.length > 0 && (
           <button
@@ -477,6 +533,7 @@ export function Sidebar(p: Props) {
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Menu
+                      forceOpen={openMenuId === n.id}
                       onOpen={() => setOpenMenuId(n.id)}
                       onClose={() => setOpenMenuId((cur) => (cur === n.id ? null : cur))}
                     >

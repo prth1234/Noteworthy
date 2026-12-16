@@ -1,15 +1,16 @@
 import { isTauri } from "./utils";
 
 import { iosReversedClientIdScheme, isIOS } from "./platform";
-
-const AUTH_LS_KEY = "noto.google_auth.v1";
+import {
+  forgetBrowserGoogleAuth, readBrowserGoogleAuth, rememberBrowserGoogleAuth, requestBrowserGoogleAuth,
+} from "./browserGoogle";
 const INDEX_FILE_NAME = "noteworthy-index.json";
 const SCOPES = [
   "https://www.googleapis.com/auth/drive.appdata",
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/userinfo.profile",
-].join(" ");
+];
 
 export interface GoogleAuthState {
   clientId: string;
@@ -99,8 +100,7 @@ export async function readGoogleAuth(): Promise<GoogleAuthState | null> {
       if (!raw) return null;
       return JSON.parse(raw) as GoogleAuthState;
     }
-    const raw = localStorage.getItem(AUTH_LS_KEY);
-    return raw ? (JSON.parse(raw) as GoogleAuthState) : null;
+    return readBrowserGoogleAuth();
   } catch {
     return null;
   }
@@ -111,7 +111,7 @@ export async function writeGoogleAuth(state: GoogleAuthState): Promise<void> {
   if (isTauri()) {
     await invokeCmd("google_auth_write", { json });
   } else {
-    localStorage.setItem(AUTH_LS_KEY, json);
+    rememberBrowserGoogleAuth(state);
   }
 }
 
@@ -119,7 +119,7 @@ export async function clearGoogleAuth(): Promise<void> {
   if (isTauri()) {
     await invokeCmd("google_auth_clear");
   } else {
-    localStorage.removeItem(AUTH_LS_KEY);
+    forgetBrowserGoogleAuth();
   }
 }
 
@@ -145,7 +145,7 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
   const trimmedId = clientId.trim();
   const trimmedSecret = clientSecret?.trim() || undefined;
   if (!trimmedId) throw new Error("Google OAuth Client ID is required");
-  if (!isTauri()) throw new Error("Google sign-in requires the desktop or mobile app");
+  if (!isTauri()) return requestBrowserGoogleAuth(trimmedId, SCOPES);
 
   const ios = isIOS();
   const verifier = randomVerifier();
@@ -157,7 +157,7 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
     client_id: trimmedId,
     redirect_uri: redirectTemplate,
     response_type: "code",
-    scope: SCOPES,
+    scope: SCOPES.join(" "),
     access_type: "offline",
     prompt: "consent",
     code_challenge: challenge,
@@ -227,7 +227,7 @@ export async function getValidAccessToken(auth: GoogleAuthState): Promise<{ toke
   if (Date.now() < auth.expiresAt - 60_000) {
     return { token: auth.accessToken, auth };
   }
-  if (!auth.refreshToken) throw new Error("Session expired — please sign in again");
+  if (!isTauri() || !auth.refreshToken) throw new Error("Session expired — please sign in again");
 
   const body = new URLSearchParams({
     client_id: auth.clientId,

@@ -3,8 +3,6 @@ import loginBg from "../assets/login-bg.svg";
 import { Dither } from "./Dither";
 import { isIOS } from "../lib/platform";
 
-const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-
 interface Props {
   appName?: string;
   initialClientId?: string;
@@ -23,9 +21,9 @@ export function GoogleLoginScreen({
 
   const ios = isIOS();
   const clientId = ios
-    ? (env?.VITE_GOOGLE_IOS_CLIENT_ID || initialClientId || "")
-    : (initialClientId || env?.VITE_GOOGLE_CLIENT_ID || "");
-  const clientSecret = ios ? "" : (initialClientSecret || env?.VITE_GOOGLE_CLIENT_SECRET || "");
+    ? (import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID || initialClientId || "")
+    : (initialClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || "");
+  const clientSecret = ios ? "" : (initialClientSecret || __NOTEWORTHY_NATIVE_GOOGLE_SECRET__ || "");
 
   const handleSignIn = async () => {
     if (!clientId.trim()) {

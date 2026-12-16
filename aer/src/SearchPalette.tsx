@@ -28,7 +28,7 @@ export function searchNotes(notes: Note[], tags: Tag[], query: string): SearchRe
       {
         id: n.id,
         title: n.title,
-        bodyText: n.body,
+        bodyText: n.body.replace(/<\/?copy>/g, ""),
         tagNames,
         updatedAt: n.updatedAt,
         pinned: n.pinned,
