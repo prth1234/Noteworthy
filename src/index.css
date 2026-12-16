@@ -473,3 +473,25 @@ html.quick #root {
 .noto-phone [data-sidebar-note]:active {
   background: var(--noto-active) !important;
 }
+
+@keyframes noto-squiggle-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.75;
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+  }
+}
+
+.noto-squiggle-draw {
+  animation: noto-squiggle-draw 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noto-squiggle-draw {
+    animation: none;
+  }
+}

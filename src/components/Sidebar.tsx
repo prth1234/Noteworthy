@@ -484,14 +484,21 @@ export function Sidebar(p: Props) {
 
                   <span className="min-w-0 flex-1 truncate">
                     <span
-                      className={cn(selStyle === "squiggle" && (active || menuOpen) && "inline-block pb-[4px]")}
-                      style={
-                        selStyle === "squiggle" && (active || menuOpen)
-                          ? { backgroundImage: squiggleBg, backgroundRepeat: "repeat-x", backgroundPosition: "left bottom", backgroundSize: "16px 5px" }
-                          : undefined
-                      }
+                      className={cn(selStyle === "squiggle" && (active || menuOpen) && "relative inline-block pb-[4px]")}
                     >
                       {n.title.trim() || "Untitled"}
+                      {selStyle === "squiggle" && (active || menuOpen) && (
+                        <span
+                          aria-hidden="true"
+                          className="noto-squiggle-draw pointer-events-none absolute right-0 bottom-0 left-0 h-[5px]"
+                          style={{
+                            backgroundImage: squiggleBg,
+                            backgroundRepeat: "repeat-x",
+                            backgroundPosition: "left bottom",
+                            backgroundSize: "16px 5px",
+                          }}
+                        />
+                      )}
                     </span>
                   </span>
 
