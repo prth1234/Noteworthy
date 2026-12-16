@@ -292,7 +292,7 @@ export function SettingsDialog(p: Props) {
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
                         <span className="truncate">{item.label}</span>
-                        <span className="ml-auto shrink-0 font-mono text-[10px] text-[var(--noto-text-tertiary)]">
+                        <span className="ml-auto shrink-0 text-[10px] tracking-[0.04em] text-[var(--noto-text-tertiary)]">
                           {item.shortcut}
                         </span>
                       </button>
@@ -944,7 +944,7 @@ export function SettingsDialog(p: Props) {
                       : "System-wide key combination."}
                 >
                   <div className="flex items-center gap-2">
-                    <kbd className="rounded-md border noto-border px-2 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
+                    <kbd className="rounded-md border noto-border px-2 py-0.5 text-[11px] font-medium text-[var(--noto-text)]">
                       {recording ? "Listening…" : displayedShortcut}
                     </kbd>
                     <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => setRecording((r) => !r)}>
@@ -961,7 +961,7 @@ export function SettingsDialog(p: Props) {
                       <span className="text-[12.5px] font-medium text-[var(--noto-text)]">{k.label}</span>
                       <span className="ml-2 text-[11.5px] text-[var(--noto-text-secondary)]">{k.action}</span>
                     </div>
-                    <kbd className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--noto-text)]">
+                    <kbd className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--noto-text)]">
                       {k.id === "quick-open" ? displayedShortcut : shortcutKeys(k.id)}
                     </kbd>
                   </div>
