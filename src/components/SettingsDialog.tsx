@@ -62,21 +62,21 @@ interface Props {
 type SectionId = "Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About";
 type IconCmp = (props: ComponentProps<"svg">) => React.ReactNode;
 
-const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; icon: IconCmp; keywords: string }[] }[] = [
+const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; shortcut: string; icon: IconCmp; keywords: string }[] }[] = [
   {
     label: "App",
     items: [
-      { id: "Appearance", label: "Appearance", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
-      { id: "Editor", label: "Editor", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
-      { id: "Organize", label: "Organize", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
-      { id: "Keyboard", label: "Keyboard", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
+      { id: "Appearance", label: "Appearance", shortcut: "⌘⇧A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
+      { id: "Editor", label: "Editor", shortcut: "⌘⇧E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
+      { id: "Organize", label: "Organize", shortcut: "⌘⇧O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
+      { id: "Keyboard", label: "Keyboard", shortcut: "⌘/", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
   },
   {
     label: "Data & Privacy",
     items: [
-      { id: "Data", label: "Data", icon: Storage as IconCmp, keywords: "google drive sync push export import json markdown backup cleanup delete reset local" },
-      { id: "About", label: "About", icon: InfoCircle as IconCmp, keywords: "version noteworthy storage drive cache design system" },
+      { id: "Data", label: "Data", shortcut: "⌘⇧D", icon: Storage as IconCmp, keywords: "google drive sync push export import json markdown backup cleanup delete reset local" },
+      { id: "About", label: "About", shortcut: "⌘⇧I", icon: InfoCircle as IconCmp, keywords: "version noteworthy storage drive cache design system" },
     ],
   },
 ];
@@ -292,6 +292,9 @@ export function SettingsDialog(p: Props) {
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
                         <span className="truncate">{item.label}</span>
+                        <span className="ml-auto shrink-0 font-mono text-[10px] text-[var(--noto-text-tertiary)]">
+                          {item.shortcut}
+                        </span>
                       </button>
                     );
                   })}

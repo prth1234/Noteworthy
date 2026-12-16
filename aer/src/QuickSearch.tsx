@@ -32,11 +32,18 @@ export function QuickSearch() {
     }, ({ sequence, result }) => {
       if (sequence === pending.current) setReply(result);
     });
+    const onFocus = () => {
+      setFresh((value) => value + 1);
+      search("");
+      requestAnimationFrame(() => inputRef.current?.focus());
+    };
     document.documentElement.classList.add("quick");
+    window.addEventListener("focus", onFocus);
     window.addEventListener("blur", dismiss);
     return () => {
       disconnect();
       document.documentElement.classList.remove("quick");
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", dismiss);
     };
   }, [dismiss, search]);

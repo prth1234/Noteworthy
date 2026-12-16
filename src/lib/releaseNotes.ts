@@ -44,29 +44,19 @@ export function showReleaseNotes(edition: Edition) {
     <div class="release-notes-card">
       <header class="release-notes-hero">
         <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
-        <svg class="release-notes-doodle" viewBox="0 0 180 120" fill="none" aria-hidden="true">
-          <path class="release-notes-squiggle-line" d="M22 38 C 46 82, 72 16, 98 62 C 122 102, 146 26, 168 54" stroke="#111111" stroke-width="4.5" stroke-linecap="round" />
-          <path d="M138 20 L143 31 L154 36 L143 41 L138 52 L133 41 L122 36 L133 31 Z" fill="#ffd2f3" />
-          <path d="M58 76 L61 83 L68 86 L61 89 L58 96 L55 89 L48 86 L55 83 Z" fill="#ffffff" />
-          <circle cx="110" cy="24" r="6" fill="#e5daf6" />
-          <circle cx="152" cy="88" r="5" fill="#111111" />
-        </svg>
         <div class="release-notes-heading">
           <span class="release-notes-version"></span>
           <h2 id="release-notes-title">What’s <span class="release-notes-wavy">New</span></h2>
         </div>
-        <svg class="release-notes-wave" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 24 C 120 -4, 230 46, 360 16 C 465 -6, 540 34, 600 14 L 600 44 L 0 44 Z" fill="#f9f4eb" />
+        <svg class="release-notes-wave" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 16 Q 150 32, 300 16 T 600 16 L 600 32 L 0 32 Z" fill="#f9f4eb" />
         </svg>
       </header>
       <div class="release-notes-body" tabindex="0" role="region" aria-label="Changes in this release">
         <ul></ul>
       </div>
       <footer class="release-notes-footer">
-        <svg class="release-notes-footer-squiggle" viewBox="0 0 76 14" fill="none" aria-hidden="true">
-          <path d="M2 7 Q 11 1, 20 7 T 38 7 T 56 7 T 74 7" stroke="#e0d6c3" stroke-width="2.6" stroke-linecap="round" />
-        </svg>
-        <button type="button" class="release-notes-done">Got it <span aria-hidden="true">→</span></button>
+        <button type="button" class="release-notes-done">Got it</button>
       </footer>
     </div>
   `;

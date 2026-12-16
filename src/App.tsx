@@ -83,7 +83,7 @@ export default function App() {
     zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
   }, []);
   const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; kind: "link" | "image"; url: string; text: string; blockIdx?: number } | null>(null);
-  const [settingsSection, setSettingsSection] = useState<"Appearance" | "About" | "Data" | undefined>(undefined);
+  const [settingsSection, setSettingsSection] = useState<"Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About" | undefined>(undefined);
   const updater = useUpdater();
   const [online, setOnline] = useState(() => navigator.onLine);
   const [googleExpired, setGoogleExpired] = useState(false);
@@ -524,7 +524,30 @@ export default function App() {
         e.preventDefault();
         setSidebarOpen((v) => !v);
       }
-      else if (mod && (e.key === "," || e.key === "/")) { e.preventDefault(); setActiveModal((modal) => modal === "settings" ? null : "settings"); }
+      else if (mod && !e.shiftKey && !e.altKey && e.key === ",") { e.preventDefault(); setSettingsSection(undefined); setActiveModal((modal) => modal === "settings" ? null : "settings"); }
+      else if (mod && !e.shiftKey && !e.altKey && e.key === "/") { e.preventDefault(); setSettingsSection("Keyboard"); setActiveModal("settings"); }
+      else if (mod && e.shiftKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        const sectionMap: Record<string, "Appearance" | "Editor" | "Organize" | "Data" | "About"> = {
+          a: "Appearance",
+          e: "Editor",
+          o: "Organize",
+          d: "Data",
+          i: "About",
+        };
+        const targetSection = sectionMap[k];
+        if (targetSection) {
+          e.preventDefault();
+          setSettingsSection(targetSection);
+          setActiveModal("settings");
+          return;
+        }
+        if (k === "l" && store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); }
+        else if (k === "w") {
+          const id = store.activeId;
+          if (!e.repeat && id && settings.showTabs) { e.preventDefault(); closeAllTabs(); }
+        }
+      }
       else if (mod && (e.key === "Backspace" || e.key === "Delete")) {
         // ⌘+Delete deletes the active note only once after clicking in the sidebar, never while in a note or on key repeat.
         const t = e.target as HTMLElement | null;

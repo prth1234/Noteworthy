@@ -103,12 +103,16 @@ export function QuickSearch() {
 
   const dismiss = useCallback(() => {
     pending.current = 0;
-    setTags([]);
-    setResults(null);
+    setFresh((c) => c + 1);
+    setResults(searchNotes(readLocalQuickSnapshot().notes, readLocalQuickSnapshot().tags, ""));
     hideQuickSearch();
   }, []);
 
   useEffect(() => {
+    const onFocus = () => {
+      setFresh((c) => c + 1);
+      query("");
+    };
     const onShortcut = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
       const key = event.key.toLowerCase();
@@ -124,14 +128,16 @@ export function QuickSearch() {
       }
     };
     document.documentElement.classList.add("quick");
+    window.addEventListener("focus", onFocus);
     window.addEventListener("keydown", onShortcut);
     window.addEventListener("blur", dismiss);
     return () => {
       document.documentElement.classList.remove("quick");
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("keydown", onShortcut);
       window.removeEventListener("blur", dismiss);
     };
-  }, [dismiss]);
+  }, [dismiss, query]);
 
   return (
     <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]"
