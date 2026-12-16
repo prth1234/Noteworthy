@@ -763,7 +763,6 @@ export default function App() {
     : desktop || browserSyncReady
       ? pendingDriveSave ? "Save to Drive" : "Saved to Drive"
       : store.storageError ? "Retry saving to this browser" : "Saved on this device";
-
   const phoneSwipeProgress = isPhone && swipeOffset !== null
     ? Math.min(1, Math.max(0, swipeOffset / (typeof window !== "undefined" ? window.innerWidth : 390)))
     : null;
@@ -778,7 +777,6 @@ export default function App() {
 
   const webSidebarToggle = !desktop && !isPhone;
   const sidebarToggleLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
-
   return (
     <div
       className={cn(
@@ -872,6 +870,8 @@ export default function App() {
             width={sidebarWidth}
             onWidth={setSidebarWidth}
             density={settings.sidebarDensity}
+            selectionStyle={settings.sidebarSelectionStyle}
+            selectionColor={settings.sidebarSelectionColor}
             noteIconDefault={settings.noteIcon}
             iconPlacement={settings.iconPlacement}
             favIconId={settings.favIcon}

@@ -2487,9 +2487,46 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     </>
                   );
                 })()}
-                <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table }))}>
+                <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table, url: b.url }))}>
                   <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> Duplicate</span>
                 </Menu.Item>
+                {b.type === "image" && b.url && (
+                  <>
+                    <Menu.Item onSelect={() => {
+                      const src = b.url!;
+                      void (async () => {
+                        try {
+                          const img = new Image();
+                          img.crossOrigin = "anonymous";
+                          await new Promise<void>((resolve, reject) => {
+                            img.onload = () => resolve();
+                            img.onerror = () => reject(new Error("load failed"));
+                            img.src = src;
+                          });
+                          const canvas = document.createElement("canvas");
+                          canvas.width = img.naturalWidth;
+                          canvas.height = img.naturalHeight;
+                          canvas.getContext("2d")?.drawImage(img, 0, 0);
+                          const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+                          if (blob && typeof ClipboardItem !== "undefined") {
+                            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                            toast("Copied image");
+                            return;
+                          }
+                        } catch { /* fallback to URL copy */ }
+                        await navigator.clipboard.writeText(src).catch(() => {});
+                        toast("Copied image link");
+                      })();
+                    }}>
+                      <span className="flex items-center gap-2"><ImageSquare className="h-3.5 w-3.5" /> Copy image</span>
+                    </Menu.Item>
+                    <Menu.Item onSelect={() => {
+                      void navigator.clipboard.writeText(b.url!).then(() => toast("Copied image link")).catch(() => {});
+                    }}>
+                      <span className="flex items-center gap-2"><Link className="h-3.5 w-3.5" /> Copy image link</span>
+                    </Menu.Item>
+                  </>
+                )}
                 {TEXT_BLOCK_TYPES.has(b.type) && b.text.trim() !== "" && (
                   <Menu.Item onSelect={() => {
                     const has = b.text.includes("<copy>");
@@ -2655,16 +2692,20 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
             )}
             {b.type === "image" && (
-              <div className="overflow-hidden rounded-xl border noto-border">
-                <input value={b.url ?? ""} onChange={(e) => patchBlock(b.id, { url: e.target.value })}
-                  placeholder="Paste image URL…"
-                  className="w-full border-b noto-border bg-[var(--noto-hover)] px-3 py-1.5 text-xs outline-none" />
-                {b.url ? <img src={b.url} alt={b.text} className="max-h-[480px] w-full object-contain" /> : (
+              b.url ? (
+                <div className="overflow-hidden rounded-xl">
+                  <img src={b.url} alt={b.text} className="max-h-[480px] w-full object-contain" />
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border noto-border">
+                  <input value={b.url ?? ""} onChange={(e) => patchBlock(b.id, { url: e.target.value })}
+                    placeholder="Paste image URL…"
+                    className="w-full border-b noto-border bg-[var(--noto-hover)] px-3 py-1.5 text-xs outline-none" />
                   <div className="flex items-center justify-center gap-2 py-8 text-sm text-[var(--noto-text-tertiary)]">
                     <ImageSquare className="h-4 w-4" /> Add an image URL above
                   </div>
-                )}
-              </div>
+                </div>
+              )
             )}
             {/* Links now render inline in the rich surface itself. */}
           </div>

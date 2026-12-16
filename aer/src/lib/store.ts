@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { activeNoteAfterRefresh } from "../../../src/lib/noteHistory";
 import { blocksToMarkdown, markdownToBlocks, resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
-  DriveUpdateError, clearGoogleAuth, deleteDriveNote, getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, noteContentHash,
-  pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle, writeGoogleAuth,
+  DriveUpdateError, clearGoogleAuth, deleteDriveNote, deleteVisibleMarkdownFile, ensureVisibleMarkdownFolder,
+  getValidAccessToken, listAppDataFileMap, listAppDataNoteIds, listVisibleMarkdownFiles, noteContentHash,
+  pullDriveIndex, pullDriveNote, pushDriveIndex, pushDriveNote, readGoogleAuth, signInWithGoogle,
+  upsertVisibleMarkdownFile, writeGoogleAuth,
   type DriveIndex, type DriveIndexEntry, type GoogleAuthState,
 } from "./driveSync";
 import {
@@ -219,6 +221,8 @@ export function useStore() {
   }, []);
   const driveIndexFileIdRef = useRef<string | null>(null);
   const noteFileIdMapRef = useRef<Map<string, string>>(new Map());
+  const visibleFolderIdRef = useRef<string | null>(null);
+  const visibleMdFileMapRef = useRef<Map<string, { fileId: string; name: string }> | null>(null);
   const baseSyncedUpdatedAtRef = useRef<Map<string, number>>(new Map());
   const drivePushTimerRef = useRef<number | null>(null);
   const syncingRef = useRef(false);
@@ -364,6 +368,36 @@ export function useStore() {
         tags: stateRef.current.tags ?? remoteIdx.tags ?? [],
       };
       driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current);
+      const mdOps = noteOps.map((e) => ({ id: e.noteId, op: e.op }));
+      void (async () => {
+        try {
+          if (!visibleFolderIdRef.current) {
+            visibleFolderIdRef.current = await ensureVisibleMarkdownFolder(token);
+          }
+          const folderId = visibleFolderIdRef.current;
+          if (!folderId) return;
+          if (!visibleMdFileMapRef.current) {
+            visibleMdFileMapRef.current = await listVisibleMarkdownFiles(token, folderId);
+          }
+          const mdMap = visibleMdFileMapRef.current;
+          const targets = mdMap.size === 0
+            ? stateRef.current.notes.filter((x) => !x.deletedAt && !x.pendingRemote).map((x) => ({ id: x.id, op: "upsert" as SyncOp }))
+            : mdOps;
+          for (const item of targets) {
+            const existing = mdMap.get(item.id) ?? null;
+            const n = stateRef.current.notes.find((x) => x.id === item.id);
+            if (item.op === "delete" || !n || n.deletedAt) {
+              if (existing) {
+                await deleteVisibleMarkdownFile(token, existing.fileId);
+                mdMap.delete(item.id);
+              }
+              continue;
+            }
+            const updated = await upsertVisibleMarkdownFile(token, folderId, n.id, n.title, n.body ?? "", existing);
+            if (updated) mdMap.set(n.id, updated);
+          }
+        } catch { /* best-effort visible markdown mirror */ }
+      })();
       const confirmedIds = pending
         .filter((e) => uploadedIds.has(e.noteId) && syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
         .map((e) => e.noteId);
@@ -678,6 +712,8 @@ export function useStore() {
           baseSyncedUpdatedAtRef.current.clear();
           driveIndexFileIdRef.current = null;
       noteFileIdMapRef.current.clear();
+      visibleFolderIdRef.current = null;
+      visibleMdFileMapRef.current = null;
           refreshPendingSyncIds();
           writeSyncQueueLocal(syncQueueRef.current);
           setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));
@@ -711,6 +747,8 @@ export function useStore() {
       baseSyncedUpdatedAtRef.current.clear();
       driveIndexFileIdRef.current = null;
       noteFileIdMapRef.current.clear();
+      visibleFolderIdRef.current = null;
+      visibleMdFileMapRef.current = null;
       refreshPendingSyncIds();
       writeSyncQueueLocal(syncQueueRef.current);
       setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));

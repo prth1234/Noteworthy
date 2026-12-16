@@ -292,6 +292,13 @@ function ImageBlock({ block, onPatch, onDelete }: { block: Block; onPatch: (p: P
     r.onload = () => onPatch({ url: String(r.result ?? ""), text: block.text || f.name });
     r.readAsDataURL(f);
   };
+  if (block.url) {
+    return (
+      <div class="img-box" style={{ border: "none", background: "transparent" }}>
+        <img src={block.url} alt={block.text} class="img-view" />
+      </div>
+    );
+  }
   return (
     <div class="img-box">
       <div class="img-bar">
@@ -304,7 +311,7 @@ function ImageBlock({ block, onPatch, onDelete }: { block: Block; onPatch: (p: P
         <button type="button" onClick={onDelete} title="Remove image"><IconTrash size={11} /></button>
         <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => onFile((e.currentTarget as HTMLInputElement).files?.[0])} />
       </div>
-      {block.url ? <img src={block.url} alt={block.text} class="img-view" /> : <div class="img-empty">Drop a URL above, click Upload, or paste an image with ⌘V</div>}
+      <div class="img-empty">Drop a URL above, click Upload, or paste an image with ⌘V</div>
     </div>
   );
 }
@@ -1589,6 +1596,44 @@ export function Editor({
             }}>
               <IconCopy size={12} /><span class="m-lbl">Duplicate</span>
             </button>
+            {b.type === "image" && b.url && (
+              <>
+                <button type="button" class="menu-item" onClick={() => {
+                  const src = b.url!;
+                  setBlockMenu(null);
+                  void (async () => {
+                    try {
+                      const img = new Image();
+                      img.crossOrigin = "anonymous";
+                      await new Promise<void>((resolve, reject) => {
+                        img.onload = () => resolve();
+                        img.onerror = () => reject(new Error("load failed"));
+                        img.src = src;
+                      });
+                      const canvas = document.createElement("canvas");
+                      canvas.width = img.naturalWidth;
+                      canvas.height = img.naturalHeight;
+                      canvas.getContext("2d")?.drawImage(img, 0, 0);
+                      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+                      if (blob && typeof ClipboardItem !== "undefined") {
+                        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                        return;
+                      }
+                    } catch { /* fallback to URL copy */ }
+                    await navigator.clipboard.writeText(src).catch(() => {});
+                  })();
+                }}>
+                  <IconCopy size={12} /><span class="m-lbl">Copy image</span>
+                </button>
+                <button type="button" class="menu-item" onClick={() => {
+                  const src = b.url!;
+                  setBlockMenu(null);
+                  void navigator.clipboard.writeText(src).catch(() => {});
+                }}>
+                  <IconCopy size={12} /><span class="m-lbl">Copy image link</span>
+                </button>
+              </>
+            )}
             {canCopyBlock && (
               <button type="button" class="menu-item" onClick={() => {
                 const nextText = hasCopy ? b.text.replace(/<\/?copy>/g, "") : `<copy>${b.text}</copy>`;

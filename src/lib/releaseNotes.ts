@@ -45,18 +45,18 @@ export function showReleaseNotes(edition: Edition) {
       <header class="release-notes-hero">
         <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
         <svg class="release-notes-doodle" viewBox="0 0 180 120" fill="none" aria-hidden="true">
-          <path class="release-notes-squiggle-line" d="M16 71 C 46 18, 58 91, 92 60 C 116 39, 134 74, 166 34" stroke="#111111" stroke-width="4.5" stroke-linecap="round" />
-          <path d="M142 70 L147 80 L158 85 L147 90 L142 100 L137 90 L126 85 L137 80 Z" fill="#fef280" />
-          <path d="M88 16 L91 22 L97 25 L91 28 L88 34 L85 28 L79 25 L85 22 Z" fill="#e5daf6" />
-          <circle cx="48" cy="26" r="5.5" fill="#ffffff" />
-          <circle cx="118" cy="94" r="4.5" fill="#111111" />
+          <path class="release-notes-squiggle-line" d="M22 38 C 46 82, 72 16, 98 62 C 122 102, 146 26, 168 54" stroke="#111111" stroke-width="4.5" stroke-linecap="round" />
+          <path d="M138 20 L143 31 L154 36 L143 41 L138 52 L133 41 L122 36 L133 31 Z" fill="#ffd2f3" />
+          <path d="M58 76 L61 83 L68 86 L61 89 L58 96 L55 89 L48 86 L55 83 Z" fill="#ffffff" />
+          <circle cx="110" cy="24" r="6" fill="#e5daf6" />
+          <circle cx="152" cy="88" r="5" fill="#111111" />
         </svg>
         <div class="release-notes-heading">
           <span class="release-notes-version"></span>
           <h2 id="release-notes-title">What’s <span class="release-notes-wavy">New</span></h2>
         </div>
         <svg class="release-notes-wave" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 22 C 95 1, 164 42, 273 24 C 384 6, 478 32, 600 15 L 600 44 L 0 44 Z" fill="#f9f4eb" />
+          <path d="M0 24 C 120 -4, 230 46, 360 16 C 465 -6, 540 34, 600 14 L 600 44 L 0 44 Z" fill="#f9f4eb" />
         </svg>
       </header>
       <div class="release-notes-body" tabindex="0" role="region" aria-label="Changes in this release">

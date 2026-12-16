@@ -310,7 +310,7 @@ export function SettingsDialog(p: Props) {
         <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-l-[14px] px-7 py-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
-            <Button color="secondary" variant="ghost" size="xs" pill={false} uniform onClick={p.onClose} aria-label="Close settings">
+            <Button color="secondary" variant="ghost" size="xs" pill uniform onClick={p.onClose} aria-label="Close settings">
               <CloseBold className="h-4 w-4" />
             </Button>
           </div>
@@ -338,6 +338,52 @@ export function SettingsDialog(p: Props) {
                     checked={s.translucentSidebar}
                     onCheckedChange={(v) => set({ translucentSidebar: v })}
                   />
+                </Row>
+                <Row
+                  label="Sidebar selection"
+                  description="Choose whole-row highlight or wavy underline, and its accent color."
+                  stack
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <SegmentedControl
+                      aria-label="Sidebar selection style"
+                      size="xs"
+                      value={s.sidebarSelectionStyle ?? "highlight"}
+                      onChange={(v) => set({ sidebarSelectionStyle: v as "highlight" | "squiggle" })}
+                    >
+                      <SegmentedControl.Option value="highlight">Highlight</SegmentedControl.Option>
+                      <SegmentedControl.Option value="squiggle">Squiggle</SegmentedControl.Option>
+                    </SegmentedControl>
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { value: "default", label: "Theme default", swatch: "var(--noto-active)", checkClass: "text-[var(--noto-text)]" },
+                        { value: "#ffe32e", label: "Yellow", swatch: "#ffe32e", checkClass: "text-[#111111]" },
+                        { value: "#60a5fa", label: "Blue", swatch: "#60a5fa", checkClass: "text-white" },
+                        { value: "#34d399", label: "Emerald", swatch: "#34d399", checkClass: "text-[#111111]" },
+                        { value: "#f472b6", label: "Pink", swatch: "#f472b6", checkClass: "text-white" },
+                        { value: "#c084fc", label: "Violet", swatch: "#c084fc", checkClass: "text-white" },
+                        { value: "#f87171", label: "Coral", swatch: "#f87171", checkClass: "text-white" },
+                        { value: "#ffffff", label: "White", swatch: "#ffffff", checkClass: "text-[#111111]" },
+                      ].map((c) => {
+                        const cur = s.sidebarSelectionColor ?? "#ffe32e";
+                        const active = cur === c.value;
+                        return (
+                          <button
+                            key={c.label}
+                            type="button"
+                            title={c.label}
+                            aria-label={`Sidebar selection color: ${c.label}`}
+                            aria-pressed={active}
+                            onClick={() => set({ sidebarSelectionColor: c.value })}
+                            className="flex h-5 w-5 items-center justify-center rounded-full"
+                            style={{ background: c.swatch }}
+                          >
+                            {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </Row>
                 <Row
                   label="App heading"

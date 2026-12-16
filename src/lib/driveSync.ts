@@ -1,13 +1,13 @@
 import { isTauri } from "./utils";
 
 import { iosReversedClientIdScheme, isIOS } from "./platform";
-
 import {
   forgetBrowserGoogleAuth, readBrowserGoogleAuth, rememberBrowserGoogleAuth, requestBrowserGoogleAuth,
 } from "./browserGoogle";
 const INDEX_FILE_NAME = "noteworthy-index.json";
 const SCOPES = [
   "https://www.googleapis.com/auth/drive.appdata",
+  "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/userinfo.profile",
 ];
@@ -456,4 +456,142 @@ export async function pushDriveIndex(
 ): Promise<string> {
   const fileId = existingIndexFileId ?? (await findAppDataFile(token, INDEX_FILE_NAME));
   return upsertAppDataJson(token, INDEX_FILE_NAME, index, fileId);
+}
+
+const VISIBLE_FOLDER_NAME = "Noteworthy";
+
+function sanitizeMdFilename(title: string): string {
+  const clean = title.trim().replace(/[/\\:*?"<>|]/g, "-").replace(/\s+/g, " ").slice(0, 120);
+  return `${clean || "Untitled"}.md`;
+}
+
+function noteToMarkdown(title: string, body: string): string {
+  const heading = `# ${title.trim() || "Untitled"}`;
+  return body ? `${heading}\n\n${body}` : `${heading}\n`;
+}
+
+export async function ensureVisibleMarkdownFolder(token: string): Promise<string | null> {
+  const q = encodeURIComponent(
+    `name = '${VISIBLE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+  );
+  const res = await fetchWithRetry(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&orderBy=modifiedTime%20desc&pageSize=1`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (res.status === 403 || res.status === 401) return null;
+  if (!res.ok) return null;
+  const data = await res.json() as { files?: { id: string }[] };
+  if (data.files?.[0]?.id) return data.files[0].id;
+
+  const createRes = await fetchWithRetry("https://www.googleapis.com/drive/v3/files?fields=id", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name: VISIBLE_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+  });
+  if (!createRes.ok) return null;
+  const created = await createRes.json() as { id?: string };
+  return created.id ?? null;
+}
+
+export async function listVisibleMarkdownFiles(
+  token: string,
+  folderId: string,
+): Promise<Map<string, { fileId: string; name: string }>> {
+  const map = new Map<string, { fileId: string; name: string }>();
+  let pageToken = "";
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+  do {
+    const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+    const res = await fetchWithRetry(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,appProperties)&pageSize=1000${page}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!res.ok) return map;
+    const data = await res.json() as {
+      nextPageToken?: string;
+      files?: { id: string; name: string; appProperties?: { notoId?: string } }[];
+    };
+    for (const f of data.files ?? []) {
+      const notoId = f.appProperties?.notoId;
+      if (notoId && !map.has(notoId)) map.set(notoId, { fileId: f.id, name: f.name });
+    }
+    pageToken = data.nextPageToken ?? "";
+  } while (pageToken);
+  return map;
+}
+
+export async function upsertVisibleMarkdownFile(
+  token: string,
+  folderId: string,
+  noteId: string,
+  title: string,
+  body: string,
+  known?: { fileId: string; name: string } | null,
+): Promise<{ fileId: string; name: string } | null> {
+  const name = sanitizeMdFilename(title);
+  const md = noteToMarkdown(title, body);
+  if (known) {
+    if (known.name === name) {
+      const res = await fetchWithRetry(
+        `https://www.googleapis.com/upload/drive/v3/files/${known.fileId}?uploadType=media`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "text/markdown; charset=UTF-8" },
+          body: md,
+        },
+      );
+      if (res.ok) return { fileId: known.fileId, name };
+      if (res.status !== 404) return null;
+    } else {
+      const boundary = `noto_md_${Date.now().toString(36)}`;
+      const meta = JSON.stringify({ name });
+      const payload =
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
+        `--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${md}\r\n` +
+        `--${boundary}--`;
+      const res = await fetchWithRetry(
+        `https://www.googleapis.com/upload/drive/v3/files/${known.fileId}?uploadType=multipart&fields=id`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+          body: payload,
+        },
+      );
+      if (res.ok) return { fileId: known.fileId, name };
+      if (res.status !== 404) return null;
+    }
+  }
+
+  const boundary = `noto_md_${Date.now().toString(36)}`;
+  const meta = JSON.stringify({
+    name,
+    parents: [folderId],
+    mimeType: "text/markdown",
+    appProperties: { notoId: noteId },
+  });
+  const payload =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
+    `--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${md}\r\n` +
+    `--${boundary}--`;
+  const res = await fetchWithRetry(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+      body: payload,
+    },
+  );
+  if (!res.ok) return null;
+  const created = await res.json() as { id?: string };
+  return created.id ? { fileId: created.id, name } : null;
+}
+
+export async function deleteVisibleMarkdownFile(token: string, fileId: string): Promise<void> {
+  await fetchWithRetry(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => {});
 }
