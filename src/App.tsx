@@ -710,6 +710,8 @@ export default function App() {
             width={sidebarWidth}
             onWidth={setSidebarWidth}
             density={settings.sidebarDensity}
+            selectionStyle={settings.sidebarSelectionStyle}
+            selectionColor={settings.sidebarSelectionColor}
             noteIconDefault={settings.noteIcon}
             iconPlacement={settings.iconPlacement}
             favIconId={settings.favIcon}

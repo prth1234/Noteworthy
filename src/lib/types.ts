@@ -86,6 +86,8 @@ export interface Settings {
   /** Root font-size px: scales the whole interface (rem-based). */
   uiScale: number;
   sidebarDensity: "ultra" | "compact" | "comfortable" | "spacious";
+  sidebarSelectionStyle: "highlight" | "squiggle";
+  sidebarSelectionColor: string;
   showTabs: boolean;
   translucentSearch: boolean;
   translucentSidebar: boolean;
@@ -127,6 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   codeBlockHeight: 0,
   uiScale: 16,
   sidebarDensity: "compact",
+  sidebarSelectionStyle: "highlight",
+  sidebarSelectionColor: "#ffe32e",
   showTabs: true,
   translucentSearch: true,
   translucentSidebar: false,

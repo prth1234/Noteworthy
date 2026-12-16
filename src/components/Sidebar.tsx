@@ -40,6 +40,8 @@ interface Props {
   translucent?: boolean;
   onWidth: (w: number) => void;
   density: Settings["sidebarDensity"];
+  selectionStyle?: Settings["sidebarSelectionStyle"];
+  selectionColor?: string;
   noteIconDefault: string;
   iconPlacement: IconPlacement;
   favIconId: string;
@@ -378,6 +380,17 @@ export function Sidebar(p: Props) {
               const menuOpen = openMenuId === n.id;
               const iconId = sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
               const saving = p.syncStatus === "syncing" && !!p.updatingNoteIds?.has(n.id);
+              const selStyle = p.selectionStyle ?? "highlight";
+              const rawSelColor = p.selectionColor ?? "#ffe32e";
+              const useCustomColor = rawSelColor !== "default" && /^#[0-9a-f]{6}$/i.test(rawSelColor);
+              const squiggleStroke = useCustomColor ? rawSelColor : "#ffe32e";
+              const squiggleBg = `url("data:image/svg+xml,${encodeURIComponent(
+                `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'><path d='M0 3 Q 5 0, 10 3 T 20 3' fill='none' stroke='${squiggleStroke}' stroke-width='2.2' stroke-linecap='round'/></svg>`,
+              )}")`;
+              const rowHighlightStyle =
+                selStyle === "highlight" && (active || menuOpen) && useCustomColor
+                  ? { backgroundColor: `color-mix(in srgb, ${rawSelColor} 20%, transparent)` }
+                  : undefined;
               return (
                 <div
                   key={n.id}
@@ -398,11 +411,14 @@ export function Sidebar(p: Props) {
                       });
                     }
                   }}
+                  style={rowHighlightStyle}
                   className={cn(
-                    "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition-colors focus-visible:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]",
+                    "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition-colors focus-visible:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.88)]",
                     DENSITY_ROW[p.density],
                     active || menuOpen
-                      ? "bg-[var(--noto-active)] font-medium text-[var(--noto-text)]"
+                      ? selStyle === "highlight"
+                        ? cn("font-medium text-[var(--noto-text)]", !useCustomColor && "bg-[var(--noto-active)]")
+                        : "font-medium text-[var(--noto-text)]"
                       : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
                   )}
                 >
@@ -410,7 +426,18 @@ export function Sidebar(p: Props) {
                     <NoteIcon id={iconId} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
                   ) : null}
 
-                  <span className="min-w-0 flex-1 truncate">{n.title.trim() || "Untitled"}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <span
+                      className={cn(selStyle === "squiggle" && (active || menuOpen) && "inline-block pb-[4px]")}
+                      style={
+                        selStyle === "squiggle" && (active || menuOpen)
+                          ? { backgroundImage: squiggleBg, backgroundRepeat: "repeat-x", backgroundPosition: "left bottom", backgroundSize: "16px 5px" }
+                          : undefined
+                      }
+                    >
+                      {n.title.trim() || "Untitled"}
+                    </span>
+                  </span>
 
                   {modHeld && i < 9 ? (
                     <span className="ml-auto flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-[var(--noto-hover)] px-1 font-mono text-[10.5px] font-medium text-[var(--noto-text-secondary)] tabular-nums">
