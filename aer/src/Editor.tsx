@@ -169,6 +169,9 @@ function CodeBlock({
   return (
     <div class="code-box">
       <div class={`code-pill ${drop || copied ? "open" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
+        <button type="button" onClick={copy} title={copied ? "Copied" : "Copy code"} aria-label={copied ? "Copied code" : "Copy code"}>
+          {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
+        </button>
         <button type="button" aria-label="Code block options" aria-expanded={!!drop}
           onClick={() => setDrop(drop ? null : "options")}><IconDots size={13} /></button>
         {drop && (
@@ -201,9 +204,6 @@ function CodeBlock({
             )}
           </div>
         )}
-        <button type="button" onClick={copy} title={copied ? "Copied" : "Copy code"} aria-label={copied ? "Copied code" : "Copy code"}>
-          {copied ? <IconCheck size={11} /> : <IconCopy size={11} />}
-        </button>
         {!locked && <button type="button" class="del" onClick={onDelete} title="Delete"><IconTrash size={11} /></button>}
       </div>
 

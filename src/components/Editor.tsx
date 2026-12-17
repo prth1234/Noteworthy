@@ -446,6 +446,15 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
         "absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-surface)]/85 px-1 py-0.5 backdrop-blur-md transition-opacity group-focus-within/code:opacity-100 group-hover/code:opacity-100",
         menuOpen || copied ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within/code:pointer-events-auto group-hover/code:pointer-events-auto",
       )}>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={copied ? "Copied code" : "Copy code"}
+          title={copied ? "Copied" : "Copy code"}
+          className="grid size-5 place-items-center rounded-md text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+        >
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+        </button>
         <Menu onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
           <Menu.Trigger>
             <button type="button" aria-label="Code block options" title="Code block options"
@@ -502,15 +511,6 @@ function CodeBlock({ block, showNumbers, defaultSize, defaultHeight, hint, onFoc
             )}
           </Menu.Content>
         </Menu>
-        <button
-          type="button"
-          onClick={copy}
-          aria-label={copied ? "Copied code" : "Copy code"}
-          title={copied ? "Copied" : "Copy code"}
-          className="grid size-5 place-items-center rounded-md text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-        >
-          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-        </button>
         {!locked && <button
           type="button"
           onClick={onDelete}
