@@ -281,6 +281,7 @@ export default function App() {
     preferences: {
       theme: settings.theme, appearance: settings.appearance, font: settings.font,
       translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
+      appTitle: settings.appTitle, startupPage: settings.startupPage,
     },
   });
   useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
@@ -1221,19 +1222,6 @@ export default function App() {
                       Press ⌘K to search or {shortcutKeys("new-note").replace(/\s+/g, "")} for a new note
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    {store.notes.slice(0, 5).map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => openNote(n.id)}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-                      >
-                        <NoteIcon id={tabIconId(n.icon, settings.noteIcon, settings.iconPlacement)} className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                        <span className="flex-1 truncate text-left">{n.title.trim() || "Untitled"}</span>
-                      </button>
-                    ))}
-                  </div>
                   <div className="space-y-1 border-t noto-border pt-3">
                     {[
                       { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
@@ -1277,6 +1265,8 @@ export default function App() {
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
         onOpenHome={() => store.patch((p) => ({ ...p, activeId: null }))}
+        homeTitle={settings.appTitle}
+        homeFirst={settings.startupPage === "home"}
         onNew={createTitledNote}
       />
       <Suspense fallback={null}>

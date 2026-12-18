@@ -9,7 +9,7 @@ import { SearchPanel, searchNotes } from "./SearchPalette";
 export type QuickSearchReply = {
   results: ReturnType<typeof searchNotes>;
   tags: Tag[];
-  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement">;
+  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement" | "appTitle" | "startupPage">;
 };
 
 function readLocalQuickSnapshot(): {
@@ -157,6 +157,8 @@ export function QuickSearch() {
           quickMode
           onOpen={(id) => quickAction({ action: "open", id })}
           onOpenHome={() => quickAction({ action: "open-empty" })}
+          homeTitle={preferences.appTitle}
+          homeFirst={preferences.startupPage === "home"}
           onNew={(title) => quickAction({ action: "create", title })}
           onDismiss={dismiss}
         />

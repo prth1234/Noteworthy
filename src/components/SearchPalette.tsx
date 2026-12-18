@@ -62,25 +62,36 @@ interface PanelProps {
   tags: Tag[];
   onOpen: (id: string) => void;
   onOpenHome?: () => void;
+  homeTitle?: string;
+  homeFirst?: boolean;
   onNew: (title: string) => void;
   onDismiss: () => void;
   quickMode?: boolean;
 }
 
-export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onOpenHome, onNew, onDismiss, quickMode }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onOpenHome, homeTitle, homeFirst, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
+  const workspaceTitle = homeTitle?.trim() || "Workspace";
 
   const localResults = useMemo(() => notes ? searchNotes(notes, tags, q) : [], [notes, q, tags]);
   const noteResults = remote ? remote.results ?? [] : localResults;
   const searching = !!remote && remote.results === null;
-  const matchesHome = !!onOpenHome && !!trimmed && ("startup page".includes(trimmed.toLowerCase()) || "home".includes(trimmed.toLowerCase()));
+  const needle = trimmed.toLowerCase();
+  const matchesHome = !!onOpenHome && !!needle && (
+    workspaceTitle.toLowerCase().includes(needle)
+    || "workspace".includes(needle)
+    || "startup page".includes(needle)
+    || "home".includes(needle)
+  );
   const items: SearchPanelItem[] = useMemo(() => {
+    const homeItem: SearchPanelItem = { kind: "home", id: "__startup__", title: workspaceTitle };
     const list: SearchPanelItem[] = noteResults.map((r) => ({ kind: "note", ...r }));
-    if (matchesHome) list.push({ kind: "home", id: "__startup__", title: "Startup page" });
+    if (onOpenHome && !trimmed && homeFirst) return [homeItem, ...list];
+    if (matchesHome) list.push(homeItem);
     return list;
-  }, [noteResults, matchesHome]);
+  }, [noteResults, matchesHome, onOpenHome, trimmed, homeFirst, workspaceTitle]);
   const updateQuery = (value: string) => {
     setQ(value);
     setSelectedId(null);
