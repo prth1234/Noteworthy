@@ -67,17 +67,17 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; shortc
   {
     label: "App",
     items: [
-      { id: "Appearance", label: "Appearance", shortcut: "⌘⇧A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
-      { id: "Editor", label: "Editor", shortcut: "⌘⇧E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
-      { id: "Organize", label: "Organize", shortcut: "⌘⇧O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom startup home" },
+      { id: "Appearance", label: "Appearance", shortcut: "A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
+      { id: "Editor", label: "Editor", shortcut: "E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
+      { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom startup home" },
       { id: "Keyboard", label: "Keyboard", shortcut: "⌘/", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
   },
   {
     label: "Data & Privacy",
     items: [
-      { id: "Data", label: "Data", shortcut: "⌘⇧D", icon: Storage as IconCmp, keywords: "google drive sync push export import json markdown backup cleanup delete reset local" },
-      { id: "About", label: "About", shortcut: "⌘⇧I", icon: InfoCircle as IconCmp, keywords: "version noteworthy storage drive cache design system" },
+      { id: "Data", label: "Data", shortcut: "D", icon: Storage as IconCmp, keywords: "google drive sync push export import json markdown backup cleanup delete reset local" },
+      { id: "About", label: "About", shortcut: "I", icon: InfoCircle as IconCmp, keywords: "version noteworthy storage drive cache design system" },
     ],
   },
 ];
@@ -140,8 +140,23 @@ export function SettingsDialog(p: Props) {
 
   useEffect(() => {
     if (!p.open || recording) return;
+    const sectionKeys: Record<string, SectionId> = {
+      a: "Appearance",
+      e: "Editor",
+      o: "Organize",
+      d: "Data",
+      i: "About",
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); p.onClose(); }
+      if (e.key === "Escape") { e.preventDefault(); p.onClose(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      const next = sectionKeys[e.key.toLowerCase()];
+      if (next) {
+        e.preventDefault();
+        setSection(next);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
