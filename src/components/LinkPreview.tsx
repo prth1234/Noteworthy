@@ -15,7 +15,7 @@ import {
 } from "react-icons/pi";
 import type { Block } from "@/lib/types";
 import { openExternal, cn } from "@/lib/utils";
-import { browserBookmarkIcon, domainOf, flipSiteTitle, unfurlUrl, type Unfurled } from "@/lib/urls";
+import { browserBookmarkIcon, domainOf, flipSiteTitle, googleFaviconUrl, unfurlUrl, type Unfurled } from "@/lib/urls";
 
 export const LINK_ICONS: { id: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "star-four", label: "Sparkle", Icon: PiStarFourLight },
@@ -42,17 +42,21 @@ export function siteLetter(url: string): string {
 }
 
 export function LetterTile({ url, icon, fallbackIcon, className }: { url: string; icon?: string; fallbackIcon?: string; className?: string }) {
-  const source = icon || browserBookmarkIcon(url);
-  const [failedSource, setFailedSource] = useState<string>();
-  if (source && source !== failedSource) {
+  const candidates = [icon, browserBookmarkIcon(url), googleFaviconUrl(url)].filter(
+    (src, i, arr): src is string => !!src && arr.indexOf(src) === i,
+  );
+  const [failed, setFailed] = useState<string[]>([]);
+  const source = candidates.find((src) => !failed.includes(src));
+  if (source) {
     return (
       <img
+        key={source}
         src={source}
         alt=""
         aria-hidden
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setFailedSource(source)}
+        onError={() => setFailed((prev) => (prev.includes(source) ? prev : [...prev, source]))}
         className={cn("h-4 w-4 shrink-0 rounded bg-[var(--noto-surface)] object-contain", className)}
       />
     );
@@ -136,7 +140,7 @@ export function BookmarkPill({ block, fallbackIcon, onPatch }: { block: Block; f
         data-link-text={title}
         className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 py-[1px] text-left"
       >
-        <LetterTile url={url} icon={block.icon} fallbackIcon={fallbackIcon} />
+        <LetterTile url={url} icon={block.icon || meta?.icon || undefined} fallbackIcon={fallbackIcon} />
         {showSite && (
           <span className="shrink-0 text-[13px] font-normal text-[var(--noto-text-secondary)]">
             {siteLabel}

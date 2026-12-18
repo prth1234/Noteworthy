@@ -22,14 +22,23 @@ export interface Unfurled {
   icon: string | null;
 }
 
-/** Use the bookmark's own origin and send no page URL to an external service. */
+/** Direct origin /favicon.ico URL for valid public http(s) links. */
 export function browserBookmarkIcon(url: string): string | undefined {
-  if (isTauri()) return;
   try {
     const link = new URL(url);
-    if (link.protocol !== "https:" || link.username || link.password || link.port) return;
+    if ((link.protocol !== "https:" && link.protocol !== "http:") || link.username || link.password || link.port) return;
     if (!/[a-z]\.[a-z]/i.test(link.hostname) || /\.(?:localhost|local|internal|test|invalid)$/i.test(link.hostname)) return;
     return new URL("/favicon.ico", link.origin).href;
+  } catch { return undefined; }
+}
+
+/** Fallback favicon service URL when origin /favicon.ico is blocked or missing. */
+export function googleFaviconUrl(url: string): string | undefined {
+  try {
+    const link = new URL(url);
+    if ((link.protocol !== "https:" && link.protocol !== "http:") || link.username || link.password || link.port) return;
+    if (!/[a-z]\.[a-z]/i.test(link.hostname) || /\.(?:localhost|local|internal|test|invalid)$/i.test(link.hostname)) return;
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.hostname)}&sz=64`;
   } catch { return undefined; }
 }
 

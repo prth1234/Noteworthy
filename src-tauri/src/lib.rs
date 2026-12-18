@@ -361,7 +361,8 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     Ok(Unfurled {
         title: title.unwrap_or_else(|| site.clone()),
         site,
-        icon: favicon(&head_lower, &head, &parsed),
+        icon: favicon(&head_lower, &head, &parsed)
+            .or_else(|| parsed.join("/favicon.ico").ok().map(|u| u.to_string())),
     })
 }
 
