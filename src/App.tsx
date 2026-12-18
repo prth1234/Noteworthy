@@ -754,6 +754,20 @@ export default function App() {
     });
   }, [emptyNotes, store]);
 
+  const startupAppliedRef = useRef(false);
+  useEffect(() => {
+    if (startupAppliedRef.current || !store.workspaceReady) return;
+    startupAppliedRef.current = true;
+    const mode = settings.startupPage ?? "home";
+    if (mode === "home") {
+      store.patch((p) => (p.activeId === null ? p : { ...p, activeId: null }));
+    } else if (mode === "note" && settings.startupNoteId) {
+      if (store.notes.some((n) => n.id === settings.startupNoteId)) {
+        openNote(settings.startupNoteId);
+      }
+    }
+  }, [store.workspaceReady, store.notes, settings.startupPage, settings.startupNoteId, openNote, store.patch]);
+
   const canShowReleaseNotes = store.authLoaded && (desktop ? !!store.auth?.accessToken : store.workspaceReady) && activeModal === null;
   useEffect(() => {
     if (canShowReleaseNotes) return showReleaseNotes("main");
@@ -1198,31 +1212,54 @@ export default function App() {
                   Press {shortcutKeys("new-note").replace(/\s+/g, "")} to create your first note
                 </p>
               ) : (
-                <div className="w-[264px] space-y-1">
-                  {[
-                    { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
-                    { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
-                  ].map(({ label, Icon, keys, onClick }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={onClick}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                    <span className="flex-1 text-left">{label}</span>
-                    <span className="flex items-center gap-1">
-                      {keys.map((k) => (
-                        <kbd
-                          key={k}
-                          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
-                        >
-                          {k}
-                        </kbd>
-                      ))}
-                    </span>
-                  </button>
-                ))}
+                <div className="w-full max-w-[340px] space-y-5">
+                  <div className="text-center">
+                    <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">
+                      {settings.appTitle?.trim() || "Noteworthy"}
+                    </h2>
+                    <p className="mt-1 text-[12px] text-[var(--noto-text-tertiary)]">
+                      Press ⌘K to search or {shortcutKeys("new-note").replace(/\s+/g, "")} for a new note
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    {store.notes.slice(0, 5).map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => openNote(n.id)}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                      >
+                        <NoteIcon id={tabIconId(n.icon, settings.noteIcon, settings.iconPlacement)} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        <span className="flex-1 truncate text-left">{n.title.trim() || "Untitled"}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="space-y-1 border-t noto-border pt-3">
+                    {[
+                      { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
+                      { label: "Configure startup page", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => { setSettingsSection("Organize"); setActiveModal("settings"); } },
+                    ].map(({ label, Icon, keys, onClick }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={onClick}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        <span className="flex-1 text-left">{label}</span>
+                        <span className="flex items-center gap-1">
+                          {keys.map((k) => (
+                            <kbd
+                              key={k}
+                              className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
+                            >
+                              {k}
+                            </kbd>
+                          ))}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1245,6 +1282,7 @@ export default function App() {
         <SettingsDialog
           open={activeModal === "settings"}
           settings={settings}
+          notes={store.notes}
           onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
           onChange={store.setSettings}
           effectiveShortcut={effectiveShortcut}
