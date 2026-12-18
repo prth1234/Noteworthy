@@ -514,7 +514,7 @@ export default function App() {
         e.preventDefault();
         if (!e.repeat) setActiveModal((modal) => modal === "search" ? null : "search");
       }
-      else if ((desktop && mod && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
+      else if ((desktop && mod && !e.shiftKey && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
         e.preventDefault();
         if (!e.repeat && activeModal === null) newNote();
       }
@@ -862,9 +862,6 @@ export default function App() {
                 <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setActiveModal("search")} aria-label="Search">
                   <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
                 </Button>
-                <Button color="secondary" variant="ghost" size="sm" uniform onClick={newNote} aria-label="New note">
-                  <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                </Button>
               </div>
             )}
           </div>
@@ -962,11 +959,6 @@ export default function App() {
                       </Button>
                     </Tooltip>
                   )}
-                  <Tooltip content={tip("New note", shortcutKeys("new-note"))} side="bottom" compact>
-                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
-                      <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
-                    </Button>
-                  </Tooltip>
                   <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
                     <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Search">
                       <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
@@ -1166,7 +1158,7 @@ export default function App() {
               )}
             </Menu.Content>
           </Menu>
-          <Tooltip content={tip("New / open note", "⌘K")} side="bottom" compact>
+          <Tooltip content={tip("Open note", "⌘K")} side="bottom" compact>
             <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Add note">
               <Plus className="h-4 w-4" />
             </Button>
@@ -1201,12 +1193,16 @@ export default function App() {
           ) : (
             <div className="flex min-h-full flex-1 flex-col items-center justify-center px-8 py-16 select-none fade-enter">
               <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
-              <div className="w-[264px] space-y-1">
-                {[
-                  { label: "New note", Icon: ComposeEditSquare, keys: shortcutKeys("new-note").split(" "), onClick: newNote },
-                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
-                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
-                ].map(({ label, Icon, keys, onClick }) => (
+              {store.notes.length === 0 ? (
+                <p className="text-center text-[13px] text-[var(--noto-text-tertiary)]">
+                  Press {shortcutKeys("new-note").replace(/\s+/g, "")} to create your first note
+                </p>
+              ) : (
+                <div className="w-[264px] space-y-1">
+                  {[
+                    { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
+                    { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
+                  ].map(({ label, Icon, keys, onClick }) => (
                   <button
                     key={label}
                     type="button"
@@ -1227,7 +1223,8 @@ export default function App() {
                     </span>
                   </button>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
           )}
         </div>

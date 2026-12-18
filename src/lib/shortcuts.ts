@@ -5,7 +5,7 @@ export interface Shortcut { id: string; label: string; keys: string; action: str
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "new-note", label: "New note", keys: "⌘ N", action: "Create a new note" },
-  { id: "new-titled", label: "New page with title", keys: "⇧ ⌘ N", action: "In search: create a page titled with the query" },
+  { id: "new-titled", label: "New page with title", keys: "⌘ ↵", action: "In search: create a page titled with the query" },
   { id: "settings", label: "Settings", keys: "⌘ ,", action: "Open settings" },
   { id: "settings-keyboard", label: "Keyboard settings", keys: "⌘ /", action: "Open Keyboard shortcuts in Settings" },
   { id: "settings-appearance", label: "Appearance settings", keys: "⌘ ⇧ A", action: "Open Appearance in Settings" },
@@ -47,7 +47,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 const webKeys: Record<string, string> = {
   "new-note": "⌘ ⌥ N",
-  "new-titled": "⌘ ⌥ ⇧ N",
+  "new-titled": "⌘ ↵",
   search: "⌘ K / ⌘ ⌥ K",
   "lock-note": "⌘ L / ⌘ ⌥ L",
   "close-tab": "⌘ ⌥ W",

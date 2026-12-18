@@ -1,7 +1,7 @@
 import { shortcutKeys } from "@/lib/shortcuts";
 import { isTauri } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
-import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
+import { ComposeEditSquare, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
 import { scoreNoteSearch } from "@/lib/search";
@@ -76,24 +76,27 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
     remote?.onQuery(value);
   };
 
-  const offset = trimmed ? 0 : 1;
-  const totalItems = offset + results.length;
+  const totalItems = results.length;
   const selectedIndex = results.findIndex(({ note }) => note.id === selectedId);
-  const idx = selectedIndex < 0 ? 0 : selectedIndex + offset;
+  const idx = selectedIndex < 0 ? 0 : selectedIndex;
 
   useEffect(() => {
     const moveSelection = (delta: number) => {
       if (!totalItems) return;
       const next = Math.max(0, Math.min(totalItems - 1, idx + delta));
-      setSelectedId(results[next - offset]?.note.id ?? null);
+      setSelectedId(results[next]?.note.id ?? null);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); onDismiss(); return; }
-      if ((e.metaKey || e.ctrlKey) && (isTauri() ? !e.altKey && e.key.toLowerCase() === "n" : e.altKey && e.code === "KeyN")) {
+      const mod = e.metaKey || e.ctrlKey;
+      const isCmdN = mod && (isTauri() ? !e.altKey && !e.shiftKey && e.key.toLowerCase() === "n" : e.altKey && !e.shiftKey && e.code === "KeyN");
+      const isCmdEnter = mod && !e.altKey && !e.shiftKey && e.key === "Enter";
+      if (isCmdN || isCmdEnter) {
         e.preventDefault();
         e.stopPropagation();
-        onNew(e.shiftKey ? q : "");
+        if (e.repeat) return;
+        onNew(trimmed);
         onDismiss();
         return;
       }
@@ -106,24 +109,16 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (searching) return;
-        if (!trimmed && idx === 0) {
-          onNew("");
+        const item = results[idx];
+        if (item) {
+          onOpen(item.note.id);
           onDismiss();
-        } else {
-          const item = results[trimmed ? idx : idx - 1];
-          if (item) {
-            onOpen(item.note.id);
-            onDismiss();
-          } else if (trimmed) {
-            onNew(trimmed);
-            onDismiss();
-          }
         }
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed, searching]);
+  }, [idx, onDismiss, onNew, onOpen, results, totalItems, trimmed, searching]);
 
   return (
     <div className="flex flex-col">
@@ -139,49 +134,12 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       </div>
 
       <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
-        {trimmed ? (
-          <div className="mb-2 flex flex-wrap gap-1.5 px-1">
-            <button
-              type="button"
-              onClick={() => { onNew(""); onDismiss(); }}
-              className="flex items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-            >
-              <Plus className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
-              New note
-              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-note")}</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => { onNew(trimmed); onDismiss(); }}
-              className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-            >
-              <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
-              <span className="max-w-[220px] truncate">New “{trimmed}”</span>
-              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-titled")}</kbd>
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => { onNew(""); onDismiss(); }}
-            className={cn(
-              "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
-              idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
-            )}
-          >
-            <ComposeEditSquare className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
-            <span className="flex-1 font-medium">New note</span>
-            <kbd className="font-mono text-[11px] text-[var(--noto-text-tertiary)]">↵</kbd>
-          </button>
-        )}
-
         <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
           {trimmed ? `Results (${results.length})` : "Recents"}
         </div>
 
         {results.map(({ note, snippet }, i) => {
-          const flat = trimmed ? i : i + 1;
-          const active = flat === idx;
+          const active = i === idx;
           return (
             <button
               key={note.id}
@@ -210,15 +168,26 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         })}
 
         {(searching || (trimmed && results.length === 0)) && (
-          <div className="py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
-            {searching ? "Searching…" : `No notes match “${trimmed}”`}
+          <div className="flex flex-col items-center gap-3 py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
+            {!searching && trimmed && (
+              <button
+                type="button"
+                onClick={() => { onNew(trimmed); onDismiss(); }}
+                className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+              >
+                <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                <span className="max-w-[220px] truncate">New “{trimmed}”</span>
+                <kbd className="text-[10px] text-[var(--noto-text-tertiary)]">⌘↵</kbd>
+              </button>
+            )}
+            <span>{searching ? "Searching…" : `No notes match “${trimmed}”`}</span>
           </div>
         )}
       </div>
 
       <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
         <span>↑↓ navigate</span>
-        <span>↵ open</span>
+        <span>{trimmed && !searching && results.length === 0 ? "⌘↵ create" : "↵ open"}</span>
         <span>{shortcutKeys("new-note")} new</span>
         {quickMode && (
           <>
