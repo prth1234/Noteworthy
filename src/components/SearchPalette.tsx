@@ -155,15 +155,6 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
           autoFocus
           className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
         />
-        {onOpenHome && (
-          <button
-            type="button"
-            onClick={() => { onOpenHome(); onDismiss(); }}
-            className="shrink-0 rounded-md border noto-border px-2 py-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-          >
-            Startup
-          </button>
-        )}
       </div>
 
       <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
