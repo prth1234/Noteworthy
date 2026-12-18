@@ -869,13 +869,20 @@ export default function App() {
         )}
         {(isPhone || sidebarOpen) && (
           <div className="flex items-center justify-between px-4 pb-3 pt-2 select-none">
-            <span
-              className="inline-flex min-w-0 items-center gap-2 text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]"
+            <button
+              type="button"
+              onClick={() => {
+                const title = settings.appTitle?.trim() || "Noteworthy";
+                const existing = store.notes.find((n) => n.title.trim().toLowerCase() === title.toLowerCase());
+                if (existing) openNote(existing.id);
+                else openNote(createTitledNote(title));
+              }}
+              className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)] transition-opacity hover:opacity-80"
               style={settings.appTitleColor ? { color: settings.appTitleColor } : undefined}
             >
               {settings.appTitleIcon ? <NoteIcon id={settings.appTitleIcon} className="h-5 w-5 shrink-0" /> : null}
               <span className="truncate">{settings.appTitle?.trim() || "Noteworthy"}</span>
-            </span>
+            </button>
             {isPhone && (
               <div className="flex items-center gap-1">
                 <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setActiveModal("search")} aria-label="Search">
@@ -1270,7 +1277,7 @@ export default function App() {
         onOpen={openNote}
         onOpenHome={() => store.patch((p) => ({ ...p, activeId: null }))}
         homeTitle={workspaceTitle}
-        homeFirst={settings.startupPage === "home"}
+        homeFirst={(settings.startupPage ?? "home") === "home"}
         onNew={createTitledNote}
       />
       <Suspense fallback={null}>

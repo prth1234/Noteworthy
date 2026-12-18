@@ -170,7 +170,7 @@ export function QuickSearch() {
           onOpen={(id) => quickAction({ action: "open", id })}
           onOpenHome={() => quickAction({ action: "open-empty" })}
           homeTitle={homeTitle}
-          homeFirst={preferences.startupPage === "home"}
+          homeFirst={(preferences.startupPage ?? "home") === "home"}
           onNew={(title) => quickAction({ action: "create", title })}
           onDismiss={dismiss}
         />
