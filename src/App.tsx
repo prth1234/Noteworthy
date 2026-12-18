@@ -1276,6 +1276,7 @@ export default function App() {
         tags={store.tags}
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
+        onOpenHome={() => store.patch((p) => ({ ...p, activeId: null }))}
         onNew={createTitledNote}
       />
       <Suspense fallback={null}>

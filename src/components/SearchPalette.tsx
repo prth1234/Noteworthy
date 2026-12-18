@@ -50,6 +50,10 @@ export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSear
     .slice(0, 25);
 }
 
+type SearchPanelItem =
+  | { kind: "note"; note: ResultNote; score: number; snippet: string }
+  | { kind: "home"; id: "__startup__"; title: string };
+
 interface PanelProps {
   notes?: Note[];
   remote?: { results: NoteSearchResult[] | null; onQuery: (query: string) => void };
@@ -57,34 +61,42 @@ interface PanelProps {
   iconPlacement: IconPlacement;
   tags: Tag[];
   onOpen: (id: string) => void;
+  onOpenHome?: () => void;
   onNew: (title: string) => void;
   onDismiss: () => void;
   quickMode?: boolean;
 }
 
-export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onOpenHome, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
 
   const localResults = useMemo(() => notes ? searchNotes(notes, tags, q) : [], [notes, q, tags]);
-  const results = remote ? remote.results ?? [] : localResults;
+  const noteResults = remote ? remote.results ?? [] : localResults;
   const searching = !!remote && remote.results === null;
+  const matchesHome = !!onOpenHome && !!trimmed && ("startup page".includes(trimmed.toLowerCase()) || "home".includes(trimmed.toLowerCase()));
+  const items: SearchPanelItem[] = useMemo(() => {
+    const list: SearchPanelItem[] = noteResults.map((r) => ({ kind: "note", ...r }));
+    if (matchesHome) list.push({ kind: "home", id: "__startup__", title: "Startup page" });
+    return list;
+  }, [noteResults, matchesHome]);
   const updateQuery = (value: string) => {
     setQ(value);
     setSelectedId(null);
     remote?.onQuery(value);
   };
 
-  const totalItems = results.length;
-  const selectedIndex = results.findIndex(({ note }) => note.id === selectedId);
+  const totalItems = items.length;
+  const selectedIndex = items.findIndex((item) => (item.kind === "home" ? item.id : item.note.id) === selectedId);
   const idx = selectedIndex < 0 ? 0 : selectedIndex;
 
   useEffect(() => {
     const moveSelection = (delta: number) => {
       if (!totalItems) return;
       const next = Math.max(0, Math.min(totalItems - 1, idx + delta));
-      setSelectedId(results[next]?.note.id ?? null);
+      const nextItem = items[next];
+      setSelectedId(nextItem ? (nextItem.kind === "home" ? nextItem.id : nextItem.note.id) : null);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -109,16 +121,17 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (searching) return;
-        const item = results[idx];
+        const item = items[idx];
         if (item) {
-          onOpen(item.note.id);
+          if (item.kind === "home") onOpenHome?.();
+          else onOpen(item.note.id);
           onDismiss();
         }
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, onDismiss, onNew, onOpen, results, totalItems, trimmed, searching]);
+  }, [idx, items, onDismiss, onNew, onOpen, onOpenHome, totalItems, trimmed, searching]);
 
   return (
     <div className="flex flex-col">
@@ -131,15 +144,44 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
           autoFocus
           className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
         />
+        {onOpenHome && (
+          <button
+            type="button"
+            onClick={() => { onOpenHome(); onDismiss(); }}
+            className="shrink-0 rounded-md border noto-border px-2 py-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+          >
+            Startup
+          </button>
+        )}
       </div>
 
       <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
         <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
-          {trimmed ? `Results (${results.length})` : "Recents"}
+          {trimmed ? `Results (${items.length})` : "Recents"}
         </div>
 
-        {results.map(({ note, snippet }, i) => {
+        {items.map((item, i) => {
           const active = i === idx;
+          if (item.kind === "home") {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { onOpenHome?.(); onDismiss(); }}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
+                  active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+                )}
+              >
+                <NoteIcon id={noteIconDefault} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+                <span className="min-w-0 flex-1 truncate text-[13.5px]">{item.title}</span>
+                <span className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 text-[10.5px] text-[var(--noto-text-secondary)]">
+                  Home
+                </span>
+              </button>
+            );
+          }
+          const { note, snippet } = item;
           return (
             <button
               key={note.id}
@@ -167,7 +209,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
           );
         })}
 
-        {(searching || (trimmed && results.length === 0)) && (
+        {(searching || (trimmed && items.length === 0)) && (
           <div className="flex flex-col items-center gap-3 py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
             {!searching && trimmed && (
               <button
@@ -187,7 +229,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
 
       <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
         <span>↑↓ navigate</span>
-        <span>{trimmed && !searching && results.length === 0 ? "⌘↵ create" : "↵ open"}</span>
+        <span>{trimmed && !searching && items.length === 0 ? "⌘↵ create" : "↵ open"}</span>
         <span>{shortcutKeys("new-note")} new</span>
         {quickMode && (
           <>

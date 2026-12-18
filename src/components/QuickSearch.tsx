@@ -156,6 +156,7 @@ export function QuickSearch() {
           tags={tags}
           quickMode
           onOpen={(id) => quickAction({ action: "open", id })}
+          onOpenHome={() => quickAction({ action: "open-empty" })}
           onNew={(title) => quickAction({ action: "create", title })}
           onDismiss={dismiss}
         />
