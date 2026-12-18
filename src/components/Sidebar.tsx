@@ -246,6 +246,10 @@ export function Sidebar(p: Props) {
     <div className={cn("relative flex h-full w-full flex-col overflow-hidden select-none", p.translucent ? "bg-transparent" : "noto-sidebar")}>
       {/* Top quick actions */}
       <div className="space-y-px px-2.5 pt-0.5 pb-1.5">
+        <button type="button" onClick={p.onNew} className={linkNavBtn(false)}>
+          <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
+          <span className="flex-1 text-left"><span className={linkLabelClass}>New note</span></span>
+        </button>
         <button type="button" onClick={p.onSearch} className={linkNavBtn(false)}>
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
           <span className="flex-1 text-left"><span className={linkLabelClass}>Search</span></span>

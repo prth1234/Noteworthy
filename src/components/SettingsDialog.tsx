@@ -14,7 +14,7 @@ import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
-import type { Settings, SmartUrlMode, StartupPage, Tag } from "@/lib/types";
+import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
@@ -25,7 +25,6 @@ import { cn, isTauri } from "@/lib/utils";
 interface Props {
   open: boolean;
   settings: Settings;
-  notes?: { id: string; title: string }[];
   onClose: () => void;
   onChange: (s: Partial<Settings>) => void;
   effectiveShortcut: string | null;
@@ -69,7 +68,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; shortc
     items: [
       { id: "Appearance", label: "Appearance", shortcut: "A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
       { id: "Editor", label: "Editor", shortcut: "E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
-      { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom startup home" },
+      { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
       { id: "Keyboard", label: "Keyboard", shortcut: "⌘/", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
   },
@@ -856,43 +855,6 @@ export function SettingsDialog(p: Props) {
 
             {section === "Organize" && (
               <div>
-                <Row
-                  label="Startup page"
-                  description="Choose what opens when you launch Noteworthy."
-                >
-                  <SegmentedControl
-                    aria-label="Startup page"
-                    size="xs"
-                    value={s.startupPage ?? "home"}
-                    onChange={(v) => {
-                      const mode = v as StartupPage;
-                      const fallbackId = s.startupNoteId || p.notes?.[0]?.id || null;
-                      set({ startupPage: mode, ...(mode === "note" ? { startupNoteId: fallbackId } : {}) });
-                    }}
-                  >
-                    <SegmentedControl.Option value="home">Startup</SegmentedControl.Option>
-                    <SegmentedControl.Option value="last">Last note</SegmentedControl.Option>
-                    <SegmentedControl.Option value="note">Specific</SegmentedControl.Option>
-                  </SegmentedControl>
-                </Row>
-
-                {(s.startupPage ?? "home") === "note" && (
-                  <Row label="Startup note" description="Which note opens on launch.">
-                    <div className="w-[210px]">
-                      <Select
-                        value={s.startupNoteId ?? p.notes?.[0]?.id ?? ""}
-                        onChange={(opt) => set({ startupNoteId: opt.value })}
-                        options={(p.notes ?? []).map((n) => ({
-                          value: n.id,
-                          label: n.title.trim() || "Untitled",
-                        }))}
-                        size="sm"
-                        block
-                      />
-                    </div>
-                  </Row>
-                )}
-
                 <Row label="Favorite notes" description="Where favorited notes appear in the sidebar.">
                   <SegmentedControl
                     aria-label="Favorite notes position"

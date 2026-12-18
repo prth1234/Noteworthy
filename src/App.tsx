@@ -272,20 +272,15 @@ export default function App() {
 
   useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
 
-  const firstName = store.auth?.name?.trim().split(/\s+/)[0];
-  const workspaceTitle = firstName ? `${firstName}'s Workspace` : "Workspace";
-
   const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({
-    results: [], tags: [], preferences: settings, homeTitle: workspaceTitle,
+    results: [], tags: [], preferences: settings,
   }));
   quickSearch.current = (query) => ({
     results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
     tags: store.tags,
-    homeTitle: workspaceTitle,
     preferences: {
       theme: settings.theme, appearance: settings.appearance, font: settings.font,
       translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
-      appTitle: settings.appTitle, startupPage: settings.startupPage,
     },
   });
   useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
@@ -519,7 +514,7 @@ export default function App() {
         e.preventDefault();
         if (!e.repeat) setActiveModal((modal) => modal === "search" ? null : "search");
       }
-      else if ((desktop && mod && !e.shiftKey && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
+      else if ((desktop && mod && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
         e.preventDefault();
         if (!e.repeat && activeModal === null) newNote();
       }
@@ -759,20 +754,6 @@ export default function App() {
     });
   }, [emptyNotes, store]);
 
-  const startupAppliedRef = useRef(false);
-  useEffect(() => {
-    if (startupAppliedRef.current || !store.workspaceReady) return;
-    startupAppliedRef.current = true;
-    const mode = settings.startupPage ?? "home";
-    if (mode === "home") {
-      store.patch((p) => (p.activeId === null ? p : { ...p, activeId: null }));
-    } else if (mode === "note" && settings.startupNoteId) {
-      if (store.notes.some((n) => n.id === settings.startupNoteId)) {
-        openNote(settings.startupNoteId);
-      }
-    }
-  }, [store.workspaceReady, store.notes, settings.startupPage, settings.startupNoteId, openNote, store.patch]);
-
   const canShowReleaseNotes = store.authLoaded && (desktop ? !!store.auth?.accessToken : store.workspaceReady) && activeModal === null;
   useEffect(() => {
     if (canShowReleaseNotes) return showReleaseNotes("main");
@@ -869,24 +850,20 @@ export default function App() {
         )}
         {(isPhone || sidebarOpen) && (
           <div className="flex items-center justify-between px-4 pb-3 pt-2 select-none">
-            <button
-              type="button"
-              onClick={() => {
-                const title = settings.appTitle?.trim() || "Noteworthy";
-                const existing = store.notes.find((n) => n.title.trim().toLowerCase() === title.toLowerCase());
-                if (existing) openNote(existing.id);
-                else openNote(createTitledNote(title));
-              }}
-              className="inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-md text-left text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)] transition-opacity hover:opacity-80"
+            <span
+              className="inline-flex min-w-0 items-center gap-2 text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--noto-text)]"
               style={settings.appTitleColor ? { color: settings.appTitleColor } : undefined}
             >
               {settings.appTitleIcon ? <NoteIcon id={settings.appTitleIcon} className="h-5 w-5 shrink-0" /> : null}
               <span className="truncate">{settings.appTitle?.trim() || "Noteworthy"}</span>
-            </button>
+            </span>
             {isPhone && (
               <div className="flex items-center gap-1">
                 <Button color="secondary" variant="ghost" size="sm" uniform onClick={() => setActiveModal("search")} aria-label="Search">
                   <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                </Button>
+                <Button color="secondary" variant="ghost" size="sm" uniform onClick={newNote} aria-label="New note">
+                  <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
                 </Button>
               </div>
             )}
@@ -985,6 +962,11 @@ export default function App() {
                       </Button>
                     </Tooltip>
                   )}
+                  <Tooltip content={tip("New note", shortcutKeys("new-note"))} side="bottom" compact>
+                    <Button color="secondary" variant="ghost" size="xs" uniform onClick={newNote} aria-label="New note">
+                      <ComposeEditSquare className="h-4 w-4 text-[var(--noto-text-secondary)]" />
+                    </Button>
+                  </Tooltip>
                   <Tooltip content={tip("Search", "⌘K")} side="bottom" compact>
                     <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Search">
                       <Search className="h-4 w-4 text-[var(--noto-text-secondary)]" />
@@ -1184,7 +1166,7 @@ export default function App() {
               )}
             </Menu.Content>
           </Menu>
-          <Tooltip content={tip("Open note", "⌘K")} side="bottom" compact>
+          <Tooltip content={tip("New / open note", "⌘K")} side="bottom" compact>
             <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => setActiveModal("search")} aria-label="Add note">
               <Plus className="h-4 w-4" />
             </Button>
@@ -1219,43 +1201,33 @@ export default function App() {
           ) : (
             <div className="flex min-h-full flex-1 flex-col items-center justify-center px-8 py-16 select-none fade-enter">
               <GrCommand className="mb-8 h-36 w-36 text-[var(--noto-text)]/[0.045]" aria-hidden />
-              {store.notes.length === 0 ? (
-                <p className="text-center text-[13px] text-[var(--noto-text-tertiary)]">
-                  Press {shortcutKeys("new-note").replace(/\s+/g, "")} to create your first note
-                </p>
-              ) : (
-                <div className="w-full max-w-[300px] space-y-4">
-                  <h2 className="text-center text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">
-                    {workspaceTitle}
-                  </h2>
-                  <div className="space-y-1">
-                    {[
-                      { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
-                      { label: "Configure startup page", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => { setSettingsSection("Organize"); setActiveModal("settings"); } },
-                    ].map(({ label, Icon, keys, onClick }) => (
-                      <button
-                        key={label}
-                        type="button"
-                        onClick={onClick}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                        <span className="flex-1 text-left">{label}</span>
-                        <span className="flex items-center gap-1">
-                          {keys.map((k) => (
-                            <kbd
-                              key={k}
-                              className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
-                            >
-                              {k}
-                            </kbd>
-                          ))}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="w-[264px] space-y-1">
+                {[
+                  { label: "New note", Icon: ComposeEditSquare, keys: shortcutKeys("new-note").split(" "), onClick: newNote },
+                  { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
+                  { label: "Open Settings", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => setActiveModal("settings") },
+                ].map(({ label, Icon, keys, onClick }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={onClick}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                    <span className="flex-1 text-left">{label}</span>
+                    <span className="flex items-center gap-1">
+                      {keys.map((k) => (
+                        <kbd
+                          key={k}
+                          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-[4px] border border-[var(--noto-border)] bg-[var(--noto-hover)] px-1.5 font-sans text-[11px] font-medium text-[var(--noto-text-secondary)]"
+                        >
+                          {k}
+                        </kbd>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1270,16 +1242,12 @@ export default function App() {
         tags={store.tags}
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
-        onOpenHome={() => store.patch((p) => ({ ...p, activeId: null }))}
-        homeTitle={workspaceTitle}
-        homeFirst={(settings.startupPage ?? "home") === "home"}
         onNew={createTitledNote}
       />
       <Suspense fallback={null}>
         <SettingsDialog
           open={activeModal === "settings"}
           settings={settings}
-          notes={store.notes}
           onClose={() => setActiveModal((modal) => modal === "settings" ? null : modal)}
           onChange={store.setSettings}
           effectiveShortcut={effectiveShortcut}

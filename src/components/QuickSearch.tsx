@@ -9,29 +9,21 @@ import { SearchPanel, searchNotes } from "./SearchPalette";
 export type QuickSearchReply = {
   results: ReturnType<typeof searchNotes>;
   tags: Tag[];
-  homeTitle?: string;
-  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement" | "appTitle" | "startupPage">;
+  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement">;
 };
-
-function formatWorkspaceTitle(name?: string): string {
-  const first = name?.trim().split(/\s+/)[0];
-  return first ? `${first}'s Workspace` : "Workspace";
-}
 
 function readLocalQuickSnapshot(): {
   notes: Note[];
   tags: Tag[];
-  homeTitle: string;
   preferences: QuickSearchReply["preferences"];
 } {
   try {
     const raw = localStorage.getItem("noto.v1");
-    if (!raw) return { notes: [], tags: [], homeTitle: "Workspace", preferences: DEFAULT_SETTINGS };
+    if (!raw) return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as {
       notes?: (Partial<Note> & { id: string; body?: string })[];
       tags?: Tag[];
       settings?: Partial<Settings>;
-      auth?: { name?: string };
     };
     const notes: Note[] = Array.isArray(parsed.notes)
       ? parsed.notes
@@ -57,11 +49,10 @@ function readLocalQuickSnapshot(): {
     return {
       notes,
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-      homeTitle: formatWorkspaceTitle(parsed.auth?.name),
       preferences: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
     };
   } catch {
-    return { notes: [], tags: [], homeTitle: "Workspace", preferences: DEFAULT_SETTINGS };
+    return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
   }
 }
 
@@ -71,7 +62,6 @@ export function QuickSearch() {
     searchNotes(initial.current.notes, initial.current.tags, ""),
   );
   const [tags, setTags] = useState<Tag[]>(() => initial.current.tags);
-  const [homeTitle, setHomeTitle] = useState<string>(() => initial.current.homeTitle);
   const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(() => initial.current.preferences);
   const [fresh, setFresh] = useState(0);
   const pending = useRef(0);
@@ -81,7 +71,6 @@ export function QuickSearch() {
     if (snap.notes.length > 0) {
       setResults(searchNotes(snap.notes, snap.tags, value));
       setTags(snap.tags);
-      setHomeTitle(snap.homeTitle);
       setPreferences(snap.preferences);
     } else {
       setResults(null);
@@ -96,7 +85,6 @@ export function QuickSearch() {
     if (sequence !== pending.current) return;
     setResults(result.results);
     setTags(result.tags);
-    if (result.homeTitle) setHomeTitle(result.homeTitle);
     setPreferences(result.preferences);
   }), [query]);
 
@@ -168,9 +156,6 @@ export function QuickSearch() {
           tags={tags}
           quickMode
           onOpen={(id) => quickAction({ action: "open", id })}
-          onOpenHome={() => quickAction({ action: "open-empty" })}
-          homeTitle={homeTitle}
-          homeFirst={(preferences.startupPage ?? "home") === "home"}
           onNew={(title) => quickAction({ action: "create", title })}
           onDismiss={dismiss}
         />

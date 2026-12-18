@@ -1,7 +1,7 @@
 import { shortcutKeys } from "@/lib/shortcuts";
 import { isTauri } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
-import { ComposeEditSquare, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
+import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
 import { scoreNoteSearch } from "@/lib/search";
@@ -50,10 +50,6 @@ export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSear
     .slice(0, 25);
 }
 
-type SearchPanelItem =
-  | { kind: "note"; note: ResultNote; score: number; snippet: string }
-  | { kind: "home"; id: "__startup__"; title: string };
-
 interface PanelProps {
   notes?: Note[];
   remote?: { results: NoteSearchResult[] | null; onQuery: (query: string) => void };
@@ -61,65 +57,43 @@ interface PanelProps {
   iconPlacement: IconPlacement;
   tags: Tag[];
   onOpen: (id: string) => void;
-  onOpenHome?: () => void;
-  homeTitle?: string;
-  homeFirst?: boolean;
   onNew: (title: string) => void;
   onDismiss: () => void;
   quickMode?: boolean;
 }
 
-export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onOpenHome, homeTitle, homeFirst, onNew, onDismiss, quickMode }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
-  const workspaceTitle = homeTitle?.trim() || "Workspace";
 
   const localResults = useMemo(() => notes ? searchNotes(notes, tags, q) : [], [notes, q, tags]);
-  const noteResults = remote ? remote.results ?? [] : localResults;
+  const results = remote ? remote.results ?? [] : localResults;
   const searching = !!remote && remote.results === null;
-  const needle = trimmed.toLowerCase();
-  const matchesHome = !!onOpenHome && !!needle && (
-    workspaceTitle.toLowerCase().includes(needle)
-    || "workspace".includes(needle)
-    || "startup page".includes(needle)
-    || "home".includes(needle)
-  );
-  const items: SearchPanelItem[] = useMemo(() => {
-    const homeItem: SearchPanelItem = { kind: "home", id: "__startup__", title: workspaceTitle };
-    const list: SearchPanelItem[] = noteResults.map((r) => ({ kind: "note", ...r }));
-    if (onOpenHome && !trimmed && homeFirst) return [homeItem, ...list];
-    if (matchesHome) list.push(homeItem);
-    return list;
-  }, [noteResults, matchesHome, onOpenHome, trimmed, homeFirst, workspaceTitle]);
   const updateQuery = (value: string) => {
     setQ(value);
     setSelectedId(null);
     remote?.onQuery(value);
   };
 
-  const totalItems = items.length;
-  const selectedIndex = items.findIndex((item) => (item.kind === "home" ? item.id : item.note.id) === selectedId);
-  const idx = selectedIndex < 0 ? 0 : selectedIndex;
+  const offset = trimmed ? 0 : 1;
+  const totalItems = offset + results.length;
+  const selectedIndex = results.findIndex(({ note }) => note.id === selectedId);
+  const idx = selectedIndex < 0 ? 0 : selectedIndex + offset;
 
   useEffect(() => {
     const moveSelection = (delta: number) => {
       if (!totalItems) return;
       const next = Math.max(0, Math.min(totalItems - 1, idx + delta));
-      const nextItem = items[next];
-      setSelectedId(nextItem ? (nextItem.kind === "home" ? nextItem.id : nextItem.note.id) : null);
+      setSelectedId(results[next - offset]?.note.id ?? null);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); onDismiss(); return; }
-      const mod = e.metaKey || e.ctrlKey;
-      const isCmdN = mod && (isTauri() ? !e.altKey && !e.shiftKey && e.key.toLowerCase() === "n" : e.altKey && !e.shiftKey && e.code === "KeyN");
-      const isCmdEnter = mod && !e.altKey && !e.shiftKey && e.key === "Enter";
-      if (isCmdN || isCmdEnter) {
+      if ((e.metaKey || e.ctrlKey) && (isTauri() ? !e.altKey && e.key.toLowerCase() === "n" : e.altKey && e.code === "KeyN")) {
         e.preventDefault();
         e.stopPropagation();
-        if (e.repeat) return;
-        onNew(trimmed);
+        onNew(e.shiftKey ? q : "");
         onDismiss();
         return;
       }
@@ -132,17 +106,24 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       } else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (searching) return;
-        const item = items[idx];
-        if (item) {
-          if (item.kind === "home") onOpenHome?.();
-          else onOpen(item.note.id);
+        if (!trimmed && idx === 0) {
+          onNew("");
           onDismiss();
+        } else {
+          const item = results[trimmed ? idx : idx - 1];
+          if (item) {
+            onOpen(item.note.id);
+            onDismiss();
+          } else if (trimmed) {
+            onNew(trimmed);
+            onDismiss();
+          }
         }
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, items, onDismiss, onNew, onOpen, onOpenHome, totalItems, trimmed, searching]);
+  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed, searching]);
 
   return (
     <div className="flex flex-col">
@@ -158,32 +139,49 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
       </div>
 
       <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
+        {trimmed ? (
+          <div className="mb-2 flex flex-wrap gap-1.5 px-1">
+            <button
+              type="button"
+              onClick={() => { onNew(""); onDismiss(); }}
+              className="flex items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+            >
+              <Plus className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
+              New note
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-note")}</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => { onNew(trimmed); onDismiss(); }}
+              className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+            >
+              <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+              <span className="max-w-[220px] truncate">New “{trimmed}”</span>
+              <kbd className="font-mono text-[10px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-titled")}</kbd>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => { onNew(""); onDismiss(); }}
+            className={cn(
+              "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
+              idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+            )}
+          >
+            <ComposeEditSquare className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+            <span className="flex-1 font-medium">New note</span>
+            <kbd className="font-mono text-[11px] text-[var(--noto-text-tertiary)]">↵</kbd>
+          </button>
+        )}
+
         <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
-          {trimmed ? `Results (${items.length})` : "Recents"}
+          {trimmed ? `Results (${results.length})` : "Recents"}
         </div>
 
-        {items.map((item, i) => {
-          const active = i === idx;
-          if (item.kind === "home") {
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => { onOpenHome?.(); onDismiss(); }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
-                  active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
-                )}
-              >
-                <NoteIcon id={noteIconDefault} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
-                <span className="min-w-0 flex-1 truncate text-[13.5px]">{item.title}</span>
-                <span className="shrink-0 rounded-md bg-[var(--noto-hover)] px-1.5 py-0.5 text-[10.5px] text-[var(--noto-text-secondary)]">
-                  Home
-                </span>
-              </button>
-            );
-          }
-          const { note, snippet } = item;
+        {results.map(({ note, snippet }, i) => {
+          const flat = trimmed ? i : i + 1;
+          const active = flat === idx;
           return (
             <button
               key={note.id}
@@ -211,27 +209,16 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
           );
         })}
 
-        {(searching || (trimmed && items.length === 0)) && (
-          <div className="flex flex-col items-center gap-3 py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
-            {!searching && trimmed && (
-              <button
-                type="button"
-                onClick={() => { onNew(trimmed); onDismiss(); }}
-                className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-              >
-                <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
-                <span className="max-w-[220px] truncate">New “{trimmed}”</span>
-                <kbd className="text-[10px] text-[var(--noto-text-tertiary)]">⌘↵</kbd>
-              </button>
-            )}
-            <span>{searching ? "Searching…" : `No notes match “${trimmed}”`}</span>
+        {(searching || (trimmed && results.length === 0)) && (
+          <div className="py-8 text-center text-xs text-[var(--noto-text-tertiary)]">
+            {searching ? "Searching…" : `No notes match “${trimmed}”`}
           </div>
         )}
       </div>
 
       <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
         <span>↑↓ navigate</span>
-        <span>{trimmed && !searching && items.length === 0 ? "⌘↵ create" : "↵ open"}</span>
+        <span>↵ open</span>
         <span>{shortcutKeys("new-note")} new</span>
         {quickMode && (
           <>
