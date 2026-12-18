@@ -272,12 +272,16 @@ export default function App() {
 
   useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
 
+  const firstName = store.auth?.name?.trim().split(/\s+/)[0];
+  const workspaceTitle = firstName ? `${firstName}'s Workspace` : "Workspace";
+
   const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({
-    results: [], tags: [], preferences: settings,
+    results: [], tags: [], preferences: settings, homeTitle: workspaceTitle,
   }));
   quickSearch.current = (query) => ({
     results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
     tags: store.tags,
+    homeTitle: workspaceTitle,
     preferences: {
       theme: settings.theme, appearance: settings.appearance, font: settings.font,
       translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
@@ -1216,7 +1220,7 @@ export default function App() {
                 <div className="w-full max-w-[340px] space-y-5">
                   <div className="text-center">
                     <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">
-                      {settings.appTitle?.trim() || "Noteworthy"}
+                      {workspaceTitle}
                     </h2>
                     <p className="mt-1 text-[12px] text-[var(--noto-text-tertiary)]">
                       Press ⌘K to search or {shortcutKeys("new-note").replace(/\s+/g, "")} for a new note
@@ -1265,7 +1269,7 @@ export default function App() {
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
         onOpenHome={() => store.patch((p) => ({ ...p, activeId: null }))}
-        homeTitle={settings.appTitle}
+        homeTitle={workspaceTitle}
         homeFirst={settings.startupPage === "home"}
         onNew={createTitledNote}
       />
