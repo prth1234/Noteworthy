@@ -15,7 +15,7 @@ import {
 } from "react-icons/pi";
 import type { Block } from "@/lib/types";
 import { openExternal, cn } from "@/lib/utils";
-import { browserBookmarkIcon, domainOf, flipSiteTitle, googleFaviconUrl, unfurlUrl, type Unfurled } from "@/lib/urls";
+import { domainOf, faviconCandidates, flipSiteTitle, unfurlUrl, type Unfurled } from "@/lib/urls";
 
 export const LINK_ICONS: { id: string; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "star-four", label: "Sparkle", Icon: PiStarFourLight },
@@ -42,10 +42,9 @@ export function siteLetter(url: string): string {
 }
 
 export function LetterTile({ url, icon, fallbackIcon, className }: { url: string; icon?: string; fallbackIcon?: string; className?: string }) {
-  const candidates = [icon, browserBookmarkIcon(url), googleFaviconUrl(url)].filter(
-    (src, i, arr): src is string => !!src && arr.indexOf(src) === i,
-  );
-  const [failed, setFailed] = useState<string[]>([]);
+  const candidates = faviconCandidates(url, icon);
+  const [failedState, setFailedState] = useState<{ url: string; srcs: string[] }>({ url, srcs: [] });
+  const failed = failedState.url === url ? failedState.srcs : [];
   const source = candidates.find((src) => !failed.includes(src));
   if (source) {
     return (
@@ -56,7 +55,12 @@ export function LetterTile({ url, icon, fallbackIcon, className }: { url: string
         aria-hidden
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setFailed((prev) => (prev.includes(source) ? prev : [...prev, source]))}
+        onError={() =>
+          setFailedState((prev) => {
+            const srcs = prev.url === url ? prev.srcs : [];
+            return srcs.includes(source) ? prev : { url, srcs: [...srcs, source] };
+          })
+        }
         className={cn("h-4 w-4 shrink-0 rounded bg-[var(--noto-surface)] object-contain", className)}
       />
     );

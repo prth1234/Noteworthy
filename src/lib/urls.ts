@@ -22,24 +22,41 @@ export interface Unfurled {
   icon: string | null;
 }
 
-/** Direct origin /favicon.ico URL for valid public http(s) links. */
-export function browserBookmarkIcon(url: string): string | undefined {
+function parsePublicHttpUrl(url: string): URL | null {
   try {
     const link = new URL(url);
-    if ((link.protocol !== "https:" && link.protocol !== "http:") || link.username || link.password || link.port) return;
-    if (!/[a-z]\.[a-z]/i.test(link.hostname) || /\.(?:localhost|local|internal|test|invalid)$/i.test(link.hostname)) return;
-    return new URL("/favicon.ico", link.origin).href;
-  } catch { return undefined; }
+    if ((link.protocol !== "https:" && link.protocol !== "http:") || link.username || link.password || link.port) {
+      return null;
+    }
+    const host = link.hostname;
+    if (!/[a-z]\.[a-z]/i.test(host) || /\.(?:localhost|local|internal|test|invalid)$/i.test(host)) {
+      return null;
+    }
+    return link;
+  } catch {
+    return null;
+  }
+}
+
+/** Direct origin /favicon.ico URL for valid public http(s) links. */
+export function browserBookmarkIcon(url: string): string | undefined {
+  const link = parsePublicHttpUrl(url);
+  return link ? new URL("/favicon.ico", link.origin).href : undefined;
 }
 
 /** Fallback favicon service URL when origin /favicon.ico is blocked or missing. */
 export function googleFaviconUrl(url: string): string | undefined {
-  try {
-    const link = new URL(url);
-    if ((link.protocol !== "https:" && link.protocol !== "http:") || link.username || link.password || link.port) return;
-    if (!/[a-z]\.[a-z]/i.test(link.hostname) || /\.(?:localhost|local|internal|test|invalid)$/i.test(link.hostname)) return;
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.hostname)}&sz=64`;
-  } catch { return undefined; }
+  const link = parsePublicHttpUrl(url);
+  return link ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.hostname)}&sz=64` : undefined;
+}
+
+/** Ordered, deduplicated favicon candidates for a link: explicit icon -> origin /favicon.ico -> Google favicon CDN. */
+export function faviconCandidates(url: string, icon?: string): string[] {
+  const out: string[] = [];
+  for (const candidate of [icon?.trim(), browserBookmarkIcon(url), googleFaviconUrl(url)]) {
+    if (candidate && !out.includes(candidate)) out.push(candidate);
+  }
+  return out;
 }
 
 const unfurlCache = new Map<string, Promise<Unfurled | null>>();

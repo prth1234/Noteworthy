@@ -193,7 +193,7 @@ eq("place-both", [tabIconId("fire", "dot", "both"), sidebarIconId("fire", "dot",
 eq("place-side-tabs", tabIconId("fire", "dot", "sidebar"), "dot");
 
 // 13. Link helpers (unfurl fallbacks + mention detection)
-import { isBareUrl, siteHue, flipSiteTitle, amazonSlugTitle } from "./src/lib/urls";
+import { isBareUrl, siteHue, flipSiteTitle, amazonSlugTitle, faviconCandidates } from "./src/lib/urls";
 eq("bare-yes", isBareUrl("https://ikea.com/a?b=1"), true);
 eq("bare-no-text", isBareUrl("see https://ikea.com"), false);
 eq("bare-no-md", isBareUrl("[a](https://ikea.com)"), false);
@@ -209,6 +209,21 @@ eq("amz-slug-short", amazonSlugTitle("https://www.amazon.in/dp/B0G4GP792C"), nul
 eq("amz-flip-generic", flipSiteTitle("amazon.in", "amazon.in", "https://www.amazon.in/Nestasia-PickSip40-1-2L-Lilac-Haze/dp/B0G4GP792C"), "Nestasia PickSip40 1 2L Lilac Haze");
 eq("amz-flip-captcha", flipSiteTitle("Sorry! Something went wrong!", "amazon.in", "https://www.amazon.in/dp/B0G4GP792C"), "amazon.in");
 eq("amz-strip-suffix", flipSiteTitle("Trunativ Everyday Sweet - Amazon.in", "amazon.in", "https://www.amazon.in/dp/X"), "Trunativ Everyday Sweet");
+eq("favicon-candidates-ikea", faviconCandidates("https://www.ikea.com/in/en/p/vihals-day-bed-123/"), [
+  "https://www.ikea.com/favicon.ico",
+  "https://www.google.com/s2/favicons?domain=www.ikea.com&sz=64",
+]);
+eq("favicon-candidates-explicit-dedup", faviconCandidates("https://www.flipkart.com/p/123", "https://www.flipkart.com/favicon.ico"), [
+  "https://www.flipkart.com/favicon.ico",
+  "https://www.google.com/s2/favicons?domain=www.flipkart.com&sz=64",
+]);
+eq("favicon-candidates-explicit-first", faviconCandidates("https://www.flipkart.com/p/123", "https://static-assets-web.flixcart.com/apple-touch-icon.png"), [
+  "https://static-assets-web.flixcart.com/apple-touch-icon.png",
+  "https://www.flipkart.com/favicon.ico",
+  "https://www.google.com/s2/favicons?domain=www.flipkart.com&sz=64",
+]);
+eq("favicon-candidates-localhost-blocked", faviconCandidates("http://localhost:3000/test"), []);
+eq("favicon-candidates-invalid", faviconCandidates("javascript:alert(1)"), []);
 
 // 10. Paste detectors (tables / fenced code)
 eq("fence", detectFencedCode("```python\nprint(1)\n```"), { language: "python", code: "print(1)" });
