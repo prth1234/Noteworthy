@@ -106,6 +106,13 @@ function load(): Persisted {
     // Default note icon moved to the first registry entry ("apps");
     // early installs stored the interim "squares" default — carry them over.
     if (out.settings.noteIcon === "squares") out.settings.noteIcon = "apps";
+    try {
+      if (out.settings.sidebarSelectionStyle === "highlight" && !localStorage.getItem("noto.squiggleDefault.v1")) {
+        out.settings.sidebarSelectionStyle = "squiggle";
+        migrated = true;
+      }
+      localStorage.setItem("noto.squiggleDefault.v1", "1");
+    } catch { /* quota */ }
     if (migrated && !web) {
       try { localStorage.setItem(LS_KEY, JSON.stringify(out)); } catch { /* quota */ }
     }
