@@ -1224,16 +1224,11 @@ export default function App() {
                   Press {shortcutKeys("new-note").replace(/\s+/g, "")} to create your first note
                 </p>
               ) : (
-                <div className="w-full max-w-[340px] space-y-5">
-                  <div className="text-center">
-                    <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">
-                      {workspaceTitle}
-                    </h2>
-                    <p className="mt-1 text-[12px] text-[var(--noto-text-tertiary)]">
-                      Press ⌘K to search or {shortcutKeys("new-note").replace(/\s+/g, "")} for a new note
-                    </p>
-                  </div>
-                  <div className="space-y-1 border-t noto-border pt-3">
+                <div className="w-full max-w-[300px] space-y-4">
+                  <h2 className="text-center text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">
+                    {workspaceTitle}
+                  </h2>
+                  <div className="space-y-1">
                     {[
                       { label: "Search notes", Icon: Search, keys: ["⌘", "K"], onClick: () => setActiveModal("search") },
                       { label: "Configure startup page", Icon: SettingsCog, keys: ["⌘", ","], onClick: () => { setSettingsSection("Organize"); setActiveModal("settings"); } },
