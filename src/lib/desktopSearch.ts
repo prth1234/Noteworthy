@@ -14,6 +14,11 @@ export const listenWorkspace: typeof bridge.listenWorkspace = (event, handler) =
   isIOS() ? () => {} : bridge.listenWorkspace(event, handler);
 export const serveQuickSearch: typeof bridge.serveQuickSearch = (search) =>
   isIOS() ? () => {} : bridge.serveQuickSearch(search);
+export const publishQuickPrefs: typeof bridge.publishQuickPrefs = (prefs) => {
+  if (!isIOS()) bridge.publishQuickPrefs(prefs);
+};
+export const listenQuickPrefs: typeof bridge.listenQuickPrefs = (handler) =>
+  isIOS() ? () => {} : bridge.listenQuickPrefs(handler);
 export const {
   requestQuickSearch,
   connectQuickSearch,

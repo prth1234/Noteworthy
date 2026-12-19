@@ -1545,10 +1545,11 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
           deletedAt: r.deleted_at ?? null,
         };
       });
-    const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs')");
+    const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs','settings')");
     let tags = current.tags;
     let activeId = current.activeId;
     let openTabs = current.openTabs;
+    let settings = current.settings;
     for (const sr of stateRows) {
       if (sr.key === "tags") {
         try {
@@ -1561,11 +1562,16 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
           if (Array.isArray(tb.openTabs) && current.openTabs.length === 0) openTabs = tb.openTabs;
           if (!current.activeId && tb.activeId !== undefined) activeId = tb.activeId;
         } catch { /* noop */ }
+      } else if (sr.key === "settings" && !preserveSelection) {
+        try {
+          const st = JSON.parse(sr.value);
+          if (st && typeof st === "object") settings = { ...DEFAULT_SETTINGS, ...current.settings, ...st };
+        } catch { /* noop */ }
       }
     }
     const activeSet = new Set(notes.filter((n) => !n.deletedAt).map((n) => n.id));
     if (activeId && !activeSet.has(activeId)) activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
-    return { ...current, notes, tags, openTabs: openTabs.filter((id) => activeSet.has(id)), activeId };
+    return { ...current, notes, tags, settings, openTabs: openTabs.filter((id) => activeSet.has(id)), activeId };
   } catch {
     return null;
   }

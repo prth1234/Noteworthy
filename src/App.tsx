@@ -23,7 +23,8 @@ import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
 import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
 import type { QuickSearchReply } from "@/components/QuickSearch";
-import { backgroundWorkspace, listenWorkspace, serveQuickSearch, type QuickAction } from "@/lib/desktopSearch";
+import { backgroundWorkspace, listenWorkspace, publishQuickPrefs, serveQuickSearch, type QuickAction } from "@/lib/desktopSearch";
+import { pickQuickPreferences, resolvePrimaryActionNote, writeQuickPrefsCache } from "@/lib/quickPreferences";
 import { Sidebar } from "@/components/Sidebar";
 import { Tabs } from "@/components/Tabs";
 import { searchNotes, SearchPalette } from "@/components/SearchPalette";
@@ -272,24 +273,26 @@ export default function App() {
 
   useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
 
+  const quickPrefsPayload = useMemo(() => ({
+    preferences: pickQuickPreferences(settings),
+    primaryActionNote: resolvePrimaryActionNote(store.notes, settings.searchPrimaryNoteId),
+  }), [settings, store.notes]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    writeQuickPrefsCache(quickPrefsPayload);
+    publishQuickPrefs(quickPrefsPayload);
+  }, [desktop, quickPrefsPayload]);
+
   const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({
-    results: [], tags: [], preferences: settings,
+    results: [], tags: [], primaryActionNote: null, preferences: pickQuickPreferences(settings),
   }));
-  quickSearch.current = (query) => {
-    const primary = settings.searchPrimaryNoteId
-      ? store.notes.find((n) => n.id === settings.searchPrimaryNoteId) ?? null
-      : null;
-    return {
-      results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
-      tags: store.tags,
-      primaryActionNote: primary ? { id: primary.id, title: primary.title, icon: primary.icon } : null,
-      preferences: {
-        theme: settings.theme, appearance: settings.appearance, font: settings.font,
-        translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
-        searchPrimaryNoteId: settings.searchPrimaryNoteId,
-      },
-    };
-  };
+  quickSearch.current = (query) => ({
+    results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
+    tags: store.tags,
+    primaryActionNote: quickPrefsPayload.primaryActionNote,
+    preferences: quickPrefsPayload.preferences,
+  });
   useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
   useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
     window.dispatchEvent(new Event("noto:flush-editor"));
@@ -1248,14 +1251,7 @@ export default function App() {
         noteIconDefault={settings.noteIcon}
         iconPlacement={settings.iconPlacement}
         tags={store.tags}
-        primaryActionNote={
-          settings.searchPrimaryNoteId
-            ? (() => {
-                const n = store.notes.find((note) => note.id === settings.searchPrimaryNoteId);
-                return n ? { id: n.id, title: n.title, icon: n.icon } : null;
-              })()
-            : null
-        }
+        primaryActionNote={quickPrefsPayload.primaryActionNote}
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
         onNew={createTitledNote}

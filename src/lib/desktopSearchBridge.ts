@@ -1,6 +1,7 @@
 const queryEvent = "noto:search-query";
 const resultEvent = "noto:search-results";
 const readyEvent = "noto:search-ready";
+const prefsEvent = "noto:quick-prefs";
 
 export type QuickAction = {
   action: "open" | "create" | "settings" | "open-empty";
@@ -82,6 +83,14 @@ export function createDesktopSearch({ emitTo, listen, invoke, getCurrentWindow }
     };
   }
 
+  function publishQuickPrefs<Prefs>(prefs: Prefs) {
+    if (inDesktop()) void emitTo("quick", prefsEvent, prefs).catch(console.error);
+  }
+
+  function listenQuickPrefs<Prefs>(handler: (prefs: Prefs) => void) {
+    return listenWorkspace<Prefs>(prefsEvent, handler);
+  }
+
   function hideQuickSearch() {
     void getCurrentWindow().hide().catch(console.error);
   }
@@ -100,6 +109,8 @@ export function createDesktopSearch({ emitTo, listen, invoke, getCurrentWindow }
     serveQuickSearch,
     requestQuickSearch,
     connectQuickSearch,
+    publishQuickPrefs,
+    listenQuickPrefs,
     hideQuickSearch,
     quickAction,
     backgroundWorkspace,

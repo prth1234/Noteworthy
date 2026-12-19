@@ -3,30 +3,41 @@ import { THEMES } from "@/lib/themes";
 import { DEFAULT_SETTINGS, type Note, type Settings, type Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
-import { connectQuickSearch, hideQuickSearch, quickAction, requestQuickSearch } from "@/lib/desktopSearch";
+import {
+  QUICK_PREFS_LS_KEY,
+  readQuickPrefsCache,
+  resolvePrimaryActionNote,
+  type QuickActionNote,
+  type QuickPreferences,
+  type QuickPrefsPayload,
+  type QuickSearchReply as BaseQuickSearchReply,
+} from "@/lib/quickPreferences";
+import {
+  connectQuickSearch,
+  hideQuickSearch,
+  listenQuickPrefs,
+  quickAction,
+  requestQuickSearch,
+} from "@/lib/desktopSearch";
 import { SearchPanel, searchNotes } from "./SearchPalette";
 
-export type QuickSearchReply = {
-  results: ReturnType<typeof searchNotes>;
-  tags: Tag[];
-  primaryActionNote?: { id: string; title: string; icon?: string | null } | null;
-  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement" | "searchPrimaryNoteId">;
-};
+export type QuickSearchReply = BaseQuickSearchReply<ReturnType<typeof searchNotes>>;
 
 function readLocalQuickSnapshot(): {
   notes: Note[];
   tags: Tag[];
-  primaryActionNote: { id: string; title: string; icon?: string | null } | null;
-  preferences: QuickSearchReply["preferences"];
+  primaryActionNote: QuickActionNote | null;
+  preferences: QuickPreferences;
 } {
   try {
     const raw = localStorage.getItem("noto.v1");
-    if (!raw) return { notes: [], tags: [], primaryActionNote: null, preferences: DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as {
-      notes?: (Partial<Note> & { id: string; body?: string })[];
-      tags?: Tag[];
-      settings?: Partial<Settings>;
-    };
+    const parsed = raw
+      ? (JSON.parse(raw) as {
+          notes?: (Partial<Note> & { id: string; body?: string })[];
+          tags?: Tag[];
+          settings?: Partial<Settings>;
+        })
+      : {};
     const notes: Note[] = Array.isArray(parsed.notes)
       ? parsed.notes
           .filter((n) => !n.deletedAt)
@@ -48,18 +59,23 @@ function readLocalQuickSnapshot(): {
             updatedAt: n.updatedAt ?? 0,
           }))
       : [];
-    const preferences = { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) };
-    const configured = preferences.searchPrimaryNoteId
-      ? notes.find((n) => n.id === preferences.searchPrimaryNoteId) ?? null
-      : null;
+    const cached = readQuickPrefsCache(parsed.settings);
+    const primaryActionNote =
+      cached.primaryActionNote ?? resolvePrimaryActionNote(notes, cached.preferences.searchPrimaryNoteId);
     return {
       notes,
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-      primaryActionNote: configured ? { id: configured.id, title: configured.title, icon: configured.icon } : null,
-      preferences,
+      primaryActionNote,
+      preferences: cached.preferences,
     };
   } catch {
-    return { notes: [], tags: [], primaryActionNote: null, preferences: DEFAULT_SETTINGS };
+    const cached = readQuickPrefsCache(DEFAULT_SETTINGS);
+    return {
+      notes: [],
+      tags: [],
+      primaryActionNote: cached.primaryActionNote,
+      preferences: cached.preferences,
+    };
   }
 }
 
@@ -69,34 +85,68 @@ export function QuickSearch() {
     searchNotes(initial.current.notes, initial.current.tags, ""),
   );
   const [tags, setTags] = useState<Tag[]>(() => initial.current.tags);
-  const [primaryActionNote, setPrimaryActionNote] = useState<QuickSearchReply["primaryActionNote"]>(() => initial.current.primaryActionNote);
-  const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(() => initial.current.preferences);
+  const [primaryActionNote, setPrimaryActionNote] = useState<QuickActionNote | null>(() => initial.current.primaryActionNote);
+  const [preferences, setPreferences] = useState<QuickPreferences>(() => initial.current.preferences);
   const [fresh, setFresh] = useState(0);
   const pending = useRef(0);
+  const hasLivePrefsRef = useRef(false);
+  const hasLiveResultsRef = useRef(false);
+
+  const applyLivePrefs = useCallback((payload: QuickPrefsPayload) => {
+    hasLivePrefsRef.current = true;
+    setPreferences(payload.preferences);
+    setPrimaryActionNote(payload.primaryActionNote);
+  }, []);
 
   const query = useCallback((value: string) => {
-    const snap = readLocalQuickSnapshot();
-    if (snap.notes.length > 0) {
-      setResults(searchNotes(snap.notes, snap.tags, value));
-      setTags(snap.tags);
-      setPrimaryActionNote(snap.primaryActionNote);
-      setPreferences(snap.preferences);
-    } else {
-      setResults(null);
+    // Only seed from localStorage before main has delivered live state.
+    if (!hasLiveResultsRef.current || !hasLivePrefsRef.current) {
+      const snap = readLocalQuickSnapshot();
+      if (!hasLiveResultsRef.current) {
+        if (snap.notes.length > 0) {
+          setResults(searchNotes(snap.notes, snap.tags, value));
+          setTags(snap.tags);
+        } else {
+          setResults(null);
+        }
+      }
+      if (!hasLivePrefsRef.current) {
+        setPrimaryActionNote(snap.primaryActionNote);
+        setPreferences(snap.preferences);
+      }
     }
     pending.current = requestQuickSearch(value);
   }, []);
 
-  useEffect(() => connectQuickSearch<QuickSearchReply>(() => {
-    setFresh((c) => c + 1);
-    query("");
-  }, ({ sequence, result }) => {
-    if (sequence !== pending.current) return;
-    setResults(result.results);
-    setTags(result.tags);
-    setPrimaryActionNote(result.primaryActionNote ?? null);
-    setPreferences(result.preferences);
-  }), [query]);
+  useEffect(() => {
+    const stopSearch = connectQuickSearch<QuickSearchReply>(() => {
+      setFresh((c) => c + 1);
+      query("");
+    }, ({ sequence, result }) => {
+      if (sequence !== pending.current) return;
+      hasLiveResultsRef.current = true;
+      hasLivePrefsRef.current = true;
+      setResults(result.results);
+      setTags(result.tags);
+      setPrimaryActionNote(result.primaryActionNote ?? null);
+      setPreferences(result.preferences);
+    });
+    const stopPrefs = listenQuickPrefs<QuickPrefsPayload>(applyLivePrefs);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== QUICK_PREFS_LS_KEY) return;
+      if (!hasLivePrefsRef.current) {
+        const cached = readQuickPrefsCache();
+        setPreferences(cached.preferences);
+        setPrimaryActionNote(cached.primaryActionNote);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      stopSearch?.();
+      stopPrefs?.();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [applyLivePrefs, query]);
 
   useEffect(() => {
     const theme = THEMES.find((t) => t.id === preferences.theme);
@@ -114,7 +164,10 @@ export function QuickSearch() {
   const dismiss = useCallback(() => {
     pending.current = 0;
     setFresh((c) => c + 1);
-    setResults(searchNotes(readLocalQuickSnapshot().notes, readLocalQuickSnapshot().tags, ""));
+    if (!hasLiveResultsRef.current) {
+      const snap = readLocalQuickSnapshot();
+      setResults(searchNotes(snap.notes, snap.tags, ""));
+    }
     hideQuickSearch();
   }, []);
 

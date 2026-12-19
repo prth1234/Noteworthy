@@ -12,6 +12,8 @@ import {
 } from "./src/lib/syncQueue";
 import { scoreNoteSearch } from "./src/lib/search";
 import { activeNoteAfterRefresh, adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit } from "./src/lib/noteHistory";
+import { pickQuickPreferences, readQuickPrefsCache, resolvePrimaryActionNote, writeQuickPrefsCache, QUICK_PREFS_LS_KEY } from "./src/lib/quickPreferences";
+import { DEFAULT_SETTINGS } from "./src/lib/types";
 import { blocksToMarkdown as aerBlocksToMarkdown, markdownToBlocks as aerMarkdownToBlocks } from "./aer/src/lib/blocks";
 
 let pass = 0, fail = 0;
@@ -437,6 +439,37 @@ async function main() {
   eq("syncq-restart-n2-op", restarted.get("n2")?.op, "delete");
   clearSyncEntries(restarted, ["n1", "n2", "__index__"]);
   eq("syncq-clear-empty", restarted.size, 0);
+
+  // QuickSearch preference cache & precedence
+  {
+    const mem = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => { mem.set(k, v); },
+    };
+    const notes = [{ id: "abc", title: "Home", icon: "rocket" }];
+    const primary = resolvePrimaryActionNote(notes, "abc");
+    eq("quick-primary-found", primary, { id: "abc", title: "Home", icon: "rocket" });
+    eq("quick-primary-missing", resolvePrimaryActionNote(notes, "nope"), null);
+
+    // Fallback to settings when dedicated quick-prefs cache is empty
+    const fb = readQuickPrefsCache({ noteIcon: "dot", iconPlacement: "both" }, storage);
+    eq("quick-prefs-fallback-icon", fb.preferences.noteIcon, "dot");
+    eq("quick-prefs-fallback-placement", fb.preferences.iconPlacement, "both");
+
+    // Dedicated quick-prefs cache overrides stale noto.v1 fallback
+    const freshPrefs = pickQuickPreferences({ ...DEFAULT_SETTINGS, noteIcon: "dot", theme: "pure-dark", searchPrimaryNoteId: "abc" });
+    writeQuickPrefsCache({ preferences: freshPrefs, primaryActionNote: primary }, storage);
+    const cached = readQuickPrefsCache({ noteIcon: "apps", theme: "light-graphite" }, storage);
+    eq("quick-prefs-dedicated-icon", cached.preferences.noteIcon, "dot");
+    eq("quick-prefs-dedicated-theme", cached.preferences.theme, "pure-dark");
+    eq("quick-prefs-dedicated-primary", cached.primaryActionNote, primary);
+
+    // Corrupt JSON gracefully falls back without throwing
+    mem.set(QUICK_PREFS_LS_KEY, "{broken");
+    const recovered = readQuickPrefsCache({ noteIcon: "file" }, storage);
+    eq("quick-prefs-corrupt-fallback", recovered.preferences.noteIcon, "file");
+  }
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
