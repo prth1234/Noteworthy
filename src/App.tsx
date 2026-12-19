@@ -275,14 +275,21 @@ export default function App() {
   const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({
     results: [], tags: [], preferences: settings,
   }));
-  quickSearch.current = (query) => ({
-    results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
-    tags: store.tags,
-    preferences: {
-      theme: settings.theme, appearance: settings.appearance, font: settings.font,
-      translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
-    },
-  });
+  quickSearch.current = (query) => {
+    const primary = settings.searchPrimaryNoteId
+      ? store.notes.find((n) => n.id === settings.searchPrimaryNoteId) ?? null
+      : null;
+    return {
+      results: store.auth?.accessToken ? searchNotes(store.notes, store.tags, query) : [],
+      tags: store.tags,
+      primaryActionNote: primary ? { id: primary.id, title: primary.title, icon: primary.icon } : null,
+      preferences: {
+        theme: settings.theme, appearance: settings.appearance, font: settings.font,
+        translucentSearch: settings.translucentSearch, noteIcon: settings.noteIcon, iconPlacement: settings.iconPlacement,
+        searchPrimaryNoteId: settings.searchPrimaryNoteId,
+      },
+    };
+  };
   useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
   useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
     window.dispatchEvent(new Event("noto:flush-editor"));
@@ -1241,6 +1248,14 @@ export default function App() {
         noteIconDefault={settings.noteIcon}
         iconPlacement={settings.iconPlacement}
         tags={store.tags}
+        primaryActionNote={
+          settings.searchPrimaryNoteId
+            ? (() => {
+                const n = store.notes.find((note) => note.id === settings.searchPrimaryNoteId);
+                return n ? { id: n.id, title: n.title, icon: n.icon } : null;
+              })()
+            : null
+        }
         onClose={() => setActiveModal((modal) => modal === "search" ? null : modal)}
         onOpen={openNote}
         onNew={createTitledNote}
@@ -1259,6 +1274,7 @@ export default function App() {
           onReset={resetAll}
           emptyCount={emptyNotes.length}
           onDeleteEmptyNotes={deleteEmptyNotes}
+          notes={store.notes}
           tags={store.tags}
           onAddTag={store.addTag}
           onRenameTag={store.renameTag}

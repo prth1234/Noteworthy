@@ -9,17 +9,19 @@ import { SearchPanel, searchNotes } from "./SearchPalette";
 export type QuickSearchReply = {
   results: ReturnType<typeof searchNotes>;
   tags: Tag[];
-  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement">;
+  primaryActionNote?: { id: string; title: string; icon?: string | null } | null;
+  preferences: Pick<Settings, "theme" | "appearance" | "font" | "translucentSearch" | "noteIcon" | "iconPlacement" | "searchPrimaryNoteId">;
 };
 
 function readLocalQuickSnapshot(): {
   notes: Note[];
   tags: Tag[];
+  primaryActionNote: { id: string; title: string; icon?: string | null } | null;
   preferences: QuickSearchReply["preferences"];
 } {
   try {
     const raw = localStorage.getItem("noto.v1");
-    if (!raw) return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
+    if (!raw) return { notes: [], tags: [], primaryActionNote: null, preferences: DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as {
       notes?: (Partial<Note> & { id: string; body?: string })[];
       tags?: Tag[];
@@ -46,13 +48,18 @@ function readLocalQuickSnapshot(): {
             updatedAt: n.updatedAt ?? 0,
           }))
       : [];
+    const preferences = { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) };
+    const configured = preferences.searchPrimaryNoteId
+      ? notes.find((n) => n.id === preferences.searchPrimaryNoteId) ?? null
+      : null;
     return {
       notes,
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-      preferences: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      primaryActionNote: configured ? { id: configured.id, title: configured.title, icon: configured.icon } : null,
+      preferences,
     };
   } catch {
-    return { notes: [], tags: [], preferences: DEFAULT_SETTINGS };
+    return { notes: [], tags: [], primaryActionNote: null, preferences: DEFAULT_SETTINGS };
   }
 }
 
@@ -62,6 +69,7 @@ export function QuickSearch() {
     searchNotes(initial.current.notes, initial.current.tags, ""),
   );
   const [tags, setTags] = useState<Tag[]>(() => initial.current.tags);
+  const [primaryActionNote, setPrimaryActionNote] = useState<QuickSearchReply["primaryActionNote"]>(() => initial.current.primaryActionNote);
   const [preferences, setPreferences] = useState<QuickSearchReply["preferences"]>(() => initial.current.preferences);
   const [fresh, setFresh] = useState(0);
   const pending = useRef(0);
@@ -71,6 +79,7 @@ export function QuickSearch() {
     if (snap.notes.length > 0) {
       setResults(searchNotes(snap.notes, snap.tags, value));
       setTags(snap.tags);
+      setPrimaryActionNote(snap.primaryActionNote);
       setPreferences(snap.preferences);
     } else {
       setResults(null);
@@ -85,6 +94,7 @@ export function QuickSearch() {
     if (sequence !== pending.current) return;
     setResults(result.results);
     setTags(result.tags);
+    setPrimaryActionNote(result.primaryActionNote ?? null);
     setPreferences(result.preferences);
   }), [query]);
 
@@ -154,6 +164,7 @@ export function QuickSearch() {
           noteIconDefault={preferences.noteIcon}
           iconPlacement={preferences.iconPlacement}
           tags={tags}
+          primaryActionNote={primaryActionNote}
           quickMode
           onOpen={(id) => quickAction({ action: "open", id })}
           onNew={(title) => quickAction({ action: "create", title })}

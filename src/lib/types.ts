@@ -113,6 +113,8 @@ export interface Settings {
   appTitle?: string;
   appTitleIcon?: string;
   appTitleColor?: string;
+  /** Optional note ID shown as the top action in Search panel ("" = empty New note). */
+  searchPrimaryNoteId?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -153,4 +155,5 @@ export const DEFAULT_SETTINGS: Settings = {
   appTitle: "",
   appTitleIcon: "",
   appTitleColor: "",
+  searchPrimaryNoteId: "",
 };

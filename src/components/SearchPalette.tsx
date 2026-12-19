@@ -56,13 +56,14 @@ interface PanelProps {
   noteIconDefault: string;
   iconPlacement: IconPlacement;
   tags: Tag[];
+  primaryActionNote?: { id: string; title: string; icon?: string | null } | null;
   onOpen: (id: string) => void;
   onNew: (title: string) => void;
   onDismiss: () => void;
   quickMode?: boolean;
 }
 
-export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
+export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, primaryActionNote, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trimmed = q.trim();
@@ -107,7 +108,8 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         e.preventDefault();
         if (searching) return;
         if (!trimmed && idx === 0) {
-          onNew("");
+          if (primaryActionNote) onOpen(primaryActionNote.id);
+          else onNew("");
           onDismiss();
         } else {
           const item = results[trimmed ? idx : idx - 1];
@@ -123,7 +125,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [idx, onDismiss, onNew, onOpen, q, results, offset, totalItems, trimmed, searching]);
+  }, [idx, onDismiss, onNew, onOpen, primaryActionNote, q, results, offset, totalItems, trimmed, searching]);
 
   return (
     <div className="flex flex-col">
@@ -163,14 +165,27 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         ) : (
           <button
             type="button"
-            onClick={() => { onNew(""); onDismiss(); }}
+            onClick={() => {
+              if (primaryActionNote) onOpen(primaryActionNote.id);
+              else onNew("");
+              onDismiss();
+            }}
             className={cn(
               "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
               idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
             )}
           >
-            <ComposeEditSquare className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
-            <span className="flex-1 font-medium">New note</span>
+            {primaryActionNote ? (
+              <>
+                <NoteIcon id={tabIconId(primaryActionNote.icon ?? null, noteIconDefault, iconPlacement)} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+                <span className="min-w-0 flex-1 truncate font-medium">{primaryActionNote.title.trim() || "Untitled"}</span>
+              </>
+            ) : (
+              <>
+                <ComposeEditSquare className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
+                <span className="flex-1 font-medium">New note</span>
+              </>
+            )}
             <kbd className="font-mono text-[11px] text-[var(--noto-text-tertiary)]">↵</kbd>
           </button>
         )}

@@ -14,7 +14,7 @@ import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
-import type { Settings, SmartUrlMode, Tag } from "@/lib/types";
+import type { Note, Settings, SmartUrlMode, Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
@@ -35,6 +35,7 @@ interface Props {
   onReset: () => void;
   emptyCount: number;
   onDeleteEmptyNotes: () => void;
+  notes?: Pick<Note, "id" | "title">[];
   tags: Tag[];
   onAddTag: (name: string) => string | null;
   onRenameTag: (id: string, name: string) => boolean;
@@ -68,7 +69,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; shortc
     items: [
       { id: "Appearance", label: "Appearance", shortcut: "A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
       { id: "Editor", label: "Editor", shortcut: "E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
-      { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom" },
+      { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom search panel quick default note" },
       { id: "Keyboard", label: "Keyboard", shortcut: "⌘/", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
   },
@@ -878,6 +879,23 @@ export function SettingsDialog(p: Props) {
                     <SegmentedControl.Option value="top">Top</SegmentedControl.Option>
                     <SegmentedControl.Option value="bottom">Bottom</SegmentedControl.Option>
                   </SegmentedControl>
+                </Row>
+
+                <Row label="Search top option" description="Choose what appears first in the Search panel (⌘K) when empty.">
+                  <div className="w-[210px] shrink-0">
+                    <Select
+                      size="sm"
+                      value={s.searchPrimaryNoteId || "__empty__"}
+                      onChange={(opt) => set({ searchPrimaryNoteId: opt.value === "__empty__" ? "" : opt.value })}
+                      options={[
+                        { value: "__empty__", label: "Empty note (New note)" },
+                        ...(p.notes ?? []).map((n) => ({
+                          value: n.id,
+                          label: n.title.trim() || "Untitled",
+                        })),
+                      ]}
+                    />
+                  </div>
                 </Row>
 
                 <Row label="Custom tags" description="Each tag becomes a sidebar filter. Deleting a tag keeps its notes." stack>
