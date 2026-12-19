@@ -64,6 +64,7 @@ interface Props {
   updateAvailable?: boolean;
   updatingNoteIds?: ReadonlySet<string>;
   syncStatus?: "idle" | "syncing" | "error";
+  loadingDrive?: boolean;
 }
 
 const DENSITY_ROW: Record<Settings["sidebarDensity"], string> = {
@@ -423,12 +424,19 @@ export function Sidebar(p: Props) {
             </div>
           )
         ) : list.length === 0 ? (
-          <div className="flex flex-col items-center px-3 py-10 text-center">
-            <p className="mb-3 text-xs text-[var(--noto-text-tertiary)]">No notes yet</p>
-            <Button color="secondary" variant="soft" size="sm" onClick={p.onNew}>
-              <Plus className="h-3.5 w-3.5" /> New note
-            </Button>
-          </div>
+          p.loadingDrive ? (
+            <div className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+              <Loader className="h-4 w-4 animate-spin text-[var(--noto-text-tertiary)]" />
+              <p className="text-xs text-[var(--noto-text-tertiary)]">Loading notes…</p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center px-3 py-10 text-center">
+              <p className="mb-3 text-xs text-[var(--noto-text-tertiary)]">No notes yet</p>
+              <Button color="secondary" variant="soft" size="sm" onClick={p.onNew}>
+                <Plus className="h-3.5 w-3.5" /> New note
+              </Button>
+            </div>
+          )
         ) : (
           <div className="space-y-0.5">
             {list.map((n, i) => {

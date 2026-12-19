@@ -914,6 +914,7 @@ export default function App() {
             onToggleNoteTag={store.toggleNoteTag}
             updatingNoteIds={store.updatingNoteIds}
             syncStatus={store.syncStatus}
+            loadingDrive={desktop && (!store.authLoaded || (!!store.auth?.accessToken && !store.driveLoaded && store.syncStatus !== "error"))}
           />
         </div>
       </div>

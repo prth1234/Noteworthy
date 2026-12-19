@@ -180,6 +180,7 @@ export function useStore() {
   const [refreshSeq, setRefreshSeq] = useState(0);
   const [auth, setAuth] = useState<GoogleAuthState | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
+  const [driveLoaded, setDriveLoaded] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
   const [syncError, setSyncError] = useState<string | null>(null);
   const [hydratingId, setHydratingId] = useState<string | null>(null);
@@ -249,10 +250,14 @@ export function useStore() {
     return () => { alive = false; window.removeEventListener("focus", onFocus); };
   }, []);
 
+  const hideLocalUntilDrive = !web && (!authLoaded || (!!auth?.accessToken && !driveLoaded));
+
   const notes: Note[] = useMemo(
     () =>
-      persisted.notes
-        .filter((n) => !n.deletedAt)
+      hideLocalUntilDrive
+        ? []
+        : persisted.notes
+            .filter((n) => !n.deletedAt)
         .map((n) => ({
           id: n.id, title: n.title, tags: n.tags ?? [], favorite: !!n.favorite,
           pinned: !!n.pinned,
@@ -263,16 +268,17 @@ export function useStore() {
           pendingRemote: n.pendingRemote,
           blocks: markdownToBlocks(n.body ?? "", n.title),
         })),
-    [persisted.notes],
+    [persisted.notes, hideLocalUntilDrive],
   );
 
   const trashedNotes = useMemo(() => {
+    if (hideLocalUntilDrive) return [];
     const cutoff = Date.now() - TRASH_TTL_MS;
     return persisted.notes
       .filter((n): n is typeof n & { deletedAt: number } => !!n.deletedAt && n.deletedAt > cutoff)
       .sort((a, b) => b.deletedAt - a.deletedAt)
       .map((n) => ({ id: n.id, title: n.title, deletedAt: n.deletedAt }));
-  }, [persisted.notes]);
+  }, [persisted.notes, hideLocalUntilDrive]);
 
   const patch = setPersisted;
 
@@ -720,6 +726,7 @@ export function useStore() {
             openTabs: p.openTabs.filter((id) => mergedNotes.some((n) => n.id === id && !n.deletedAt)),
           };
         });
+        setDriveLoaded(true);
       } else {
         // Check if orphaned note-<id>.json files already exist on Drive before assuming empty
         const orphanIds = await listAppDataNoteIds(token);
@@ -762,6 +769,7 @@ export function useStore() {
           setPersisted((p) => ({ ...p, notes: [], tags: [], openTabs: [], activeId: null }));
           driveIndexFileIdRef.current = await pushDriveIndex(token, { rev: Date.now(), notes: [], tags: [] }, null);
         }
+        setDriveLoaded(true);
       }
 
       const fileMap = toFetch.length > 0 ? await listAppDataFileMap(token) : null;
@@ -1061,6 +1069,7 @@ export function useStore() {
     await clearGoogleAuth();
     authRef.current = null;
     setAuth(null);
+    setDriveLoaded(false);
     setSyncStatus("idle");
     setSyncError(null);
   }, [flushBrowser, refreshPendingSyncIds, setPersisted]);
@@ -1469,7 +1478,7 @@ export function useStore() {
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
-    auth, authLoaded, syncStatus, syncError, hydratingId, updatingNoteIds, dataDir,
+    auth, authLoaded, driveLoaded, syncStatus, syncError, hydratingId, updatingNoteIds, dataDir,
     signInGoogle, signOutGoogle, syncDriveNow, chooseDataDir, resetDataDir,
     workspaceReady, storageError, exportBackup, replaceBrowserLibrary,
   };
