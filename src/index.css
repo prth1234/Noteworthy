@@ -189,11 +189,17 @@
 }
 
 .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 36%, transparent);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 14%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
+  box-shadow: inset -1px 0 0 rgb(0 0 0 / 6%);
 }
 
 [data-theme="dark"] .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 28%, transparent);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 8%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(85%);
+  backdrop-filter: blur(24px) saturate(85%);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 6%);
 }
 
 @layer components {
