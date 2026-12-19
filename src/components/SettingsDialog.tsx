@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ComponentP
 import {
   ArrowUp, ArrowDown, Check, CloseBold, DownloadSimple, InfoCircle, Keyboard,
   ColorTheme, EditPencil, Plus, Search, Storage, Tag as TagIcon, Trash,
-  UploadDocuments,
+  UploadDocuments, XCircleCrossedClose,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Input } from "@openai/apps-sdk-ui/components/Input";
@@ -282,6 +282,19 @@ export function SettingsDialog(p: Props) {
               placeholder="Search"
               className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
             />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                className="flex shrink-0 items-center justify-center text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+              >
+                <XCircleCrossedClose className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <nav className="flex-1 space-y-3 overflow-y-auto">

@@ -207,7 +207,7 @@ export function QuickSearch() {
       onMouseDown={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
       <div
         className={cn(
-          "noto-search-surface w-full max-w-[600px] overflow-hidden rounded-2xl border border-dashed border-[var(--noto-border-strong)] shadow-2xl",
+          "noto-search-surface w-full max-w-[600px] overflow-hidden rounded-2xl border border-dashed border-[var(--noto-border-strong)]",
           preferences.translucentSearch && "noto-search-translucent",
         )}
       >

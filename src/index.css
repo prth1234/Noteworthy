@@ -188,6 +188,16 @@
   box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
 }
 
+/* Floating Quick Search lives in a tight transparent window; outer CSS drop shadows
+ * clip into a hard rectangle against the window bounds. */
+html.quick .noto-search-translucent {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+html.quick[data-theme="dark"] .noto-search-translucent {
+  box-shadow: none;
+}
+
 .noto-sidebar-translucent {
   background-color: color-mix(in srgb, var(--noto-sidebar) 14%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
