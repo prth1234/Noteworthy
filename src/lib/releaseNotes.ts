@@ -49,7 +49,7 @@ export function showReleaseNotes(edition: Edition) {
           <h2 id="release-notes-title">What’s <span class="release-notes-wavy">New</span></h2>
         </div>
         <svg class="release-notes-wave" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 16 C 110 34, 235 0, 360 18 C 470 34, 540 6, 600 18 L 600 32 L 0 32 Z" fill="var(--rn-bg)" />
+          <path d="M0 14 C 125 2, 245 34, 375 16 C 485 2, 545 28, 600 18 L 600 32 L 0 32 Z" fill="var(--rn-bg)" />
         </svg>
       </header>
       <div class="release-notes-body" tabindex="0" role="region" aria-label="Changes in this release">

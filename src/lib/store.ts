@@ -36,6 +36,24 @@ import {
 } from "./syncQueue";
 
 const LS_KEY = "noto.v1";
+const SETTINGS_LS_KEY = "noto.settings.v1";
+
+function readSettingsCache(): Partial<Settings> | null {
+  try {
+    const raw = localStorage.getItem(SETTINGS_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Partial<Settings>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSettingsCache(settings: Settings): void {
+  try {
+    localStorage.setItem(SETTINGS_LS_KEY, JSON.stringify(settings));
+  } catch { /* quota or disabled storage */ }
+}
 const WEB_WELCOME_ID = "noteworthy-web-welcome";
 const web = !isTauri();
 export const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
@@ -97,7 +115,8 @@ function load(): Persisted {
       }
       return { ...n, title, body };
     });
-    const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+    const cachedSettings = !web ? readSettingsCache() : null;
+    const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings, ...(cachedSettings ?? {}) } };
     const cutoff = Date.now() - TRASH_TTL_MS;
     const beforeLen = out.notes.length;
     out.notes = out.notes.filter((n) => !n.deletedAt || n.deletedAt > cutoff);
@@ -1424,7 +1443,11 @@ export function useStore() {
   }, []);
 
   const setSettings = useCallback((s: Partial<Settings>) => {
-    patch((p) => ({ ...p, settings: { ...p.settings, ...s } }));
+    patch((p) => {
+      const settings = { ...p.settings, ...s };
+      if (!web) writeSettingsCache(settings);
+      return { ...p, settings };
+    });
   }, [patch]);
 
   const applyDataDir = useCallback(async (path: string | null) => {
@@ -1562,10 +1585,10 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
           if (Array.isArray(tb.openTabs) && current.openTabs.length === 0) openTabs = tb.openTabs;
           if (!current.activeId && tb.activeId !== undefined) activeId = tb.activeId;
         } catch { /* noop */ }
-      } else if (sr.key === "settings" && !preserveSelection) {
+      } else if (sr.key === "settings" && !preserveSelection && !readSettingsCache()) {
         try {
           const st = JSON.parse(sr.value);
-          if (st && typeof st === "object") settings = { ...DEFAULT_SETTINGS, ...current.settings, ...st };
+          if (st && typeof st === "object") settings = { ...DEFAULT_SETTINGS, ...st, ...current.settings };
         } catch { /* noop */ }
       }
     }
