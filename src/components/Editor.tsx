@@ -838,6 +838,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const [findQ, setFindQ] = useState("");
   const [replaceQ, setReplaceQ] = useState("");
   const [findIdx, setFindIdx] = useState(0);
+  const [findNavSeq, setFindNavSeq] = useState(0);
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
   const [cellSel, setCellSel] = useState<{ el: HTMLDivElement; x: number; y: number; onSync: () => void } | null>(null);
@@ -884,20 +885,41 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   // so it can't ALSO trigger block creation via a stale handler closure.
   const slashGuard = useRef(false);
 
+  type FindMatch =
+    | { kind: "text"; blockId: string; start: number; end: number }
+    | { kind: "table"; blockId: string; row: number; col: number; start: number; end: number };
+
   const findMatches = useMemo(() => {
     const q = findQ.trim().toLowerCase();
-    if (!findOpen || !q) return [] as { blockId: string; start: number; end: number }[];
-    const out: { blockId: string; start: number; end: number }[] = [];
-    for (const b of blocks) {
-      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") continue;
-      const lower = b.text.toLowerCase();
+    if (!findOpen || !q) return [] as FindMatch[];
+    const out: FindMatch[] = [];
+    const scanString = (raw: string, onHit: (start: number, end: number) => void) => {
+      const lower = raw.toLowerCase();
       let from = 0;
       while (true) {
         const at = lower.indexOf(q, from);
         if (at < 0) break;
-        out.push({ blockId: b.id, start: at, end: at + q.length });
+        onHit(at, at + q.length);
         from = at + Math.max(1, q.length);
       }
+    };
+    for (const b of blocks) {
+      if (b.type === "divider" || b.type === "image" || b.type === "bookmark") continue;
+      if (b.type === "table" && b.table) {
+        b.table.headers.forEach((cell, col) => {
+          const clean = cell.replace(/<\/?copy>/g, "");
+          scanString(clean, (start, end) => out.push({ kind: "table", blockId: b.id, row: -1, col, start, end }));
+        });
+        b.table.rows.forEach((row, r) => {
+          row.forEach((cell, col) => {
+            const clean = cell.replace(/<\/?copy>/g, "");
+            scanString(clean, (start, end) => out.push({ kind: "table", blockId: b.id, row: r, col, start, end }));
+          });
+        });
+        continue;
+      }
+      if (!b.text) continue;
+      scanString(b.text, (start, end) => out.push({ kind: "text", blockId: b.id, start, end }));
     }
     return out;
   }, [blocks, findOpen, findQ]);
@@ -905,11 +927,83 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const activeMatchIdx = findMatches.length > 0 ? ((findIdx % findMatches.length) + findMatches.length) % findMatches.length : 0;
 
   useEffect(() => {
+    type HighlightRegistry = {
+      set: (name: string, highlight: unknown) => void;
+      delete: (name: string) => void;
+    };
+    const highlights = (typeof CSS !== "undefined" ? (CSS as typeof CSS & { highlights?: HighlightRegistry }).highlights : undefined);
+    const HighlightCtor = (globalThis as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
+    const clearHighlights = () => {
+      highlights?.delete("noto-find");
+      highlights?.delete("noto-find-active");
+    };
+
+    const q = findQ.trim().toLowerCase();
+    if (!findOpen || !q || findMatches.length === 0) {
+      clearHighlights();
+      return clearHighlights;
+    }
+
     const m = findMatches[activeMatchIdx];
-    if (!m) return;
-    const el = richRefs.current.get(m.blockId) ?? refs.current.get(m.blockId);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [activeMatchIdx, findMatches]);
+    const collectRanges = (root: HTMLElement): Range[] => {
+      const ranges: Range[] = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const textNode = node as Text;
+        const val = textNode.nodeValue ?? "";
+        const lower = val.toLowerCase();
+        let from = 0;
+        while (true) {
+          const at = lower.indexOf(q, from);
+          if (at < 0) break;
+          const r = document.createRange();
+          r.setStart(textNode, at);
+          r.setEnd(textNode, at + q.length);
+          ranges.push(r);
+          from = at + Math.max(1, q.length);
+        }
+      }
+      return ranges;
+    };
+
+    const allRanges: Range[] = [];
+    let activeRange: Range | null = null;
+    const seenBlocks = new Set<string>();
+    const activeBlockOccurrence = findMatches.slice(0, activeMatchIdx).filter((x) => x.blockId === m?.blockId).length;
+
+    for (const match of findMatches) {
+      if (seenBlocks.has(match.blockId)) continue;
+      seenBlocks.add(match.blockId);
+      const blockEl = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(match.blockId)}"]`);
+      if (!blockEl) continue;
+      const blockRanges = collectRanges(blockEl);
+      for (const r of blockRanges) allRanges.push(r);
+      if (m && match.blockId === m.blockId) {
+        activeRange = blockRanges[activeBlockOccurrence] ?? blockRanges[0] ?? null;
+      }
+    }
+
+    if (highlights && HighlightCtor) {
+      if (allRanges.length > 0) highlights.set("noto-find", new HighlightCtor(...allRanges));
+      else highlights.delete("noto-find");
+      if (activeRange) highlights.set("noto-find-active", new HighlightCtor(activeRange));
+      else highlights.delete("noto-find-active");
+    }
+
+    if (activeRange) {
+      const targetEl = activeRange.startContainer.parentElement;
+      targetEl?.scrollIntoView({ block: "center", behavior: "smooth" });
+    } else if (m) {
+      const fallbackEl =
+        document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(m.blockId)}"]`) ??
+        richRefs.current.get(m.blockId) ??
+        refs.current.get(m.blockId);
+      fallbackEl?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+
+    return clearHighlights;
+  }, [activeMatchIdx, findMatches, findNavSeq, findOpen, findQ]);
 
   useEffect(() => {
     const onFindKey = (e: KeyboardEvent) => {
@@ -1013,25 +1107,52 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const replaceOne = useCallback(() => {
     if (locked || findMatches.length === 0) return;
     const m = findMatches[activeMatchIdx];
+    const q = findQ.trim();
+    const re = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
     const next = blocks.map((b) => {
       if (b.id !== m.blockId) return b;
-      const text = b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end);
-      return { ...b, text };
+      if (m.kind === "table" && b.table && re) {
+        if (m.row === -1) {
+          const headers = b.table.headers.map((h, i) => (i === m.col ? h.replace(re, () => replaceQ) : h));
+          return { ...b, table: { ...b.table, headers } };
+        }
+        const rows = b.table.rows.map((r, ri) =>
+          ri === m.row ? r.map((c, ci) => (ci === m.col ? c.replace(re, () => replaceQ) : c)) : r,
+        );
+        return { ...b, table: { ...b.table, rows } };
+      }
+      if (m.kind === "text") {
+        const text = b.text.slice(0, m.start) + replaceQ + b.text.slice(m.end);
+        return { ...b, text };
+      }
+      return b;
     });
     commit(title, next);
-    requestAnimationFrame(() => {
-      const updated = next.find((b) => b.id === m.blockId);
-      const rd = richRefs.current.get(m.blockId);
-      if (rd && updated) rd.innerHTML = renderInline(updated.text);
-    });
-  }, [locked, findMatches, activeMatchIdx, blocks, replaceQ, commit, title]);
+    if (m.kind === "text") {
+      requestAnimationFrame(() => {
+        const updated = next.find((b) => b.id === m.blockId);
+        const rd = richRefs.current.get(m.blockId);
+        if (rd && updated) rd.innerHTML = renderInline(updated.text);
+      });
+    }
+  }, [locked, findMatches, activeMatchIdx, findQ, blocks, replaceQ, commit, title]);
 
   const replaceAll = useCallback(() => {
     const q = findQ.trim();
     if (locked || !q || findMatches.length === 0) return;
     const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
     const next = blocks.map((b) => {
-      if (!b.text || b.type === "divider" || b.type === "image" || b.type === "bookmark" || b.type === "table") return b;
+      if (b.type === "divider" || b.type === "image" || b.type === "bookmark") return b;
+      if (b.type === "table" && b.table) {
+        return {
+          ...b,
+          table: {
+            headers: b.table.headers.map((h) => h.replace(re, () => replaceQ)),
+            rows: b.table.rows.map((r) => r.map((c) => c.replace(re, () => replaceQ))),
+          },
+        };
+      }
+      if (!b.text) return b;
       return { ...b, text: b.text.replace(re, () => replaceQ) };
     });
     commit(title, next);
@@ -2302,9 +2423,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
-                else if (e.key === "Enter" && findMatches.length > 0) {
+                else if ((e.key === "Enter" || e.key === "ArrowDown") && findMatches.length > 0) {
                   e.preventDefault();
-                  setFindIdx((i) => i + (e.shiftKey ? -1 : 1));
+                  setFindIdx((i) => i + (e.shiftKey && e.key === "Enter" ? -1 : 1));
+                  setFindNavSeq((n) => n + 1);
+                } else if (e.key === "ArrowUp" && findMatches.length > 0) {
+                  e.preventDefault();
+                  setFindIdx((i) => i - 1);
+                  setFindNavSeq((n) => n + 1);
                 }
               }}
               className="h-7 min-w-0 flex-1 rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
@@ -2316,7 +2442,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               type="button"
               aria-label="Previous match"
               disabled={findMatches.length === 0}
-              onClick={() => setFindIdx((i) => i - 1)}
+              onClick={() => { setFindIdx((i) => i - 1); setFindNavSeq((n) => n + 1); }}
               className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
             >
               <ArrowUp className="h-3 w-3" />
@@ -2325,7 +2451,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               type="button"
               aria-label="Next match"
               disabled={findMatches.length === 0}
-              onClick={() => setFindIdx((i) => i + 1)}
+              onClick={() => { setFindIdx((i) => i + 1); setFindNavSeq((n) => n + 1); }}
               className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
             >
               <ArrowDown className="h-3 w-3" />
@@ -2417,6 +2543,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         return (
         <div
           key={b.id}
+          data-block-id={b.id}
           data-block-idx={idx}
           className={cn(
             "group relative -mx-2 px-2 transition-colors",
