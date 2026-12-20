@@ -2766,11 +2766,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               </div>
             )}
             {b.type === "divider" && (
-              <div className="flex items-center gap-2 py-3">
-                <div className="h-px flex-1 bg-[var(--noto-border)]" />
-                <button type="button" className="rounded p-1 text-[var(--noto-text-tertiary)] opacity-0 hover:bg-[var(--noto-hover)] group-hover:opacity-100"
-                  onClick={() => turnInto(b.id, "paragraph")} title="Turn into text"><Plus className="h-3 w-3" /></button>
-                <div className="h-px flex-1 bg-[var(--noto-border)]" />
+              <div className="relative flex items-center py-3">
+                <div className="h-px w-full bg-[var(--noto-border)]" />
+                <button
+                  type="button"
+                  className="absolute left-1/2 hidden -translate-x-1/2 rounded bg-[var(--noto-bg)] p-1 text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] group-hover:inline-flex"
+                  onClick={() => turnInto(b.id, "paragraph")}
+                  title="Turn into text"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
               </div>
             )}
             {b.type === "code" && (
