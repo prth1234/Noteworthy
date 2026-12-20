@@ -22,6 +22,7 @@ import { BookmarkPill } from "./LinkPreview";
 import { RichText } from "./RichText";
 import { preserveEditorSelection, readEditorSelection } from "@/lib/editorSelection";
 import { FormatMenu } from "./FormatMenu";
+import { FindInNoteBar } from "./FindInNoteBar";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
 import { decorateUrlPaste, domainOf } from "@/lib/urls";
@@ -2401,101 +2402,24 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
     >
       {findOpen && (
-        <div
-          className="fixed right-6 top-14 z-40 w-[300px] rounded-xl border noto-border bg-[var(--noto-elevated)]/95 p-2 shadow-2xl backdrop-blur-xl"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-1.5">
-            {!locked && (
-              <button
-                type="button"
-                aria-label="Toggle replace"
-                onClick={() => setReplaceOpen((v) => !v)}
-                className="flex h-6 w-5 shrink-0 items-center justify-center rounded text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-              >
-                <ChevronDown className={cn("h-3 w-3 transition-transform", !replaceOpen && "-rotate-90")} />
-              </button>
-            )}
-            <input
-              ref={findInputRef}
-              value={findQ}
-              placeholder="Find in note…"
-              onChange={(e) => { setFindQ(e.target.value); setFindIdx(0); }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
-                else if ((e.key === "Enter" || e.key === "ArrowDown") && findMatches.length > 0) {
-                  e.preventDefault();
-                  setFindIdx((i) => i + (e.shiftKey && e.key === "Enter" ? -1 : 1));
-                  setFindNavSeq((n) => n + 1);
-                } else if (e.key === "ArrowUp" && findMatches.length > 0) {
-                  e.preventDefault();
-                  setFindIdx((i) => i - 1);
-                  setFindNavSeq((n) => n + 1);
-                }
-              }}
-              className="h-7 min-w-0 flex-1 rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
-            />
-            <span className="min-w-[34px] text-right font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
-              {findMatches.length > 0 ? `${activeMatchIdx + 1}/${findMatches.length}` : "0/0"}
-            </span>
-            <button
-              type="button"
-              aria-label="Previous match"
-              disabled={findMatches.length === 0}
-              onClick={() => { setFindIdx((i) => i - 1); setFindNavSeq((n) => n + 1); }}
-              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
-            >
-              <ArrowUp className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next match"
-              disabled={findMatches.length === 0}
-              onClick={() => { setFindIdx((i) => i + 1); setFindNavSeq((n) => n + 1); }}
-              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] disabled:opacity-35"
-            >
-              <ArrowDown className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              aria-label="Close find"
-              onClick={() => setFindOpen(false)}
-              className="flex h-6 w-6 items-center justify-center rounded text-[var(--noto-text-tertiary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-            >
-              <span className="text-xs leading-none">×</span>
-            </button>
-          </div>
-          {replaceOpen && !locked && (
-            <div className="mt-1.5 flex items-center gap-1.5 pl-6">
-              <input
-                value={replaceQ}
-                placeholder="Replace…"
-                onChange={(e) => setReplaceQ(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); }
-                  else if (e.key === "Enter") { e.preventDefault(); replaceOne(); }
-                }}
-                className="h-7 min-w-0 flex-1 rounded-md border noto-border bg-[var(--noto-bg)] px-2 text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
-              />
-              <button
-                type="button"
-                disabled={findMatches.length === 0}
-                onClick={replaceOne}
-                className="h-7 rounded-md border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] disabled:opacity-35"
-              >
-                Replace
-              </button>
-              <button
-                type="button"
-                disabled={findMatches.length === 0}
-                onClick={replaceAll}
-                className="h-7 rounded-md border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] disabled:opacity-35"
-              >
-                All
-              </button>
-            </div>
-          )}
-        </div>
+        <FindInNoteBar
+          inputRef={findInputRef}
+          query={findQ}
+          replaceQuery={replaceQ}
+          matchCount={findMatches.length}
+          activeIndex={activeMatchIdx}
+          locked={locked}
+          replaceOpen={replaceOpen}
+          translucent={settings.translucentSearch}
+          onQueryChange={(v) => { setFindQ(v); setFindIdx(0); }}
+          onReplaceQueryChange={setReplaceQ}
+          onToggleReplace={() => setReplaceOpen((v) => !v)}
+          onPrev={() => { setFindIdx((i) => i - 1); setFindNavSeq((n) => n + 1); }}
+          onNext={() => { setFindIdx((i) => i + 1); setFindNavSeq((n) => n + 1); }}
+          onReplaceOne={replaceOne}
+          onReplaceAll={replaceAll}
+          onClose={() => setFindOpen(false)}
+        />
       )}
       <input
         ref={titleRef}
