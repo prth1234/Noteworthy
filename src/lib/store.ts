@@ -1541,7 +1541,7 @@ async function loadFromSqlite(current: Persisted, preserveSelection = false): Pr
       id: string; title: string; body_md: string; tags: string;
       favorite: number; pinned?: number; wide?: number | null; locked?: number; folder_id: string | null; parent_id?: string | null; icon?: string | null;
       created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, folder_id, parent_id, icon, created_at, updated_at, deleted_at FROM notes");
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, folder_id, parent_id, icon, created_at, updated_at, deleted_at FROM notes ORDER BY updated_at DESC");
     if (rows.length === 0) return null;
     const cutoff = Date.now() - TRASH_TTL_MS;
     const prevById = new Map(current.notes.map((n) => [n.id, n]));

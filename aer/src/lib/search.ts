@@ -82,6 +82,9 @@ export function scoreNoteSearch(note: SearchableNote, rawQuery: string): SearchH
   const allTermsCombined =
     terms.length > 1 && terms.every((t) => titleLow.includes(t) || tagLow.includes(t) || bodyLow.includes(t));
 
+  const titleCompact = titleLow.replace(/[^a-z0-9]+/g, "");
+  const qCompact = q.replace(/[^a-z0-9]+/g, "");
+
   if (tier < 0) {
     if (bodyExactIdx >= 0) {
       const before = bodyExactIdx === 0 ? " " : bodyLow[bodyExactIdx - 1];
@@ -91,6 +94,9 @@ export function scoreNoteSearch(note: SearchableNote, rawQuery: string): SearchH
       sub = Math.min(999, bodyExactIdx);
     } else if (allTermsCombined) {
       tier = 80;
+    } else if (qCompact.length >= 2 && titleCompact.includes(qCompact)) {
+      tier = 85;
+      sub = titleCompact.indexOf(qCompact);
     } else if (tightTitleFuzzy(titleLow, q)) {
       tier = 90;
       sub = titleLow.length;

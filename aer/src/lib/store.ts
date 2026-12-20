@@ -116,7 +116,7 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
     const rows = await db.select<{
       id: string; title: string; body_md: string; tags: string;
       favorite: number; pinned?: number; wide?: number | null; locked?: number; parent_id?: string | null; icon?: string | null; created_at: number; updated_at: number; deleted_at?: number | null;
-    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, parent_id, icon, created_at, updated_at, deleted_at FROM notes");
+    }[]>("SELECT id, title, body_md, tags, favorite, pinned, wide, locked, parent_id, icon, created_at, updated_at, deleted_at FROM notes ORDER BY updated_at DESC");
     if (rows.length === 0) return null;
 
     const cutoff = Date.now() - TRASH_TTL_MS;

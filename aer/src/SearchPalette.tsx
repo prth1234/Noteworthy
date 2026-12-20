@@ -12,12 +12,15 @@ const resultNote = ({ id, title, tags, updatedAt }: Note): ResultNote => ({ id, 
 export function searchNotes(notes: Note[], tags: Tag[], query: string): SearchResult[] {
   const raw = query.trim();
   if (!raw) {
-    return notes.slice(0, 12).map((n) => ({
-      note: resultNote(n),
-      snippet: "",
-      matchTerm: "",
-      score: 0,
-    }));
+    return [...notes]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 12)
+      .map((n) => ({
+        note: resultNote(n),
+        snippet: "",
+        matchTerm: "",
+        score: 0,
+      }));
   }
   const out: SearchResult[] = [];
   for (const n of notes) {

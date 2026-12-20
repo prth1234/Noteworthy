@@ -373,6 +373,10 @@ eq("shortcuts-all", SHORTCUTS.length >= 15, true);
     .filter((x) => x.hit)
     .sort((a, b) => a.hit!.score - b.hit!.score);
   eq("search-title-prefix-top", titlePrefixHits[0]?.id, "e");
+
+  const agNote = { id: "ag", title: "Antigravity Settings", bodyText: "Make voice -> Cmd + D", tagNames: [], updatedAt: 999 };
+  eq("search-compact-hyphen", scoreNoteSearch(agNote, "anti-gravity") !== null, true);
+  eq("search-compact-hyphen-full", scoreNoteSearch(agNote, "anti-gravity settings") !== null, true);
 }
 
 // 16. Multi-section Markdown with multiple headings, dividers, and tables

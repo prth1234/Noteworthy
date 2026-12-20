@@ -25,7 +25,12 @@ function blockSearchText(b: Block): string {
 
 export function searchNotes(notes: Note[], tags: Tag[], value: string): NoteSearchResult[] {
   const query = value.trim();
-  if (!query) return notes.slice(0, 8).map((n) => ({ note: searchResultNote(n), score: 0, snippet: "" }));
+  if (!query) {
+    return [...notes]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 8)
+      .map((n) => ({ note: searchResultNote(n), score: 0, snippet: "" }));
+  }
   const out: NoteSearchResult[] = [];
   for (const n of notes) {
     const tagNames = (n.tags ?? []).map((t) => tagDisplayName(t, tags));

@@ -271,6 +271,10 @@ export default function App() {
     });
   }, [applyShortcut, settings.globalShortcut, settings.globalShortcutEnabled]);
 
+  useEffect(() => {
+    if (activeModal === "search") window.dispatchEvent(new Event("noto:flush-editor"));
+  }, [activeModal]);
+
   useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
 
   const quickPrefsPayload = useMemo(() => ({
