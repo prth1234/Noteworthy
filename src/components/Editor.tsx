@@ -1485,6 +1485,53 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   }, [focusBlock, push, title]);
 
   useEffect(() => {
+    if (!blockMenuFor || locked) return;
+    const onBlockMenuKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.altKey) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      const idx = blocks.findIndex((x) => x.id === blockMenuFor);
+      if (idx < 0) return;
+      const cur = blocks[idx];
+      if (!mod && !e.shiftKey) {
+        if (k === "d") {
+          e.preventDefault(); e.stopPropagation();
+          insertAfter(cur.id, () => ({ ...emptyBlock(cur.type), text: cur.text, table: cur.table, url: cur.url }));
+          setBlockMenuFor(null);
+          return;
+        }
+        if (k === "u") {
+          e.preventDefault(); e.stopPropagation();
+          if (idx > 0) {
+            const next = [...blocks];
+            [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+            commit(title, next);
+          }
+          setBlockMenuFor(null);
+          return;
+        }
+        if (k === "j") {
+          e.preventDefault(); e.stopPropagation();
+          if (idx < blocks.length - 1) {
+            const next = [...blocks];
+            [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+            commit(title, next);
+          }
+          setBlockMenuFor(null);
+          return;
+        }
+      }
+      if ((e.key === "Backspace" || e.key === "Delete") && !e.shiftKey) {
+        e.preventDefault(); e.stopPropagation();
+        deleteBlock(cur.id);
+        setBlockMenuFor(null);
+      }
+    };
+    window.addEventListener("keydown", onBlockMenuKey, true);
+    return () => window.removeEventListener("keydown", onBlockMenuKey, true);
+  }, [blockMenuFor, blocks, commit, deleteBlock, insertAfter, locked, title]);
+
+  useEffect(() => {
     const onDeleteBlock = (e: Event) => {
       if (locked) return;
       const id = (e as CustomEvent<{ blockId?: string }>).detail?.blockId;
@@ -2497,7 +2544,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
-            <Menu onOpen={() => setBlockMenuFor(b.id)} onClose={() => setBlockMenuFor((c) => (c === b.id ? null : c))}>
+            <Menu forceOpen={blockMenuFor === b.id} onOpen={() => setBlockMenuFor(b.id)} onClose={() => setBlockMenuFor((c) => (c === b.id ? null : c))}>
               <Menu.Trigger>
                 <button
                   type="button"
@@ -2539,7 +2586,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   );
                 })()}
                 <Menu.Item onSelect={() => insertAfter(b.id, () => ({ ...emptyBlock(b.type), text: b.text, table: b.table, url: b.url }))}>
-                  <span className="flex items-center gap-2"><Copy className="h-3.5 w-3.5" /> Duplicate</span>
+                  <span className="flex w-full items-center gap-2"><Copy className="h-3.5 w-3.5 shrink-0" /><span className="flex-1">Duplicate</span><span className="text-[10px] text-[var(--noto-text-tertiary)]">D</span></span>
                 </Menu.Item>
                 {b.type === "image" && b.url && (
                   <>
@@ -2599,7 +2646,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     commit(title, next);
                   }
                 }}>
-                  <span className="flex items-center gap-2"><ArrowUp className="h-3.5 w-3.5" /> Move up</span>
+                  <span className="flex w-full items-center gap-2"><ArrowUp className="h-3.5 w-3.5 shrink-0" /><span className="flex-1">Move up</span><span className="text-[10px] text-[var(--noto-text-tertiary)]">U</span></span>
                 </Menu.Item>
                 <Menu.Item onSelect={() => {
                   const i = blocks.findIndex((x) => x.id === b.id);
@@ -2609,11 +2656,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     commit(title, next);
                   }
                 }}>
-                  <span className="flex items-center gap-2"><ArrowDown className="h-3.5 w-3.5" /> Move down</span>
+                  <span className="flex w-full items-center gap-2"><ArrowDown className="h-3.5 w-3.5 shrink-0" /><span className="flex-1">Move down</span><span className="text-[10px] text-[var(--noto-text-tertiary)]">J</span></span>
                 </Menu.Item>
                 <Menu.Separator />
                 <Menu.Item className="text-red-500" onSelect={() => deleteBlock(b.id)}>
-                  <span className="flex items-center gap-2"><Trash className="h-3.5 w-3.5" /> Delete</span>
+                  <span className="flex w-full items-center gap-2"><Trash className="h-3.5 w-3.5 shrink-0" /><span className="flex-1">Delete</span><span className="text-[10px] opacity-70">⌫</span></span>
                 </Menu.Item>
               </Menu.Content>
             </Menu>
@@ -2740,7 +2787,19 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             )}
             {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
             {b.type === "bookmark" && (
-              <BookmarkPill block={b} fallbackIcon={settings.linkIcon} onPatch={(p) => patchBlock(b.id, p)} />
+              <BookmarkPill
+                block={b}
+                fallbackIcon={settings.linkIcon}
+                onPatch={(p) => patchBlock(b.id, p)}
+                onInsertAfter={locked ? undefined : () => {
+                  const next = blocks[idx + 1];
+                  if (next && next.type === "paragraph" && !next.text.trim()) {
+                    focusBlock(next.id, "start");
+                  } else {
+                    insertAfter(b.id, () => emptyBlock());
+                  }
+                }}
+              />
             )}
             {b.type === "image" && (
               b.url ? (

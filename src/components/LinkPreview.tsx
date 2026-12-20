@@ -80,7 +80,14 @@ export function useUnfurl(url: string | undefined): Unfurled | null {
 }
 
 /** Clean ChatGPT-style resource link row with live page title. */
-export function BookmarkPill({ block, fallbackIcon, onPatch }: { block: Block; fallbackIcon?: string; onPatch: (p: Partial<Block>) => void }) {
+export function BookmarkPill({
+  block, fallbackIcon, onPatch, onInsertAfter,
+}: {
+  block: Block;
+  fallbackIcon?: string;
+  onPatch: (p: Partial<Block>) => void;
+  onInsertAfter?: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const url = block.url ?? "";
   const meta = useUnfurl(url);
@@ -135,7 +142,12 @@ export function BookmarkPill({ block, fallbackIcon, onPatch }: { block: Block; f
   }
 
   return (
-    <div className="group/bm flex items-center gap-1.5 py-0">
+    <div
+      className={cn("group/bm flex items-center gap-1.5 py-0", onInsertAfter && "cursor-text")}
+      onClick={(e) => {
+        if (onInsertAfter && e.target === e.currentTarget) onInsertAfter();
+      }}
+    >
       <button
         type="button"
         onClick={() => url && void openExternal(url)}
@@ -159,11 +171,21 @@ export function BookmarkPill({ block, fallbackIcon, onPatch }: { block: Block; f
           </span>
         )}
       </button>
-      <div className="opacity-0 transition-opacity group-hover/bm:opacity-100">
+      <div className="shrink-0 opacity-0 transition-opacity group-hover/bm:opacity-100">
         <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform onClick={() => setEditing(true)} aria-label="Edit link">
           <EditPencil className="h-3 w-3" />
         </Button>
       </div>
+      {onInsertAfter && (
+        <span
+          aria-hidden="true"
+          className="min-w-[20px] flex-1 self-stretch cursor-text"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInsertAfter();
+          }}
+        />
+      )}
     </div>
   );
 }
