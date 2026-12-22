@@ -484,8 +484,13 @@ export default function App() {
   const sidebarFocusedRef = useRef(false);
 
   useEffect(() => {
-    if (store.syncError && (desktop || online)) {
+    if (!store.syncError) {
+      toast.dismiss("drive-sync-error");
+      return;
+    }
+    if (desktop || online) {
       const missingPermission = /\(403\)/.test(store.syncError);
+      const persistent = missingPermission || needsGoogleReconnect;
       toast.error(
         missingPermission
           ? "Google Drive permissions are missing. Sign out and sign in again, and check both Google Drive access boxes."
@@ -493,7 +498,9 @@ export default function App() {
             ? "Reconnect Google Drive to resume sync."
             : `Google Drive sync failed: ${store.syncError}`,
         {
-          action: missingPermission || needsGoogleReconnect
+          id: "drive-sync-error",
+          duration: persistent ? Infinity : 8000,
+          action: persistent
             ? { label: missingPermission ? "Open Data" : "Reconnect", onClick: openDataSettings }
             : { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
         },
