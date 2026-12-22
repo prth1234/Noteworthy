@@ -269,7 +269,7 @@ export function useStore() {
     return () => { alive = false; window.removeEventListener("focus", onFocus); };
   }, []);
 
-  const hideLocalUntilDrive = !web && (!authLoaded || (!!auth?.accessToken && !driveLoaded));
+  const hideLocalUntilDrive = !web && (!authLoaded || (!!auth?.accessToken && !driveLoaded && syncStatus !== "error"));
 
   const notes: Note[] = useMemo(
     () =>
