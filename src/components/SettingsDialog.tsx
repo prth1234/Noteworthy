@@ -991,7 +991,7 @@ export function SettingsDialog(p: Props) {
                 >
                   <div className="flex items-center gap-2">
                     <kbd className="rounded-md border noto-border px-2 py-0.5 text-[11px] font-medium text-[var(--noto-text)]">
-                      {recording ? "Listening…" : displayedShortcut}
+                      {recording ? "Press keys…" : displayedShortcut}
                     </kbd>
                     <Button color="secondary" variant="soft" size="xs" pill={false} onClick={() => setRecording((r) => !r)}>
                       {recording ? "Cancel" : "Change"}
