@@ -259,19 +259,33 @@ pub async fn google_oauth_listen(
 
         let mut code: Option<String> = None;
         let mut err: Option<String> = None;
+        let mut scope: Option<String> = None;
         for pair in query.split('&') {
             if let Some((k, v)) = pair.split_once('=') {
                 if k == "code" {
                     code = Some(percent_decode(v));
                 } else if k == "error" {
                     err = Some(percent_decode(v));
+                } else if k == "scope" {
+                    scope = Some(percent_decode(v));
                 }
             }
         }
 
-        let ok = code.is_some() && err.is_none();
+        const REQUIRED_SCOPES: [&str; 2] = [
+            "https://www.googleapis.com/auth/drive.appdata",
+            "https://www.googleapis.com/auth/drive.file",
+        ];
+        let missing_drive_scopes = scope.as_deref().is_some_and(|s| {
+            let granted: Vec<&str> = s.split_whitespace().collect();
+            !REQUIRED_SCOPES.iter().all(|req| granted.contains(req))
+        });
+
+        let ok = code.is_some() && err.is_none() && !missing_drive_scopes;
         let body = if ok {
             r##"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noteworthy</title><style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;overflow:hidden}body{display:grid;place-items:center;position:relative}.dots{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(59,130,246,.35) 1px,transparent 1px);background-size:6px 6px;-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%);mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%)}.glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 55% 45% at 50% 55%,rgba(29,78,216,.22),transparent 70%)}.wrap{position:relative;z-index:1;text-align:center;padding:0 24px}.msg{margin:0;font-size:16px;font-weight:500;letter-spacing:-.01em;color:rgba(255,255,255,.92)}</style></head><body><div class="dots"></div><div class="glow"></div><div class="wrap"><p class="msg">You can close this tab and return to the app.</p></div><script>try{history.replaceState(null,"","/callback")}catch{}</script></body></html>"##
+        } else if missing_drive_scopes {
+            r##"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noteworthy</title><style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;overflow:hidden}body{display:grid;place-items:center;position:relative}.dots{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(245,158,11,.28) 1px,transparent 1px);background-size:6px 6px;-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%);mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%)}.wrap{position:relative;z-index:1;text-align:center;padding:0 24px;max-width:440px}.msg{margin:0;font-size:16px;font-weight:500;letter-spacing:-.01em;color:rgba(255,255,255,.94)}.sub{margin:10px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.6)}</style></head><body><div class="dots"></div><div class="wrap"><p class="msg">Google Drive access wasn&rsquo;t granted.</p><p class="sub">Return to the app, sign in again, and check both Google Drive permission boxes so your notes can sync.</p></div><script>try{history.replaceState(null,"","/callback")}catch{}</script></body></html>"##
         } else {
             r##"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noteworthy</title><style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;overflow:hidden}body{display:grid;place-items:center;position:relative}.dots{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:6px 6px;-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%);mask-image:radial-gradient(ellipse 70% 65% at 50% 85%,#000 10%,transparent 80%)}.wrap{position:relative;z-index:1;text-align:center;padding:0 24px}.msg{margin:0;font-size:16px;font-weight:500;letter-spacing:-.01em;color:rgba(255,255,255,.9)}.sub{margin:10px 0 0;font-size:13px;color:rgba(255,255,255,.45)}</style></head><body><div class="dots"></div><div class="wrap"><p class="msg">Sign-in cancelled.</p><p class="sub">Return to the app and try again.</p></div><script>try{history.replaceState(null,"","/callback")}catch{}</script></body></html>"##
         };
@@ -285,6 +299,9 @@ pub async fn google_oauth_listen(
 
         if let Some(e) = err {
             return Err(format!("Google sign-in failed: {}", e));
+        }
+        if missing_drive_scopes {
+            return Err("Google Drive access was not granted. Please sign in again and check both Google Drive permission boxes so your notes can sync.".to_string());
         }
         code.ok_or_else(|| "Missing authorization code".to_string())
     })

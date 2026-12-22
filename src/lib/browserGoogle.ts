@@ -104,7 +104,7 @@ export async function requestBrowserGoogleAuth(clientId: string, scopes: string[
     throw new Error(response.error_description || "Google did not grant access. Try connecting again.");
   }
   if (!oauth.hasGrantedAllScopes(response, ...scopes)) {
-    throw new Error("Allow Google Drive and profile access to sync your notes.");
+    throw new Error("Google Drive access was not granted. Please sign in again and check both Google Drive permission boxes so your notes can sync.");
   }
   const infoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
     headers: { Authorization: `Bearer ${response.access_token}` },

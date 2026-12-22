@@ -162,11 +162,18 @@ export async function signInWithGoogle(clientId: string, clientSecret?: string):
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
+    scope?: string;
     error?: string;
     error_description?: string;
   };
   if (!tokenRes.ok || !tokenData.access_token) {
     throw new Error(tokenData.error_description || tokenData.error || "Token exchange failed");
+  }
+  if (tokenData.scope) {
+    const granted = new Set(tokenData.scope.split(/\s+/).filter(Boolean));
+    if (!granted.has("https://www.googleapis.com/auth/drive.appdata") || !granted.has("https://www.googleapis.com/auth/drive.file")) {
+      throw new Error("Google Drive access was not granted. Please sign in again and check both Google Drive permission boxes so your notes can sync.");
+    }
   }
 
   let email = "Google Account";

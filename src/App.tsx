@@ -485,11 +485,19 @@ export default function App() {
 
   useEffect(() => {
     if (store.syncError && (desktop || online)) {
-      toast.error(needsGoogleReconnect ? "Reconnect Google Drive to resume sync." : `Google Drive sync failed: ${store.syncError}`, {
-        action: needsGoogleReconnect
-          ? { label: "Reconnect", onClick: openDataSettings }
-          : { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
-      });
+      const missingPermission = /\(403\)/.test(store.syncError);
+      toast.error(
+        missingPermission
+          ? "Google Drive permissions are missing. Sign out and sign in again, and check both Google Drive access boxes."
+          : needsGoogleReconnect
+            ? "Reconnect Google Drive to resume sync."
+            : `Google Drive sync failed: ${store.syncError}`,
+        {
+          action: missingPermission || needsGoogleReconnect
+            ? { label: missingPermission ? "Open Data" : "Reconnect", onClick: openDataSettings }
+            : { label: "Retry", onClick: () => { void store.syncDriveNow(); } },
+        },
+      );
     }
   }, [store.syncError, store.syncDriveNow, online, needsGoogleReconnect]);
 
