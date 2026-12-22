@@ -1,5 +1,6 @@
 use std::fs::{File, TryLockError};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::MenuItem;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, WebviewWindow};
@@ -10,6 +11,8 @@ const FALLBACK_SHORTCUT: &str = "Cmd+Shift+H";
 
 #[derive(Default)]
 struct RegisteredShortcut(Mutex<Option<ActiveShortcut>>);
+
+struct GlobalShortcutToggle(AtomicBool);
 
 struct ActiveShortcut {
     key: Shortcut,
@@ -28,7 +31,16 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
                     }
                     let _ = app.emit_to(EventTarget::webview_window("main"), "noto:quick-open", ());
                 } else {
-                    show_quick(app);
+                    let toggle = app
+                        .try_state::<GlobalShortcutToggle>()
+                        .is_some_and(|s| s.0.load(Ordering::Relaxed));
+                    let quick_visible = window(app, "quick")
+                        .is_ok_and(|q| q.is_visible().unwrap_or(false));
+                    if toggle && quick_visible {
+                        hide_quick(app);
+                    } else {
+                        show_quick(app);
+                    }
                 }
             }
         })
@@ -77,6 +89,12 @@ fn show_quick(app: &AppHandle) {
     })();
     if let Err(err) = result {
         eprintln!("Could not show quick search: {err}");
+    }
+}
+
+fn hide_quick(app: &AppHandle) {
+    if let Ok(quick) = window(app, "quick") {
+        let _ = quick.hide();
     }
 }
 
@@ -228,10 +246,18 @@ pub fn set_global_shortcut(
     update_shortcut(&app, &accelerator, allow_fallback.unwrap_or(false))
 }
 
+#[tauri::command]
+pub fn set_global_shortcut_toggle(app: AppHandle, enabled: bool) {
+    if let Some(state) = app.try_state::<GlobalShortcutToggle>() {
+        state.0.store(enabled, Ordering::Relaxed);
+    }
+}
+
 struct SearchMenuItem(MenuItem<tauri::Wry>);
 
 pub fn setup(app: &AppHandle, fixed_shortcut: bool) -> tauri::Result<()> {
     app.manage(RegisteredShortcut::default());
+    app.manage(GlobalShortcutToggle(AtomicBool::new(true)));
     #[cfg(target_os = "macos")]
     menu_bar::install(app)?;
     if fixed_shortcut {

@@ -275,7 +275,19 @@ export default function App() {
     if (activeModal === "search") window.dispatchEvent(new Event("noto:flush-editor"));
   }, [activeModal]);
 
-  useEffect(() => listenWorkspace("noto:quick-open", () => setActiveModal("search")), []);
+  const quickToggleRef = useRef(settings.globalShortcutToggle ?? true);
+  quickToggleRef.current = settings.globalShortcutToggle ?? true;
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("set_global_shortcut_toggle", { enabled: settings.globalShortcutToggle ?? true }),
+    ).catch(console.error);
+  }, [settings.globalShortcutToggle]);
+
+  useEffect(() => listenWorkspace("noto:quick-open", () => {
+    setActiveModal((m) => (quickToggleRef.current && m === "search" ? null : "search"));
+  }), []);
 
   const quickPrefsPayload = useMemo(() => ({
     preferences: pickQuickPreferences(settings),

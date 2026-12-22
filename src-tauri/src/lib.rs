@@ -448,6 +448,7 @@ pub fn run() {
             desktop::quick_action,
             desktop::background_window,
             desktop::set_global_shortcut,
+            desktop::set_global_shortcut_toggle,
             unfurl_url,
             google_auth::google_auth_read,
             google_auth::google_auth_write,

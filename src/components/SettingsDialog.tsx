@@ -999,6 +999,17 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row
+                  label="Press shortcut again to close"
+                  description="Toggle quick search closed when pressing the global hotkey while it's already open."
+                >
+                  <Switch
+                    checked={s.globalShortcutToggle ?? true}
+                    disabled={!s.globalShortcutEnabled}
+                    onCheckedChange={(v) => p.onChange({ globalShortcutToggle: v })}
+                  />
+                </Row>
+
                 </>}
 
                 {SHORTCUTS.filter((key) => desktop || !desktopShortcutIds.has(key.id)).map((k) => (

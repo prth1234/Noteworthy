@@ -105,6 +105,7 @@ export interface Settings {
   darkTheme: string;
   globalShortcut: string;
   globalShortcutEnabled: boolean;
+  globalShortcutToggle?: boolean;
   /** Selection / multi-block highlight customization. */
   selectionColor: string;
   selectionOpacity: number;
@@ -149,6 +150,7 @@ export const DEFAULT_SETTINGS: Settings = {
   darkTheme: "dark-graphite",
   globalShortcut: "Cmd+H",
   globalShortcutEnabled: true,
+  globalShortcutToggle: true,
   selectionColor: "default",
   selectionOpacity: 14,
   selectionRadius: "md",
