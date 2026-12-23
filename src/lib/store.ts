@@ -469,18 +469,15 @@ export function useStore() {
         if (e.op === "index") uploadedIds.add(e.noteId);
       }
 
-      // Merge remote index with local state so another device's notes are never omitted.
+      // Merge remote index with only the entries uploaded in this push so a
+      // stale local snapshot can never overwrite a newer remote index entry.
       const mergedMap = new Map<string, DriveIndexEntry>();
       for (const r of remoteIdx.notes) {
         if (syncQueueRef.current.get(r.id)?.op === "delete" || pendingDbDeletes.has(r.id)) continue;
         mergedMap.set(r.id, r);
       }
-      if (web) {
-        for (const [id, entry] of uploadedEntries) mergedMap.set(id, entry);
-      } else {
-        for (const n of stateRef.current.notes) {
-          if (uploadedIds.has(n.id) || !syncQueueRef.current.has(n.id)) mergedMap.set(n.id, toDriveEntry(n));
-        }
+      for (const [id, entry] of uploadedEntries) {
+        mergedMap.set(id, entry);
       }
 
       const nextIndex: DriveIndex = {
@@ -557,7 +554,10 @@ export function useStore() {
       const remote = await pullDriveNote(token, noteId, knownFileId);
       if (remote) {
         const curLocal = stateRef.current.notes.find((n) => n.id === noteId);
-        if (syncQueueRef.current.has(noteId) || (curLocal && curLocal.updatedAt > startUpdatedAt)) {
+        if (
+          syncQueueRef.current.has(noteId) ||
+          (curLocal && !curLocal.pendingRemote && curLocal.updatedAt > Math.max(startUpdatedAt, remote.updatedAt))
+        ) {
           return;
         }
         baseSyncedUpdatedAtRef.current.set(noteId, remote.updatedAt);
@@ -870,45 +870,6 @@ export function useStore() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [flushBrowser, pushDirtyNotes, syncDriveNow]);
-
-  useEffect(() => {
-    const flushForSuspend = () => {
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current);
-        saveTimer.current = null;
-      }
-      try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
-      writeSyncQueueLocal(syncQueueRef.current);
-      if (isTauri()) void mirrorToSqlite(stateRef.current);
-      if (syncQueueRef.current.size > 0 && authRef.current?.accessToken && !pushingRef.current) {
-        void pushDirtyNotes();
-      }
-    };
-    const handleResume = () => {
-      if (!authRef.current?.accessToken) return;
-      if (syncQueueRef.current.size > 0) {
-        void pushDirtyNotes().then((ok) => {
-          if (ok) void syncDriveNow();
-        });
-      } else {
-        void syncDriveNow();
-      }
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flushForSuspend();
-      else if (document.visibilityState === "visible") handleResume();
-    };
-    window.addEventListener("pagehide", flushForSuspend);
-    window.addEventListener("pageshow", handleResume);
-    window.addEventListener("online", handleResume);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      window.removeEventListener("pagehide", flushForSuspend);
-      window.removeEventListener("pageshow", handleResume);
-      window.removeEventListener("online", handleResume);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [pushDirtyNotes, syncDriveNow]);
 
   useEffect(() => {
     let alive = true;

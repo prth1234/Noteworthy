@@ -343,6 +343,7 @@ export function useStore() {
         return { ...toDriveEntry(note), icon: icon === undefined ? note.icon : icon };
       };
       const uploadedIds = new Set<string>();
+      const uploadedEntries = new Map<string, DriveIndexEntry>();
 
       const uploadNote = async (entry: SyncQueueEntry) => {
         const knownId = noteFileIdMapRef.current.get(entry.noteId) ?? null;
@@ -355,7 +356,8 @@ export function useStore() {
         }
         const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
         if (!n) return;
-        const payload = { ...entryWithIcon(n), body: n.body ?? "" };
+        const driveEntry = entryWithIcon(n);
+        const payload = { ...driveEntry, body: n.body ?? "" };
         let savedFileId: string;
         try {
           savedFileId = await pushDriveNote(token, payload, knownId);
@@ -366,6 +368,7 @@ export function useStore() {
         }
         noteFileIdMapRef.current.set(n.id, savedFileId);
         uploadedIds.add(entry.noteId);
+        uploadedEntries.set(n.id, driveEntry);
         baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
       };
 
@@ -385,15 +388,15 @@ export function useStore() {
         if (e.op === "index") uploadedIds.add(e.noteId);
       }
 
+      // Merge remote index with only the entries uploaded in this push so a
+      // stale local snapshot can never overwrite a newer remote index entry.
       const mergedMap = new Map<string, DriveIndexEntry>();
       for (const r of remoteIdx.notes) {
         if (syncQueueRef.current.get(r.id)?.op === "delete" || pendingDbDeletes.has(r.id)) continue;
         mergedMap.set(r.id, r);
       }
-      for (const n of stateRef.current.notes) {
-        if (uploadedIds.has(n.id) || !syncQueueRef.current.has(n.id)) {
-          mergedMap.set(n.id, entryWithIcon(n));
-        }
+      for (const [id, driveEntry] of uploadedEntries) {
+        mergedMap.set(id, driveEntry);
       }
 
       const nextIndex: DriveIndex = {
@@ -460,7 +463,10 @@ export function useStore() {
       const remote = await pullDriveNote(token, noteId, knownFileId);
       if (remote) {
         const curLocal = stateRef.current.notes.find((n) => n.id === noteId);
-        if (syncQueueRef.current.has(noteId) || (curLocal && curLocal.updatedAt > startUpdatedAt)) {
+        if (
+          syncQueueRef.current.has(noteId) ||
+          (curLocal && !curLocal.pendingRemote && curLocal.updatedAt > Math.max(startUpdatedAt, remote.updatedAt))
+        ) {
           return;
         }
         baseSyncedUpdatedAtRef.current.set(noteId, remote.updatedAt);
