@@ -7,9 +7,10 @@ import type { QuickSearchReply } from "./QuickSearch";
 import { useUpdater } from "./lib/updater";
 import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
+import type { NoteSort } from "../../src/lib/types";
 import {
   IconCheck, IconChevron, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
-  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSpinner, IconTag, IconTrash,
+  IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSort, IconSpinner, IconTag, IconTrash,
 } from "./icons";
 import { showReleaseNotes } from "../../src/lib/releaseNotes";
 import "../../src/components/ReleaseNotes.css";
@@ -97,7 +98,14 @@ export function App() {
   });
   const [filter, setFilter] = useState<"all" | "favs" | string>("all");
   const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
-  const [recentsMenu, setRecentsMenu] = useState<{ x: number; y: number } | null>(null);
+  const [noteSort, setNoteSort] = useState<NoteSort>(() => {
+    try {
+      const saved = localStorage.getItem("noto.lite.noteSort");
+      if (saved === "created-asc" || saved === "updated-desc" || saved === "title-asc") return saved;
+    } catch { /* Use the default when storage is unavailable. */ }
+    return "created-desc";
+  });
+  const [recentsMenu, setRecentsMenu] = useState<{ x: number; y: number; kind: "filter" | "sort" } | null>(null);
   const [newTagOpen, setNewTagOpen] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [palette, setPalette] = useState(false);
@@ -131,8 +139,18 @@ export function App() {
       if (recentsFilter === "child") return !!n.parentId;
       return true;
     });
-    return [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
-  }, [store.notes, filter, recentsFilter]);
+    const sorted = [...filtered].sort((a, b) => {
+      if (noteSort === "created-asc") return a.createdAt - b.createdAt;
+      if (noteSort === "updated-desc") return b.updatedAt - a.updatedAt;
+      if (noteSort === "title-asc") return (a.title.trim() || "Untitled").localeCompare(b.title.trim() || "Untitled");
+      return b.createdAt - a.createdAt;
+    });
+    return sorted.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  }, [store.notes, filter, recentsFilter, noteSort]);
+
+  useEffect(() => {
+    try { localStorage.setItem("noto.lite.noteSort", noteSort); } catch { /* The current selection still applies. */ }
+  }, [noteSort]);
 
   const deleteVisibleNote = (id: string) => {
     const index = visibleNotes.findIndex((note) => note.id === id);
@@ -617,49 +635,84 @@ export function App() {
           ) : filter !== "all" ? (
             <button type="button" style={{ fontSize: 11, color: "var(--text-2)" }} onClick={() => setFilter("all")}>All</button>
           ) : (
-            <button
-              type="button"
-              aria-label="Filter Recents"
-              title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                const r = e.currentTarget.getBoundingClientRect();
-                setRecentsMenu((cur) => cur ? null : { x: Math.max(8, Math.min(r.right - 160, window.innerWidth - 172)), y: r.bottom + 4 });
-              }}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: 18, height: 18, borderRadius: 4,
-                color: recentsFilter !== "top" ? "var(--text)" : "var(--text-3)",
-              }}
-            >
-              <IconFilter size={12} />
-            </button>
+            <div style={{ display: "flex", gap: 2 }}>
+              {(["filter", "sort"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-label={kind === "filter" ? "Filter Recents" : "Sort Recents"}
+                  title={kind === "filter"
+                    ? (recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes")
+                    : "Sort Recents"}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const width = kind === "sort" ? 190 : 164;
+                    setRecentsMenu((cur) => cur?.kind === kind ? null : {
+                      kind,
+                      x: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)),
+                      y: r.bottom + 4,
+                    });
+                  }}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    width: 18, height: 18, borderRadius: 4,
+                    color: kind === "filter"
+                      ? (recentsFilter !== "top" ? "var(--text)" : "var(--text-3)")
+                      : (noteSort !== "created-desc" ? "var(--text)" : "var(--text-3)"),
+                  }}
+                >
+                  {kind === "filter" ? <IconFilter size={12} /> : <IconSort size={12} />}
+                </button>
+              ))}
+            </div>
           )}
         </div>
         {recentsMenu && (
           <div
             class="menu"
-            style={{ left: recentsMenu.x, top: recentsMenu.y, width: 164 }}
+            style={{ left: recentsMenu.x, top: recentsMenu.y, width: recentsMenu.kind === "sort" ? 190 : 164 }}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            {(
-              [
-                { id: "top", label: "Top-level notes" },
-                { id: "child", label: "Child notes" },
-                { id: "all", label: "All notes" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                class="menu-item"
-                onClick={() => { setRecentsFilter(opt.id); setRecentsMenu(null); }}
-              >
-                <span class="m-lbl">{opt.label}</span>
-                {recentsFilter === opt.id && <IconCheck size={11} />}
-              </button>
-            ))}
+            {recentsMenu.kind === "filter" ? (
+              (
+                [
+                  { id: "top", label: "Top-level notes" },
+                  { id: "child", label: "Child notes" },
+                  { id: "all", label: "All notes" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  class="menu-item"
+                  onClick={() => { setRecentsFilter(opt.id); setRecentsMenu(null); }}
+                >
+                  <span class="m-lbl">{opt.label}</span>
+                  {recentsFilter === opt.id && <IconCheck size={11} />}
+                </button>
+              ))
+            ) : (
+              (
+                [
+                  { id: "created-desc", label: "Date added (newest)" },
+                  { id: "created-asc", label: "Date added (oldest)" },
+                  { id: "updated-desc", label: "Date modified" },
+                  { id: "title-asc", label: "Name (A–Z)" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  class="menu-item"
+                  onClick={() => { setNoteSort(opt.id); setRecentsMenu(null); }}
+                >
+                  <span class="m-lbl">{opt.label}</span>
+                  {noteSort === opt.id && <IconCheck size={11} />}
+                </button>
+              ))
+            )}
           </div>
         )}
 

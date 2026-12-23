@@ -959,6 +959,7 @@ export default function App() {
             pinPosition={settings.pinPosition}
             favPosition={settings.favPosition}
             noteSort={settings.noteSort}
+            onNoteSort={(noteSort) => store.setSettings({ noteSort })}
             onTogglePin={store.togglePin}
             onToggleLock={store.toggleLock}
             editorWidth={settings.editorWidth}
