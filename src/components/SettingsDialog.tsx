@@ -20,6 +20,7 @@ import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
+import { useAppVersion } from "@/lib/appVersion";
 import { cn, isTauri } from "@/lib/utils";
 
 interface Props {
@@ -116,6 +117,7 @@ function Row({ label, description, children, stack, danger }: {
 }
 
 export function SettingsDialog(p: Props) {
+  const appVersion = useAppVersion();
   const [section, setSection] = useState<SectionId>("Appearance");
   const [query, setQuery] = useState("");
   const [themeFilter, setThemeFilter] = useState<"All" | "Dark" | "Light">("All");
@@ -333,7 +335,7 @@ export function SettingsDialog(p: Props) {
           </nav>
 
           <div className="mt-2 px-2.5 pt-2 text-[11px] text-[var(--noto-text-tertiary)]">
-            Noteworthy 0.1.0
+            Noteworthy{appVersion ? ` ${appVersion}` : ""}
           </div>
         </aside>
 
@@ -1144,7 +1146,7 @@ export function SettingsDialog(p: Props) {
             {section === "About" && (
               <div>
                 <Row label={desktop ? "Desktop app version" : "Noteworthy Web"} description={desktop ? "Markdown notes for macOS." : "Markdown notes with offline access."}>
-                  {desktop && <span className="font-mono text-xs text-[var(--noto-text-secondary)]">0.1.0</span>}
+                  {desktop && <span className="font-mono text-xs text-[var(--noto-text-secondary)]">{appVersion ?? "…"}</span>}
                 </Row>
                 {p.updater && (
                   <Row

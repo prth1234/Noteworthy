@@ -375,12 +375,14 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .menu(|app| {
+            let about = MenuItem::with_id(app, "about", "About Noteworthy", true, None::<&str>)?;
             let check_updates = MenuItem::with_id(app, "check_updates", "Check for Updates...", true, None::<&str>)?;
             let app_menu = Submenu::with_items(
                 app,
                 app.package_info().name.clone(),
                 true,
                 &[
+                    &about,
                     &check_updates,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::hide(app, None)?,
@@ -415,6 +417,10 @@ pub fn run() {
             Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])
         })
         .on_menu_event(|app, event| {
+            if event.id() == "about" {
+                let _ = desktop::show_main(app);
+                let _ = app.emit("noto:open-about", ());
+            }
             if event.id() == "check_updates" {
                 let _ = desktop::show_main(app);
                 let _ = app.emit("noto:check-updates", ());

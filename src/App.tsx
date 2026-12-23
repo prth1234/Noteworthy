@@ -129,6 +129,12 @@ export default function App() {
       try {
         const { listen } = await import("@tauri-apps/api/event");
         unlisten = await listen("noto:check-updates", () => openCheckUpdates());
+        const stopAbout = await listen("noto:open-about", () => {
+          setSettingsSection("About");
+          setActiveModal("settings");
+        });
+        const stopUpdates = unlisten;
+        unlisten = () => { stopUpdates(); stopAbout(); };
       } catch { /* noop */ }
     })();
     return () => { unlisten?.(); };
