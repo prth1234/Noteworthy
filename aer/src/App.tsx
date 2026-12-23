@@ -125,11 +125,17 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), actionLabel ? 3600 : 1600);
   };
 
+  const authSyncError = /expired|revoked|401|403|not granted|sign in/i.test(store.syncError ?? "");
+
   useEffect(() => {
     if (store.syncError) {
-      showToast(`Google Drive sync failed: ${store.syncError}`, "Retry", () => { void store.syncDriveNow(); });
+      if (authSyncError) {
+        showToast("Google session expired — sign in again.", "Sign in", () => { void store.signOutGoogle(); });
+      } else {
+        showToast(`Google Drive sync failed: ${store.syncError}`, "Retry", () => { void store.syncDriveNow(); });
+      }
     }
-  }, [store.syncError]);
+  }, [store.syncError, authSyncError]);
 
   const visibleNotes = useMemo(() => {
     const filtered = store.notes.filter((n) => {
@@ -793,13 +799,15 @@ export function App() {
             type="button"
             title={
               store.syncStatus === "error"
-                ? `Drive sync failed: ${store.syncError ?? "Unknown error"} — click to retry`
+                ? authSyncError
+                  ? "Google session expired — tap to sign in again"
+                  : `Drive sync failed: ${store.syncError ?? "Unknown error"} — click to retry`
                 : store.auth?.accessToken
                   ? `Signed in as ${store.auth.email} — click to sign out`
                   : "Sign in with Google"
             }
             onClick={() => {
-              if (store.syncStatus === "error") void store.syncDriveNow();
+              if (store.syncStatus === "error" && !authSyncError) void store.syncDriveNow();
               else void store.signOutGoogle();
             }}
             style={{
@@ -807,8 +815,24 @@ export function App() {
               opacity: store.syncStatus === "syncing" || store.syncStatus === "error" ? 1 : 0.7,
             }}
           >
-            {store.syncStatus === "error" ? "Sync failed" : store.syncStatus === "syncing" ? "Syncing…" : store.auth?.accessToken ? "Synced" : "Aer"}
+            {store.syncStatus === "error"
+              ? authSyncError ? "Sign in again" : "Sync failed · Retry"
+              : store.syncStatus === "syncing"
+                ? "Syncing…"
+                : store.auth?.accessToken
+                  ? "Synced"
+                  : "Aer"}
           </button>
+          {store.auth?.accessToken && store.syncStatus === "error" && !authSyncError && (
+            <button
+              type="button"
+              title={`Signed in as ${store.auth.email} — tap to sign out`}
+              onClick={() => { void store.signOutGoogle(); }}
+              style={{ opacity: 0.75 }}
+            >
+              Sign out
+            </button>
+          )}
           {(updater.status === "available" || updater.status === "downloading") && (
             <button
               type="button"
@@ -905,10 +929,13 @@ export function App() {
                 <button
                   type="button"
                   class={`phone-save-pill ${store.syncStatus === "error" ? "error" : activeSaving ? "saving" : activeDirty ? "pending" : "saved"}`}
-                  onClick={() => { void store.saveNote(store.activeNote!.id); }}
+                  onClick={() => {
+                    if (store.syncStatus === "error" && authSyncError) void store.signOutGoogle();
+                    else void store.saveNote(store.activeNote!.id);
+                  }}
                 >
                   {store.syncStatus === "error"
-                    ? "Save failed · Retry"
+                    ? authSyncError ? "Sign in again" : "Save failed · Retry"
                     : activeSaving || store.syncStatus === "syncing"
                       ? "Saving…"
                       : activeDirty
