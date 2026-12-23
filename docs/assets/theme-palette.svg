@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 496" width="900" height="496" role="img" aria-label="All 16 Noteworthy themes with sidebar, canvas, elevated, code, and text color swatches">
+  <title>All 16 Noteworthy themes</title>
+  <style>
+
+  text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
+  .ink { fill: #ececec; }
+  .secondary { fill: #a3a3a3; }
+  .muted { fill: #8a8a8a; }
+  .accent { fill: #ff4d5a; }
+  .amber { fill: #c48d39; }
+  .stroke { stroke: #3f3f3f; }
+  .stroke-strong { stroke: #6e6e6e; }
+  .stroke-accent { stroke: #ff4d5a; }
+  .stroke-amber { stroke: #c48d39; }
+  .dot-accent { fill: #ff4d5a; }
+  @media (prefers-color-scheme: light) {
+    .ink { fill: #0d0d0d; }
+    .secondary { fill: #5d5d5d; }
+    .muted { fill: #737373; }
+    .accent { fill: #b30521; }
+    .amber { fill: #98621f; }
+    .stroke { stroke: #d4d4d4; }
+    .stroke-strong { stroke: #a3a3a3; }
+    .stroke-accent { stroke: #b30521; }
+    .stroke-amber { stroke: #98621f; }
+    .dot-accent { fill: #b30521; }
+  }
+
+  </style>
+  <text x="12" y="44" font-size="36" font-weight="700" class="ink">16 curated themes</text>
+  <text x="12" y="68" font-size="13" class="secondary">Sidebar, canvas, elevated, code, and text swatches for every palette.</text>
+  <g>
+  <title>Light Graphite (Light): sidebar #f4f2ee, canvas #faf9f6, elevated #ffffff, code #f0ede7, text #0d0d0d</title>
+  <rect x="12" y="84" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="32" y="113" font-size="16" font-weight="700" class="ink">Light Graphite</text>
+  <rect x="32" y="132" width="22" height="22" rx="5" fill="#f4f2ee" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="59" y="132" width="22" height="22" rx="5" fill="#faf9f6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="86" y="132" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="113" y="132" width="22" height="22" rx="5" fill="#f0ede7" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="140" y="132" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="202" y="147" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Pure Light (Light): sidebar #f9f9f9, canvas #ffffff, elevated #ffffff, code #f4f4f4, text #0d0d0d</title>
+  <rect x="234" y="84" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="254" y="113" font-size="16" font-weight="700" class="ink">Pure Light</text>
+  <rect x="254" y="132" width="22" height="22" rx="5" fill="#f9f9f9" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="281" y="132" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="308" y="132" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="335" y="132" width="22" height="22" rx="5" fill="#f4f4f4" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="362" y="132" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="424" y="147" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Sepia (Light): sidebar #ebe2d0, canvas #f4ecdc, elevated #f8f2e6, code #e6dbc6, text #3d2e1e</title>
+  <rect x="456" y="84" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="476" y="113" font-size="16" font-weight="700" class="ink">Sepia</text>
+  <rect x="476" y="132" width="22" height="22" rx="5" fill="#ebe2d0" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="503" y="132" width="22" height="22" rx="5" fill="#f4ecdc" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="530" y="132" width="22" height="22" rx="5" fill="#f8f2e6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="557" y="132" width="22" height="22" rx="5" fill="#e6dbc6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="584" y="132" width="22" height="22" rx="5" fill="#3d2e1e" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="646" y="147" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Warm Paper (Light): sidebar #f2ece2, canvas #fbf8f3, elevated #ffffff, code #efe9de, text #0d0d0d</title>
+  <rect x="678" y="84" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="698" y="113" font-size="16" font-weight="700" class="ink">Warm Paper</text>
+  <rect x="698" y="132" width="22" height="22" rx="5" fill="#f2ece2" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="725" y="132" width="22" height="22" rx="5" fill="#fbf8f3" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="752" y="132" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="779" y="132" width="22" height="22" rx="5" fill="#efe9de" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="806" y="132" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="868" y="147" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Slate (Light): sidebar #eef2f6, canvas #f8fafc, elevated #ffffff, code #e8eef4, text #0d0d0d</title>
+  <rect x="12" y="188" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="32" y="217" font-size="16" font-weight="700" class="ink">Slate</text>
+  <rect x="32" y="236" width="22" height="22" rx="5" fill="#eef2f6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="59" y="236" width="22" height="22" rx="5" fill="#f8fafc" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="86" y="236" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="113" y="236" width="22" height="22" rx="5" fill="#e8eef4" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="140" y="236" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="202" y="251" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Nord Light (Light): sidebar #e5e9f0, canvas #eceff4, elevated #f4f6f9, code #dfe4ec, text #0d0d0d</title>
+  <rect x="234" y="188" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="254" y="217" font-size="16" font-weight="700" class="ink">Nord Light</text>
+  <rect x="254" y="236" width="22" height="22" rx="5" fill="#e5e9f0" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="281" y="236" width="22" height="22" rx="5" fill="#eceff4" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="308" y="236" width="22" height="22" rx="5" fill="#f4f6f9" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="335" y="236" width="22" height="22" rx="5" fill="#dfe4ec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="362" y="236" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="424" y="251" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Solarized Light (Light): sidebar #eee8d5, canvas #fdf6e3, elevated #fefaf0, code #eae3cf, text #0d0d0d</title>
+  <rect x="456" y="188" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="476" y="217" font-size="16" font-weight="700" class="ink">Solarized Light</text>
+  <rect x="476" y="236" width="22" height="22" rx="5" fill="#eee8d5" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="503" y="236" width="22" height="22" rx="5" fill="#fdf6e3" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="530" y="236" width="22" height="22" rx="5" fill="#fefaf0" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="557" y="236" width="22" height="22" rx="5" fill="#eae3cf" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="584" y="236" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="646" y="251" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Forest (Light): sidebar #eaf0eb, canvas #f5f8f5, elevated #ffffff, code #e4ece5, text #0d0d0d</title>
+  <rect x="678" y="188" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="698" y="217" font-size="16" font-weight="700" class="ink">Forest</text>
+  <rect x="698" y="236" width="22" height="22" rx="5" fill="#eaf0eb" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="725" y="236" width="22" height="22" rx="5" fill="#f5f8f5" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="752" y="236" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="779" y="236" width="22" height="22" rx="5" fill="#e4ece5" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="806" y="236" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="868" y="251" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Ocean (Light): sidebar #e8f1f6, canvas #f4f9fc, elevated #ffffff, code #e2edf4, text #0d0d0d</title>
+  <rect x="12" y="292" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="32" y="321" font-size="16" font-weight="700" class="ink">Ocean</text>
+  <rect x="32" y="340" width="22" height="22" rx="5" fill="#e8f1f6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="59" y="340" width="22" height="22" rx="5" fill="#f4f9fc" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="86" y="340" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="113" y="340" width="22" height="22" rx="5" fill="#e2edf4" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="140" y="340" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="202" y="355" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Rosé (Light): sidebar #f5ebee, canvas #fcf6f8, elevated #ffffff, code #f0e4e8, text #0d0d0d</title>
+  <rect x="234" y="292" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="254" y="321" font-size="16" font-weight="700" class="ink">Rosé</text>
+  <rect x="254" y="340" width="22" height="22" rx="5" fill="#f5ebee" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="281" y="340" width="22" height="22" rx="5" fill="#fcf6f8" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="308" y="340" width="22" height="22" rx="5" fill="#ffffff" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="335" y="340" width="22" height="22" rx="5" fill="#f0e4e8" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="362" y="340" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="424" y="355" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Monochrome (Light): sidebar #e6e6e6, canvas #f0f0f0, elevated #f8f8f8, code #dfdfdf, text #0d0d0d</title>
+  <rect x="456" y="292" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="476" y="321" font-size="16" font-weight="700" class="ink">Monochrome</text>
+  <rect x="476" y="340" width="22" height="22" rx="5" fill="#e6e6e6" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="503" y="340" width="22" height="22" rx="5" fill="#f0f0f0" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="530" y="340" width="22" height="22" rx="5" fill="#f8f8f8" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="557" y="340" width="22" height="22" rx="5" fill="#dfdfdf" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="584" y="340" width="22" height="22" rx="5" fill="#0d0d0d" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="646" y="355" text-anchor="end" font-size="12.5" class="mono muted">Light</text>
+</g>
+<g>
+  <title>Dark Graphite (Dark): sidebar #171717, canvas #111111, elevated #1e1e1e, code #181818, text #ececec</title>
+  <rect x="678" y="292" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="698" y="321" font-size="16" font-weight="700" class="ink">Dark Graphite</text>
+  <rect x="698" y="340" width="22" height="22" rx="5" fill="#171717" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="725" y="340" width="22" height="22" rx="5" fill="#111111" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="752" y="340" width="22" height="22" rx="5" fill="#1e1e1e" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="779" y="340" width="22" height="22" rx="5" fill="#181818" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="806" y="340" width="22" height="22" rx="5" fill="#ececec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="868" y="355" text-anchor="end" font-size="12.5" class="mono muted">Dark</text>
+</g>
+<g>
+  <title>Pure Dark (Dark): sidebar #000000, canvas #0a0a0a, elevated #141414, code #121212, text #ececec</title>
+  <rect x="12" y="396" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="32" y="425" font-size="16" font-weight="700" class="ink">Pure Dark</text>
+  <rect x="32" y="444" width="22" height="22" rx="5" fill="#000000" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="59" y="444" width="22" height="22" rx="5" fill="#0a0a0a" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="86" y="444" width="22" height="22" rx="5" fill="#141414" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="113" y="444" width="22" height="22" rx="5" fill="#121212" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="140" y="444" width="22" height="22" rx="5" fill="#ececec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="202" y="459" text-anchor="end" font-size="12.5" class="mono muted">Dark</text>
+</g>
+<g>
+  <title>Midnight (Dark): sidebar #0f141e, canvas #151c28, elevated #1c2434, code #0d121b, text #ececec</title>
+  <rect x="234" y="396" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="254" y="425" font-size="16" font-weight="700" class="ink">Midnight</text>
+  <rect x="254" y="444" width="22" height="22" rx="5" fill="#0f141e" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="281" y="444" width="22" height="22" rx="5" fill="#151c28" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="308" y="444" width="22" height="22" rx="5" fill="#1c2434" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="335" y="444" width="22" height="22" rx="5" fill="#0d121b" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="362" y="444" width="22" height="22" rx="5" fill="#ececec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="424" y="459" text-anchor="end" font-size="12.5" class="mono muted">Dark</text>
+</g>
+<g>
+  <title>Nord Dark (Dark): sidebar #242933, canvas #2e3440, elevated #363d4b, code #232832, text #ececec</title>
+  <rect x="456" y="396" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="476" y="425" font-size="16" font-weight="700" class="ink">Nord Dark</text>
+  <rect x="476" y="444" width="22" height="22" rx="5" fill="#242933" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="503" y="444" width="22" height="22" rx="5" fill="#2e3440" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="530" y="444" width="22" height="22" rx="5" fill="#363d4b" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="557" y="444" width="22" height="22" rx="5" fill="#232832" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="584" y="444" width="22" height="22" rx="5" fill="#ececec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="646" y="459" text-anchor="end" font-size="12.5" class="mono muted">Dark</text>
+</g>
+<g>
+  <title>Solarized Dark (Dark): sidebar #00212b, canvas #002b36, elevated #073642, code #001f27, text #ececec</title>
+  <rect x="678" y="396" width="210" height="92" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
+  <text x="698" y="425" font-size="16" font-weight="700" class="ink">Solarized Dark</text>
+  <rect x="698" y="444" width="22" height="22" rx="5" fill="#00212b" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="725" y="444" width="22" height="22" rx="5" fill="#002b36" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="752" y="444" width="22" height="22" rx="5" fill="#073642" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="779" y="444" width="22" height="22" rx="5" fill="#001f27" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="806" y="444" width="22" height="22" rx="5" fill="#ececec" stroke="#8a8a8a" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="868" y="459" text-anchor="end" font-size="12.5" class="mono muted">Dark</text>
+</g>
+</svg>

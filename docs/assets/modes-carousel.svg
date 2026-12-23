@@ -1,78 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 184" width="900" height="184" role="img" aria-label="Noteworthy usage modes carousel">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 252" width="900" height="252" role="img" aria-label="Three Noteworthy usage modes: full workspace, Aer companion, and Google Drive with SQLite cache">
+  <title>Noteworthy usage modes</title>
   <style>
-    
-  .stroke { stroke: #3a3a3a; }
+
+  text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
+  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
+  .ink { fill: #ececec; }
+  .secondary { fill: #a3a3a3; }
+  .muted { fill: #8a8a8a; }
+  .accent { fill: #ff4d5a; }
+  .amber { fill: #c48d39; }
+  .stroke { stroke: #3f3f3f; }
   .stroke-strong { stroke: #6e6e6e; }
-  .stroke-accent { stroke: #f59e0b; }
-  .txt-1 { fill: #ececec; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
-  .txt-2 { fill: #9b9b9b; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
-  .txt-3 { fill: #6e6e6e; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-  .txt-accent { fill: #fbbf24; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-  .dot-accent { fill: #fbbf24; }
-  .dot-muted { fill: #6e6e6e; }
-  .bar-track { stroke: #3a3a3a; fill: none; }
-  .bar-fill { fill: #ececec; }
+  .stroke-accent { stroke: #ff4d5a; }
+  .stroke-amber { stroke: #c48d39; }
+  .dot-accent { fill: #ff4d5a; }
   @media (prefers-color-scheme: light) {
+    .ink { fill: #0d0d0d; }
+    .secondary { fill: #5d5d5d; }
+    .muted { fill: #737373; }
+    .accent { fill: #b30521; }
+    .amber { fill: #98621f; }
     .stroke { stroke: #d4d4d4; }
     .stroke-strong { stroke: #a3a3a3; }
-    .stroke-accent { stroke: #d97706; }
-    .txt-1 { fill: #0d0d0d; }
-    .txt-2 { fill: #5d5d5d; }
-    .txt-3 { fill: #8f8f8f; }
-    .txt-accent { fill: #b45309; }
-    .dot-accent { fill: #d97706; }
-    .dot-muted { fill: #8f8f8f; }
-    .bar-track { stroke: #d4d4d4; }
-    .bar-fill { fill: #0d0d0d; }
+    .stroke-accent { stroke: #b30521; }
+    .stroke-amber { stroke: #98621f; }
+    .dot-accent { fill: #b30521; }
   }
 
-    .panel { opacity: 0; animation: notoCycle 12s infinite; }
-    .p1 { animation-delay: 0s; }
-    .p2 { animation-delay: 4s; }
-    .p3 { animation-delay: 8s; }
-    .prog { transform-origin: 24px 158px; animation: notoProg 12s linear infinite; }
-    @keyframes notoCycle {
-      0%, 28% { opacity: 1; }
-      33%, 100% { opacity: 0; }
-    }
-    @keyframes notoProg {
-      0% { width: 0px; }
-      33% { width: 280px; }
-      66% { width: 560px; }
-      100% { width: 852px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .p1 { opacity: 1; animation: none; }
-      .p2, .p3 { opacity: 0; animation: none; }
-      .prog { animation: none; width: 280px; }
-    }
+  .mode-focus { opacity: 0.3; }
+  .focus-1 { animation: noto-focus-1 9s ease-in-out infinite; }
+  .focus-2 { animation: noto-focus-2 9s ease-in-out infinite; }
+  .focus-3 { animation: noto-focus-3 9s ease-in-out infinite; }
+  @keyframes noto-focus-1 { 0%, 27% { opacity: 1; } 36%, 100% { opacity: 0.3; } }
+  @keyframes noto-focus-2 { 0%, 27% { opacity: 0.3; } 36%, 60% { opacity: 1; } 69%, 100% { opacity: 0.3; } }
+  @keyframes noto-focus-3 { 0%, 60% { opacity: 0.3; } 69%, 93% { opacity: 1; } 100% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) {
+    .focus-1 { opacity: 1; animation: none; }
+    .focus-2, .focus-3 { opacity: 0.3; animation: none; }
+  }
+
   </style>
-  <rect x="4" y="4" width="892" height="176" rx="12" fill="none" class="stroke" stroke-width="1.2"/>
-
-  <g class="panel p1">
-    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 01 / 03</text>
-    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Noteworthy — Full Workspace</text>
-    <text x="28" y="96" font-size="13.5" class="txt-2">16 curated themes, optional tab strip, configurable heading and font sizes,</text>
-    <text x="28" y="118" font-size="13.5" class="txt-2">link icon picker, Cmd+H global quick search, and 17 MB universal macOS bundle.</text>
-    <text x="28" y="142" font-size="12.5" class="txt-3">make install REBUILD=1 OPEN=1  -&gt;  /Applications/Noteworthy.app</text>
+  <rect x="4" y="4" width="892" height="76" rx="14" fill="none" class="stroke" stroke-width="1.2"/>
+  <g class="mode-focus focus-1">
+    <circle cx="24" cy="31" r="3" class="dot-accent"/>
+    <path d="M 92 41 q 5.5 -4 11 0 t 11 0 t 11 0" fill="none" class="stroke-amber" stroke-width="1.6" stroke-linecap="round"/>
   </g>
-
-  <g class="panel p2">
-    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 02 / 03</text>
-    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Noteworthy Aer — Ultra-Lightweight Companion</text>
-    <text x="28" y="96" font-size="13.5" class="txt-2">4.5 MB .app (73.5% smaller) with a 128 KB Preact bundle. Shares the exact</text>
-    <text x="28" y="118" font-size="13.5" class="txt-2">same noto.db SQLite cache, Google session, lock mode, and block shortcuts.</text>
-    <text x="28" y="142" font-size="12.5" class="txt-3">cd aer &amp;&amp; make install REBUILD=1 OPEN=1  -&gt;  /Applications/Noteworthy Aer.app</text>
+  <text x="36" y="35" font-size="12.5" font-weight="600" letter-spacing="0.06em" class="mono accent">01 / 03</text>
+  <text x="92" y="35" font-size="17" font-weight="700" class="ink">Noteworthy — Full Workspace</text>
+  <text x="876" y="35" text-anchor="end" font-size="12.5" class="mono muted">45.2 MB .app · 17.5 MB DMG</text>
+  <text x="36" y="60" font-size="13" class="secondary">16 themes, 31 fonts, tabs, 18 block types, and configurable typography.</text>
+  <rect x="4" y="88" width="892" height="76" rx="14" fill="none" class="stroke" stroke-width="1.2"/>
+  <g class="mode-focus focus-2">
+    <circle cx="24" cy="115" r="3" class="dot-accent"/>
+    <path d="M 92 125 q 5.5 -4 11 0 t 11 0 t 11 0" fill="none" class="stroke-amber" stroke-width="1.6" stroke-linecap="round"/>
   </g>
-
-  <g class="panel p3">
-    <text x="28" y="38" font-size="12.5" class="txt-accent">MODE 03 / 03</text>
-    <text x="28" y="68" font-size="20" font-weight="700" class="txt-1">Google Drive + Local Cache</text>
-    <text x="28" y="96" font-size="13.5" class="txt-2">Sign in once with Google to store notes in private appDataFolder. New Macs</text>
-    <text x="28" y="118" font-size="13.5" class="txt-2">start straight from Drive; cached pages open quickly.</text>
-    <text x="28" y="142" font-size="12.5" class="txt-3">~/Library/Application Support/com.noto.notes/google_auth.json</text>
+  <text x="36" y="119" font-size="12.5" font-weight="600" letter-spacing="0.06em" class="mono accent">02 / 03</text>
+  <text x="92" y="119" font-size="17" font-weight="700" class="ink">Noteworthy Aer — Companion</text>
+  <text x="876" y="119" text-anchor="end" font-size="12.5" class="mono muted">12.8 MB .app · 8.6 MB DMG</text>
+  <text x="36" y="144" font-size="13" class="secondary">Preact UI sharing the same noto.db cache, Google sign-in, and block editor core.</text>
+  <rect x="4" y="172" width="892" height="76" rx="14" fill="none" class="stroke" stroke-width="1.2"/>
+  <g class="mode-focus focus-3">
+    <circle cx="24" cy="199" r="3" class="dot-accent"/>
+    <path d="M 92 209 q 5.5 -4 11 0 t 11 0 t 11 0" fill="none" class="stroke-amber" stroke-width="1.6" stroke-linecap="round"/>
   </g>
-
-  <rect x="24" y="158" width="852" height="3" rx="1.5" class="bar-track" stroke-width="1"/>
-  <rect x="24" y="158" width="0" height="3" rx="1.5" class="bar-fill prog"/>
+  <text x="36" y="203" font-size="12.5" font-weight="600" letter-spacing="0.06em" class="mono accent">03 / 03</text>
+  <text x="92" y="203" font-size="17" font-weight="700" class="ink">Google Drive + SQLite Cache</text>
+  <text x="876" y="203" text-anchor="end" font-size="12.5" class="mono muted">appDataFolder · noto.db</text>
+  <text x="36" y="228" font-size="13" class="secondary">Drive holds ground truth; SQLite FTS5 keeps search and switching local.</text>
 </svg>
