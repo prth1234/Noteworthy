@@ -2521,9 +2521,22 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           if (focusTarget) requestAnimationFrame(() => focusBlock(focusTarget.id, "end"));
         }}
         onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === "ArrowDown") && blocks[0]) {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "ArrowDown" && blocks[0]) {
             e.preventDefault();
             focusBlock(blocks[0].id, "start");
+            return;
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const first = blocks[0];
+            if (!locked && (!first || first.type !== "paragraph" || first.text !== "")) {
+              const blank = emptyBlock("paragraph");
+              commit(title, [blank, ...blocks]);
+              requestAnimationFrame(() => focusBlock(blank.id, "start"));
+            } else if (first) {
+              focusBlock(first.id, "start");
+            }
           }
         }}
         placeholder="Untitled"
