@@ -23,6 +23,7 @@ import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { useUpdater } from "@/lib/updater";
 import { Editor, editorLayoutClass, editorTitleClass } from "@/components/Editor";
 import type { QuickSearchReply } from "@/components/QuickSearch";
+import { writeQuickIndex } from "@/lib/quickIndex";
 import { backgroundWorkspace, listenWorkspace, publishQuickPrefs, serveQuickSearch, type QuickAction } from "@/lib/desktopSearch";
 import { pickQuickPreferences, resolvePrimaryActionNote, writeQuickPrefsCache } from "@/lib/quickPreferences";
 import { Sidebar } from "@/components/Sidebar";
@@ -310,6 +311,14 @@ export default function App() {
     preferences: quickPrefsPayload.preferences,
   });
   useEffect(() => serveQuickSearch((query) => quickSearch.current(query)), []);
+
+  // Keep the global quick-search window's index in lockstep with the library so
+  // new/renamed/deleted notes are searchable immediately, even if this window is
+  // hidden or the full-library cache has outgrown localStorage.
+  useEffect(() => {
+    if (!desktop || !store.auth?.accessToken || !store.driveLoaded) return;
+    writeQuickIndex(store.notes, store.tags);
+  }, [desktop, store.auth?.accessToken, store.driveLoaded, store.notes, store.tags]);
   useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
     window.dispatchEvent(new Event("noto:flush-editor"));
     setActiveModal(null);

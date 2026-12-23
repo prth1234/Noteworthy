@@ -20,12 +20,14 @@ import {
   requestQuickSearch,
 } from "@/lib/desktopSearch";
 import { SearchPanel, searchNotes } from "./SearchPalette";
+import { readQuickIndex } from "@/lib/quickIndex";
 
 export type QuickSearchReply = BaseQuickSearchReply<ReturnType<typeof searchNotes>>;
 
 function readLocalQuickSnapshot(): {
   notes: Note[];
   tags: Tag[];
+  fromIndex: boolean;
   primaryActionNote: QuickActionNote | null;
   preferences: QuickPreferences;
 } {
@@ -38,7 +40,8 @@ function readLocalQuickSnapshot(): {
           settings?: Partial<Settings>;
         })
       : {};
-    const notes: Note[] = Array.isArray(parsed.notes)
+    const index = readQuickIndex();
+    const notes: Note[] = index ? index.notes : (Array.isArray(parsed.notes)
       ? parsed.notes
           .filter((n) => !n.deletedAt)
           .map((n) => ({
@@ -58,13 +61,14 @@ function readLocalQuickSnapshot(): {
             createdAt: n.createdAt ?? 0,
             updatedAt: n.updatedAt ?? 0,
           }))
-      : [];
+      : []);
     const cached = readQuickPrefsCache(parsed.settings);
     const primaryActionNote =
       cached.primaryActionNote ?? resolvePrimaryActionNote(notes, cached.preferences.searchPrimaryNoteId);
     return {
       notes,
-      tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+      tags: index ? index.tags : Array.isArray(parsed.tags) ? parsed.tags : [],
+      fromIndex: !!index,
       primaryActionNote,
       preferences: cached.preferences,
     };
@@ -73,6 +77,7 @@ function readLocalQuickSnapshot(): {
     return {
       notes: [],
       tags: [],
+      fromIndex: false,
       primaryActionNote: cached.primaryActionNote,
       preferences: cached.preferences,
     };
@@ -91,6 +96,9 @@ export function QuickSearch() {
   const pending = useRef(0);
   const hasLivePrefsRef = useRef(false);
   const hasLiveResultsRef = useRef(false);
+  // The main-window-maintained index is authoritative for note results: it is
+  // always current and doesn't depend on a hidden main window answering.
+  const hasIndexRef = useRef(initial.current.fromIndex);
 
   const applyLivePrefs = useCallback((payload: QuickPrefsPayload) => {
     hasLivePrefsRef.current = true;
@@ -99,21 +107,19 @@ export function QuickSearch() {
   }, []);
 
   const query = useCallback((value: string) => {
-    // Only seed from localStorage before main has delivered live state.
-    if (!hasLiveResultsRef.current || !hasLivePrefsRef.current) {
-      const snap = readLocalQuickSnapshot();
-      if (!hasLiveResultsRef.current) {
-        if (snap.notes.length > 0) {
-          setResults(searchNotes(snap.notes, snap.tags, value));
-          setTags(snap.tags);
-        } else {
-          setResults(null);
-        }
+    const snap = readLocalQuickSnapshot();
+    hasIndexRef.current = snap.fromIndex;
+    if (snap.fromIndex || !hasLiveResultsRef.current) {
+      if (snap.notes.length > 0 || snap.fromIndex) {
+        setResults(searchNotes(snap.notes, snap.tags, value));
+        setTags(snap.tags);
+      } else {
+        setResults(null);
       }
-      if (!hasLivePrefsRef.current) {
-        setPrimaryActionNote(snap.primaryActionNote);
-        setPreferences(snap.preferences);
-      }
+    }
+    if (!hasLivePrefsRef.current) {
+      setPrimaryActionNote(snap.primaryActionNote);
+      setPreferences(snap.preferences);
     }
     pending.current = requestQuickSearch(value);
   }, []);
@@ -126,8 +132,10 @@ export function QuickSearch() {
       if (sequence !== pending.current) return;
       hasLiveResultsRef.current = true;
       hasLivePrefsRef.current = true;
-      setResults(result.results);
-      setTags(result.tags);
+      if (!hasIndexRef.current) {
+        setResults(result.results);
+        setTags(result.tags);
+      }
       setPrimaryActionNote(result.primaryActionNote ?? null);
       setPreferences(result.preferences);
     });
@@ -164,7 +172,7 @@ export function QuickSearch() {
   const dismiss = useCallback(() => {
     pending.current = 0;
     setFresh((c) => c + 1);
-    if (!hasLiveResultsRef.current) {
+    if (!hasLiveResultsRef.current || hasIndexRef.current) {
       const snap = readLocalQuickSnapshot();
       setResults(searchNotes(snap.notes, snap.tags, ""));
     }
