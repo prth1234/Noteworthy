@@ -148,6 +148,10 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
           onChange={(e) => updateQuery(e.target.value)}
           placeholder="Search notes…"
           autoFocus
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
         />
       </div>

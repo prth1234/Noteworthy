@@ -366,8 +366,17 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     })
 }
 
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn noto_disable_macos_autocorrect();
+}
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        noto_disable_macos_autocorrect();
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(desktop::shortcut_plugin())

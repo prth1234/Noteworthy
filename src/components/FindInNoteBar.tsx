@@ -69,6 +69,10 @@ export function FindInNoteBar({
           ref={inputRef}
           value={query}
           placeholder="Find in note…"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -127,6 +131,10 @@ export function FindInNoteBar({
           <input
             value={replaceQuery}
             placeholder="Replace…"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
             onChange={(e) => onReplaceQueryChange(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {

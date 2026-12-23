@@ -282,6 +282,10 @@ export function SettingsDialog(p: Props) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
               className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
             />
             {query && (

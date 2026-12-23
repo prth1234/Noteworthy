@@ -83,6 +83,8 @@ export function RichText(p: Props) {
         contentEditable={!p.readOnly}
         suppressContentEditableWarning
         spellCheck={p.spellcheck}
+        autoCorrect="off"
+        autoCapitalize="off"
         data-ph={p.hint || undefined}
         onInput={p.onInput}
         onKeyDown={p.onKeyDown}

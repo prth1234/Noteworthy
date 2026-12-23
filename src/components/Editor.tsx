@@ -194,6 +194,9 @@ function AutoText({
       rows={1}
       readOnly={readOnly}
       spellCheck={spellcheck}
+      autoCorrect="off"
+      autoCapitalize="off"
+      autoComplete="off"
       wrap={noWrap ? "off" : "soft"}
       placeholder={placeholder}
       style={style}
@@ -2496,6 +2499,9 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         value={title}
         readOnly={locked}
         spellCheck={settings.spellcheck}
+        autoCorrect="off"
+        autoCapitalize="off"
+        autoComplete="off"
         onChange={(e) => commit(e.target.value, blocks)}
         onPaste={(e) => {
           if (locked) { e.preventDefault(); return; }
