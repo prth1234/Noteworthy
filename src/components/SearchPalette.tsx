@@ -1,6 +1,6 @@
 import { shortcutKeys } from "@/lib/shortcuts";
 import { isTauri } from "@/lib/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ComposeEditSquare, Plus, Search, StarFilled } from "@openai/apps-sdk-ui/components/Icon";
 import { NoteIcon, tabIconId, type IconPlacement } from "@/lib/noteIcons";
 import { tagDisplayName } from "@/lib/tags";
@@ -71,6 +71,7 @@ interface PanelProps {
 export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tags, primaryActionNote, onOpen, onNew, onDismiss, quickMode }: PanelProps) {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const trimmed = q.trim();
 
   const localResults = useMemo(() => notes ? searchNotes(notes, tags, q) : [], [notes, q, tags]);
@@ -132,6 +133,12 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
     return () => window.removeEventListener("keydown", onKey, true);
   }, [idx, onDismiss, onNew, onOpen, primaryActionNote, q, results, offset, totalItems, trimmed, searching]);
 
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>("[data-search-active='true']")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [idx, results.length, trimmed]);
+
   return (
     <div className="flex flex-col">
       <div className="flex items-center gap-2.5 border-b noto-border px-4 py-3">
@@ -145,7 +152,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         />
       </div>
 
-      <div className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
+      <div ref={listRef} className="h-[340px] max-h-[calc(100vh-120px)] overflow-y-auto p-2">
         {trimmed ? (
           <div className="mb-2 flex flex-wrap gap-1.5 px-1">
             <button
@@ -170,6 +177,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         ) : (
           <button
             type="button"
+            data-search-active={idx === 0 ? "true" : undefined}
             onClick={() => {
               if (primaryActionNote) onOpen(primaryActionNote.id);
               else onNew("");
@@ -206,6 +214,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
             <button
               key={note.id}
               type="button"
+              data-search-active={active ? "true" : undefined}
               onClick={() => { onOpen(note.id); onDismiss(); }}
               className={cn(
                 "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
