@@ -639,10 +639,10 @@ export function SettingsDialog(p: Props) {
                       size="sm"
                       value={s.noteSort ?? "created-desc"}
                       options={[
-                        { value: "created-desc", label: "Created (newest)" },
-                        { value: "created-asc", label: "Created (oldest)" },
-                        { value: "updated-desc", label: "Last edited" },
-                        { value: "title-asc", label: "Title (A–Z)" },
+                        { value: "created-desc", label: "Date added (newest)" },
+                        { value: "created-asc", label: "Date added (oldest)" },
+                        { value: "updated-desc", label: "Date modified" },
+                        { value: "title-asc", label: "Name (A–Z)" },
                       ]}
                       onChange={(opt) => set({ noteSort: opt.value as Settings["noteSort"] })}
                     />

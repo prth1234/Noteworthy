@@ -85,6 +85,14 @@ export const IconFilter = ({ size = 12, class: c }: P) => (
     <line x1="10" y1="18" x2="14" y2="18" />
   </svg>
 );
+export const IconSort = ({ size = 12, class: c }: P) => (
+  <svg {...base(size, c)}>
+    <line x1="3" y1="6" x2="13" y2="6" />
+    <line x1="3" y1="11" x2="10" y2="11" />
+    <line x1="3" y1="16" x2="7" y2="16" />
+    <path d="M18 4v16m-3-3 3 3 3-3" />
+  </svg>
+);
 export const IconDot = ({ size = 15, class: c }: P) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
     <circle cx="8" cy="8" r="5" />

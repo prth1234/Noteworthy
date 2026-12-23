@@ -7,7 +7,7 @@ import {
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
+import { ArrowDownAZ, ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -51,6 +51,7 @@ interface Props {
   pinPosition: "top" | "bottom";
   favPosition: FavPosition;
   noteSort?: NoteSort;
+  onNoteSort: (sort: NoteSort) => void;
   onTogglePin: (id: string) => void;
   onToggleLock: (id: string) => void;
   editorWidth: Settings["editorWidth"];
@@ -346,37 +347,71 @@ export function Sidebar(p: Props) {
             All
           </button>
         ) : (
-          <Menu>
-            <Menu.Trigger>
-              <button
-                type="button"
-                aria-label="Filter Recents"
-                title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
-                className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                  recentsFilter !== "top" && "text-[var(--noto-text)]",
-                )}
-              >
-                <ListFilter className="h-3 w-3" />
-              </button>
-            </Menu.Trigger>
-            <Menu.Content align="end" minWidth={168}>
-              {(
-                [
-                  { id: "top", label: "Top-level notes" },
-                  { id: "child", label: "Child notes" },
-                  { id: "all", label: "All notes" },
-                ] as const
-              ).map((opt) => (
-                <Menu.Item key={opt.id} onSelect={() => setRecentsFilter(opt.id)}>
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span>{opt.label}</span>
-                    {recentsFilter === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
-                  </span>
-                </Menu.Item>
-              ))}
-            </Menu.Content>
-          </Menu>
+          <div className="flex items-center gap-0.5">
+            <Menu>
+              <Menu.Trigger>
+                <button
+                  type="button"
+                  aria-label="Filter Recents"
+                  title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
+                  className={cn(
+                    "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                    recentsFilter !== "top" && "text-[var(--noto-text)]",
+                  )}
+                >
+                  <ListFilter className="h-3 w-3" />
+                </button>
+              </Menu.Trigger>
+              <Menu.Content align="end" minWidth={168}>
+                {(
+                  [
+                    { id: "top", label: "Top-level notes" },
+                    { id: "child", label: "Child notes" },
+                    { id: "all", label: "All notes" },
+                  ] as const
+                ).map((opt) => (
+                  <Menu.Item key={opt.id} onSelect={() => setRecentsFilter(opt.id)}>
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span>{opt.label}</span>
+                      {recentsFilter === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
+                    </span>
+                  </Menu.Item>
+                ))}
+              </Menu.Content>
+            </Menu>
+            <Menu>
+              <Menu.Trigger>
+                <button
+                  type="button"
+                  aria-label="Sort Recents"
+                  title="Sort Recents"
+                  className={cn(
+                    "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                    (p.noteSort ?? "created-desc") !== "created-desc" && "text-[var(--noto-text)]",
+                  )}
+                >
+                  <ArrowDownAZ className="h-3 w-3" />
+                </button>
+              </Menu.Trigger>
+              <Menu.Content align="end" minWidth={184}>
+                {(
+                  [
+                    { id: "created-desc", label: "Date added (newest)" },
+                    { id: "created-asc", label: "Date added (oldest)" },
+                    { id: "updated-desc", label: "Date modified" },
+                    { id: "title-asc", label: "Name (A–Z)" },
+                  ] as const
+                ).map((opt) => (
+                  <Menu.Item key={opt.id} onSelect={() => p.onNoteSort(opt.id)}>
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span>{opt.label}</span>
+                      {(p.noteSort ?? "created-desc") === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
+                    </span>
+                  </Menu.Item>
+                ))}
+              </Menu.Content>
+            </Menu>
+          </div>
         )}
       </div>
 
