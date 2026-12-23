@@ -271,7 +271,7 @@ export function SettingsDialog(p: Props) {
       >
         {/* Unified left sidebar — H1 Settings heading + Search + nav in one clean panel */}
         <aside className="noto-sidebar flex w-[204px] shrink-0 flex-col px-3 pb-3 pt-4 select-none">
-          <h1 className="px-2 pb-3 text-[22px] font-semibold tracking-tight text-[var(--noto-text)]">
+          <h1 className="px-2 pb-3 text-[22px] font-bold tracking-tight text-[var(--noto-text)]">
             Settings
           </h1>
 
