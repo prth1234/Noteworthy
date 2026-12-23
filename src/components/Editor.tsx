@@ -2446,7 +2446,30 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           dragRef.current = { anchorIdx: idx, crossed: false };
         }
       }}
-      onMouseUp={(e) => { lastMouse.current = { x: e.clientX, y: e.clientY }; }}
+      onMouseUp={(e) => {
+        lastMouse.current = { x: e.clientX, y: e.clientY };
+        if (e.detail >= 2) {
+          const s = window.getSelection();
+          if (s && s.rangeCount > 0 && !s.isCollapsed) {
+            const range = s.getRangeAt(0);
+            const startEl = range.startContainer.nodeType === Node.ELEMENT_NODE
+              ? (range.startContainer as HTMLElement)
+              : range.startContainer.parentElement;
+            const endEl = range.endContainer.nodeType === Node.ELEMENT_NODE
+              ? (range.endContainer as HTMLElement)
+              : range.endContainer.parentElement;
+            const startBlock = startEl?.closest<HTMLElement>("[data-rich-block]");
+            const endBlock = endEl?.closest<HTMLElement>("[data-rich-block]");
+            if (startBlock && startBlock !== endBlock) {
+              const clamped = document.createRange();
+              clamped.setStart(range.startContainer, range.startOffset);
+              clamped.setEnd(startBlock, startBlock.childNodes.length);
+              s.removeAllRanges();
+              s.addRange(clamped);
+            }
+          }
+        }
+      }}
     >
       {findOpen && (
         <FindInNoteBar
