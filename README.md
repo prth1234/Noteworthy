@@ -1,7 +1,6 @@
 <div align="center">
   <h1>
-    <a href="https://github.com/prth1234/Noteworthy" title="Open the Noteworthy repository"><img src="docs/assets/logo.png" alt="Noteworthy app icon" width="56" align="absmiddle" /></a>
-    Noteworthy
+    <a href="https://github.com/prth1234/Noteworthy" title="Open the Noteworthy repository"><img src="docs/assets/logo.png" alt="Noteworthy app icon" width="56" align="absmiddle" /></a>&nbsp;&nbsp;Noteworthy
   </h1>
   <p><b>Your notes. Your Google Drive. Instant on every Mac.</b></p>
   <p>A Markdown workspace for macOS — block editing, keyboard-first search, and your own Google Drive, cached locally in SQLite.</p>
