@@ -666,7 +666,7 @@ export function App() {
                     width: 18, height: 18, borderRadius: 4,
                     color: kind === "filter"
                       ? (recentsFilter !== "top" ? "var(--text)" : "var(--text-3)")
-                      : (noteSort !== "created-desc" ? "var(--text)" : "var(--text-3)"),
+                      : "var(--text-3)",
                   }}
                 >
                   {kind === "filter" ? <IconFilter size={12} /> : <IconSort size={12} />}

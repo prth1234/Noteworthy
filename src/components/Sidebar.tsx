@@ -385,10 +385,7 @@ export function Sidebar(p: Props) {
                   type="button"
                   aria-label="Sort Recents"
                   title="Sort Recents"
-                  className={cn(
-                    "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                    (p.noteSort ?? "created-desc") !== "created-desc" && "text-[var(--noto-text)]",
-                  )}
+                  className="flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                 >
                   <ArrowDownAZ className="h-3 w-3" />
                 </button>
