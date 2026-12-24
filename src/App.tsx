@@ -465,14 +465,20 @@ export default function App() {
     const id = store.createNote();
     const t = title.trim();
     if (t) store.updateBlocks(id, t, blocksToMarkdown(t, [], false));
+    setAutoFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+    if (isPhone) {
+      setSwipeOffset(null);
+      setPhoneScreen("editor");
+    }
     return id;
-  }, [store]);
+  }, [store, isPhone]);
 
   const onQuickAction = useRef<(action: QuickAction) => void>(() => {});
   onQuickAction.current = ({ action, id, title }) => {
     if (!store.auth?.accessToken) return;
     if (action === "open" && id && store.notes.some((note) => note.id === id)) openNote(id);
     else if (action === "create") {
+      setActiveModal(null);
       if (title?.trim()) createTitledNote(title);
       else newNote();
     } else if (action === "settings") {

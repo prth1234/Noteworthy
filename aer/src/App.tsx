@@ -231,6 +231,7 @@ export function App() {
   const handleNew = () => {
     const id = store.createNote();
     setFilter("all");
+    setPalette(false);
     setFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
     if (isPhone) setPhoneScreen("editor");
   };

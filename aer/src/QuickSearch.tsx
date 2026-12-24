@@ -57,6 +57,7 @@ export function QuickSearch() {
         if (key === "n") {
           event.preventDefault();
           quickAction({ action: "create" });
+          dismiss();
         } else if (key === "e" && !event.shiftKey) {
           event.preventDefault();
           quickAction({ action: "open-empty" });

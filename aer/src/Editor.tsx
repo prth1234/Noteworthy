@@ -552,7 +552,14 @@ export function Editor({
   const dragRef = useRef<{ anchor: number; crossed: boolean } | null>(null);
 
   useEffect(() => {
-    if (autoFocusTitle) requestAnimationFrame(() => titleRef.current?.focus());
+    if (!autoFocusTitle) return;
+    requestAnimationFrame(() => {
+      const el = titleRef.current;
+      if (!el) return;
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    });
   }, [autoFocusTitle]);
 
   useEffect(() => {
