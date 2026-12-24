@@ -1,6 +1,40 @@
+import brownweaveBg from "../assets/release-notes-bg/brownweave.jpg";
+import copperBg from "../assets/release-notes-bg/copper.jpg";
+import dustyroseBg from "../assets/release-notes-bg/dustyrose.jpg";
+import glacierblueBg from "../assets/release-notes-bg/glacierblue.jpg";
+import mossgreenBg from "../assets/release-notes-bg/mossgreen.jpg";
+import navywaveBg from "../assets/release-notes-bg/navywave.jpg";
+import peachBg from "../assets/release-notes-bg/peach.jpg";
+import silverngoldBg from "../assets/release-notes-bg/silverngold.jpg";
+import tealBg from "../assets/release-notes-bg/teal.jpg";
+import yellowBg from "../assets/release-notes-bg/yellow.jpg";
+
 type Edition = "main" | "aer";
 type Entry = { title: string; detail?: string };
 type Release = { version: string; entries: Entry[] };
+
+const RELEASE_BACKGROUNDS = [
+  brownweaveBg,
+  copperBg,
+  dustyroseBg,
+  glacierblueBg,
+  mossgreenBg,
+  navywaveBg,
+  peachBg,
+  silverngoldBg,
+  tealBg,
+  yellowBg,
+] as const;
+
+export function pickReleaseBackground(version: string): string {
+  const sum = version
+    .split(".")
+    .reduce((acc, part) => acc + (Number.parseInt(part, 10) || 0), 0);
+  return RELEASE_BACKGROUNDS[
+    ((sum % RELEASE_BACKGROUNDS.length) + RELEASE_BACKGROUNDS.length) %
+      RELEASE_BACKGROUNDS.length
+  ];
+}
 
 export function notesForEdition(raw: string | undefined, edition: Edition): Release | null {
   if (!raw) return null;
@@ -64,6 +98,8 @@ export function showReleaseNotes(edition: Edition) {
   const done = dialog.querySelector<HTMLButtonElement>(".release-notes-done")!;
   const body = dialog.querySelector<HTMLElement>(".release-notes-body")!;
   const list = body.querySelector("ul")!;
+  const card = dialog.querySelector<HTMLElement>(".release-notes-card")!;
+  card.style.backgroundImage = `url("${pickReleaseBackground(version)}")`;
   dialog.querySelector(".release-notes-version")!.textContent = `v${version}`;
   entries.forEach(({ title, detail }, index) => {
     const row = document.createElement("li");
