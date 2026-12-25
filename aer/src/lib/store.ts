@@ -90,21 +90,46 @@ CREATE TABLE IF NOT EXISTS folders(id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 ` + SYNC_QUEUE_SQL;
 
+const initializedDbUrls = new Set<string>();
+const mirroredNoteSnapshots = new Map<string, string>();
+let mirroredTagsSnapshot: string | null = null;
+
+function resetMirrorCache() {
+  initializedDbUrls.clear();
+  mirroredNoteSnapshots.clear();
+  mirroredTagsSnapshot = null;
+}
+
+function noteMirrorFingerprint(n: Note): string {
+  return `${n.updatedAt}\0${n.title}\0${n.body}\0${JSON.stringify(n.tags)}\0${n.favorite ? 1 : 0}\0${n.pinned ? 1 : 0}\0${n.parentId ?? ""}\0${n.deletedAt ?? ""}\0${n.wide === undefined || n.wide === null ? "" : n.wide ? 1 : 0}\0${n.locked ? 1 : 0}\0${n.icon === null ? "__NULL__" : n.icon ?? ""}`;
+}
+
 async function openSharedDb() {
   const { invoke } = await import("@tauri-apps/api/core");
   const { default: Database } = await import("@tauri-apps/plugin-sql");
   const url = await invoke<string>("shared_db_url");
   const db = await Database.load(url);
-  await db.execute(BOOTSTRAP_SQL);
-  for (const sql of [
-    "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE notes ADD COLUMN deleted_at INTEGER",
-    "ALTER TABLE notes ADD COLUMN wide INTEGER",
-    "ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE notes ADD COLUMN parent_id TEXT",
-    "ALTER TABLE notes ADD COLUMN icon TEXT",
-  ]) {
-    try { await db.execute(sql); } catch { /* already exists */ }
+  if (!initializedDbUrls.has(url)) {
+    await db.execute(BOOTSTRAP_SQL);
+    for (const sql of [
+      "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE notes ADD COLUMN deleted_at INTEGER",
+      "ALTER TABLE notes ADD COLUMN wide INTEGER",
+      "ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE notes ADD COLUMN parent_id TEXT",
+      "ALTER TABLE notes ADD COLUMN icon TEXT",
+    ]) {
+      try { await db.execute(sql); } catch { /* already exists */ }
+    }
+    for (const sql of [
+      "CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes(updated_at DESC)",
+      "CREATE INDEX IF NOT EXISTS idx_notes_deleted_at ON notes(deleted_at)",
+      "CREATE INDEX IF NOT EXISTS idx_notes_parent_id ON notes(parent_id)",
+      "CREATE INDEX IF NOT EXISTS idx_notes_pinned_created ON notes(pinned DESC, created_at DESC)",
+    ]) {
+      try { await db.execute(sql); } catch { /* index creation skipped */ }
+    }
+    initializedDbUrls.add(url);
   }
   return db;
 }
@@ -153,6 +178,9 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
         };
       });
 
+    mirroredNoteSnapshots.clear();
+    for (const n of notes) mirroredNoteSnapshots.set(n.id, noteMirrorFingerprint(n));
+
     const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs','settings')");
     let defaultNoteIcon = localState.defaultNoteIcon;
     let tags = localState.tags;
@@ -164,6 +192,7 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
           if (typeof icon === "string") defaultNoteIcon = icon;
         } catch { /* keep cache */ }
       } else if (sr.key === "tags") {
+        mirroredTagsSnapshot = sr.value;
         try {
           const t = JSON.parse(sr.value);
           if (Array.isArray(t)) tags = t;
@@ -194,16 +223,24 @@ async function mirrorSqlite(p: Persisted) {
       if (!ids.has(delId)) {
         await db.execute("DELETE FROM notes WHERE id = ?", [delId]);
         pendingDbDeletes.delete(delId);
+        mirroredNoteSnapshots.delete(delId);
       }
     }
     for (const n of p.notes) {
+      const fp = noteMirrorFingerprint(n);
+      if (mirroredNoteSnapshots.get(n.id) === fp) continue;
       await db.execute(
         "INSERT INTO notes(id,title,body_md,tags,favorite,pinned,folder_id,parent_id,created_at,updated_at,deleted_at,wide,locked,icon) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, body_md=excluded.body_md, tags=excluded.tags, favorite=excluded.favorite, pinned=excluded.pinned, parent_id=excluded.parent_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, wide=excluded.wide, locked=excluded.locked, icon=COALESCE(excluded.icon, notes.icon)",
         [n.id, n.title, n.body, JSON.stringify(n.tags), n.favorite ? 1 : 0, n.pinned ? 1 : 0, n.parentId ?? null, n.createdAt, n.updatedAt, n.deletedAt ?? null, n.wide === undefined || n.wide === null ? null : n.wide ? 1 : 0, n.locked ? 1 : 0, n.icon === null ? "" : n.icon ?? null],
       );
+      mirroredNoteSnapshots.set(n.id, fp);
     }
     const tagsWithIcons = p.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }));
-    await db.execute("INSERT INTO app_state(key,value) VALUES('tags',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [JSON.stringify(tagsWithIcons)]);
+    const tagsJson = JSON.stringify(tagsWithIcons);
+    if (mirroredTagsSnapshot !== tagsJson) {
+      await db.execute("INSERT INTO app_state(key,value) VALUES('tags',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [tagsJson]);
+      mirroredTagsSnapshot = tagsJson;
+    }
   } catch {
     /* localStorage remains source of truth */
   }
@@ -881,6 +918,7 @@ export function useStore() {
         const db = await openSharedDb();
         await db.execute("DELETE FROM sync_queue");
         await db.execute("DELETE FROM notes");
+        resetMirrorCache();
       } catch { /* noop */ }
     }
     setData((p) => ({ ...p, notes: [], tags: [], activeId: null }));

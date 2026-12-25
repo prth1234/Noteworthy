@@ -2895,7 +2895,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             {b.type === "image" && (
               b.url ? (
                 <div className="overflow-hidden rounded-xl">
-                  <img src={b.url} alt={b.text} className="max-h-[480px] w-full object-contain" />
+                  <img src={b.url} alt={b.text} loading="lazy" decoding="async" className="max-h-[480px] w-full object-contain" />
                 </div>
               ) : (
                 <div className="overflow-hidden rounded-xl border noto-border">

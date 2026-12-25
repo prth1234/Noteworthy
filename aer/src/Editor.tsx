@@ -12,7 +12,7 @@ import { noteLinkIcon } from "./lib/noteLinkIcon";
 
 function PageIcon({ id, fallback }: { id?: string | null; fallback: string }) {
   const icon = noteLinkIcon(id, fallback);
-  if (icon.image) return <img class="page-icon" src={icon.image} alt="" />;
+  if (icon.image) return <img class="page-icon" src={icon.image} alt="" loading="lazy" decoding="async" />;
   if (icon.glyph) return <span class="page-icon" aria-hidden="true">{icon.glyph}</span>;
   return <span class="page-icon preset" aria-hidden="true" style={{ mask: icon.mask + " center / contain no-repeat", WebkitMask: icon.mask + " center / contain no-repeat" }} />;
 }
@@ -295,7 +295,7 @@ function ImageBlock({ block, onPatch, onDelete }: { block: Block; onPatch: (p: P
   if (block.url) {
     return (
       <div class="img-box" style={{ border: "none", background: "transparent" }}>
-        <img src={block.url} alt={block.text} class="img-view" />
+        <img src={block.url} alt={block.text} loading="lazy" decoding="async" class="img-view" />
       </div>
     );
   }
