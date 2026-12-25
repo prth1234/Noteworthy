@@ -9,7 +9,7 @@ import { Editor } from "./Editor";
 import { GoogleLoginScreen } from "./GoogleLoginScreen";
 import type { NoteSort } from "../../src/lib/types";
 import {
-  IconCheck, IconChevron, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
+  IconBookmarkOutline, IconCheck, IconChevron, IconCommand, IconCompose, IconCopy, IconDot, IconDots, IconFilter,
   IconHeart, IconLock, IconPin, IconPlus, IconRestore, IconSaved, IconSearch, IconSidebar, IconSort, IconSpinner, IconTag, IconTrash,
 } from "./icons";
 import { showReleaseNotes } from "../../src/lib/releaseNotes";
@@ -36,9 +36,10 @@ export function App() {
 
   const navigateHistory = useCallback((visit: NoteVisit | null) => {
     if (!visit) return;
+    store.flushAutoSave();
     setNoteHistory((history) => ({ ...history, index: visit.index }));
     store.setActive(visit.noteId);
-  }, [store.setActive]);
+  }, [store.flushAutoSave, store.setActive]);
 
   const updater = useUpdater();
   const isPhone = useIsPhoneLayout();
@@ -167,12 +168,13 @@ export function App() {
   const palResults = useMemo(() => searchNotes(store.notes, store.tags, palQ), [store.notes, store.tags, palQ]);
 
   const openNote = useCallback((id: string) => {
+    if (id !== store.activeId) store.flushAutoSave();
     store.setActive(id);
     if (isPhone) {
       setSwipeOffset(null);
       setPhoneScreen("editor");
     }
-  }, [store.setActive, isPhone]);
+  }, [store.activeId, store.flushAutoSave, store.setActive, isPhone]);
 
   const handlePhoneTouchStart = useCallback((e: TouchEvent) => {
     if (!isPhone || phoneScreen !== "editor" || e.touches.length !== 1) return;
@@ -223,12 +225,14 @@ export function App() {
     const elapsed = Date.now() - s.startTime;
     const threshold = Math.min(110, window.innerWidth * 0.28);
     if (s.lastDx > threshold || (s.lastDx > 44 && elapsed < 260)) {
+      store.flushAutoSave();
       setPhoneScreen("list");
     }
     setSwipeOffset(null);
-  }, []);
+  }, [store.flushAutoSave]);
 
   const handleNew = () => {
+    store.flushAutoSave();
     const id = store.createNote();
     setFilter("all");
     setPalette(false);
@@ -364,7 +368,10 @@ export function App() {
     requestAnimationFrame(() => palInputRef.current?.focus());
   }), []);
 
-  useEffect(() => listenWorkspace("noto:workspace-hidden", () => setPalette(false)), []);
+  useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
+    store.flushAutoSave();
+    setPalette(false);
+  }), [store.flushAutoSave]);
 
   const quickSearch = useRef<(query: string) => QuickSearchReply>(() => ({ results: [], tags: [] }));
   quickSearch.current = (query) => ({
@@ -418,6 +425,10 @@ export function App() {
           e.preventDefault(); e.stopPropagation();
           setMenu(null);
           void store.refreshNotes().then(() => showToast("Refreshed"));
+        } else if (k === "s" && menu.toolbar) {
+          e.preventDefault(); e.stopPropagation();
+          store.setAutoSave(!store.autoSave);
+          setMenu(null);
         }
         return;
       }
@@ -447,7 +458,7 @@ export function App() {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onMenuKey, true);
     };
-  }, [menu, recentsMenu, store.notes]);
+  }, [menu, recentsMenu, store.autoSave, store.notes]);
 
   useEffect(() => { if (newTagOpen) requestAnimationFrame(() => tagInputRef.current?.focus()); }, [newTagOpen]);
   useEffect(() => { if (palette) requestAnimationFrame(() => palInputRef.current?.focus()); }, [palette]);
@@ -773,13 +784,13 @@ export function App() {
                     <span class="num-badge">{i + 1}</span>
                   ) : (
                     <>
-                      {store.updatingNoteIds.has(n.id) && (
+                      {store.updatingNoteIds.has(n.id) && (!store.autoSave || saving || store.syncStatus === "error") && (
                         <span
-                          title={saving ? "Saving to Drive…" : "Unsaved"}
-                          aria-label={saving ? "Saving to Drive…" : "Unsaved"}
+                          title={saving ? "Saving to Drive…" : store.syncStatus === "error" ? "Save failed" : "Unsaved"}
+                          aria-label={saving ? "Saving to Drive…" : store.syncStatus === "error" ? "Save failed" : "Unsaved"}
                           style={{ display: "inline-flex", alignItems: "center", color: saving ? "var(--text-2)" : undefined }}
                         >
-                          {saving ? <IconSpinner size={13} /> : <IconDot size={15} />}
+                          {saving ? <IconSpinner size={13} /> : <IconDot size={15} color={store.syncStatus === "error" ? "#ef6461" : "#facc15"} />}
                         </span>
                       )}
                       {n.favorite && <IconHeart size={11} class="fav-dot" filled />}
@@ -890,7 +901,7 @@ export function App() {
                 type="button"
                 class="phone-back-btn"
                 aria-label="Back to notes"
-                onClick={() => setPhoneScreen("list")}
+                onClick={() => { store.flushAutoSave(); setPhoneScreen("list"); }}
               >
                 <IconChevron direction="left" size={20} />
                 <span>Notes</span>
@@ -929,7 +940,7 @@ export function App() {
               {isPhone ? (
                 <button
                   type="button"
-                  class={`phone-save-pill ${store.syncStatus === "error" ? "error" : activeSaving ? "saving" : activeDirty ? "pending" : "saved"}`}
+                  class={`phone-save-pill ${store.syncStatus === "error" ? "error" : (activeSaving || (store.autoSave && activeDirty)) ? "saving" : activeDirty ? "pending" : "saved"}`}
                   onClick={() => {
                     if (store.syncStatus === "error" && authSyncError) void store.signOutGoogle();
                     else void store.saveNote(store.activeNote!.id);
@@ -940,27 +951,29 @@ export function App() {
                     : activeSaving || store.syncStatus === "syncing"
                       ? "Saving…"
                       : activeDirty
-                        ? "Saving…"
+                        ? store.autoSave ? "Saving…" : "Save"
                         : "Saved"}
                 </button>
-              ) : (
+              ) : (!store.autoSave || activeSaving || (store.syncStatus === "error" && activeDirty)) && (
                 <button
                   type="button"
                   class="icon-btn"
                   title={
                     activeSaving
                       ? "Saving to Drive…"
-                      : activeDirty
-                        ? "Unsaved — press ⌘S or lock to save to Drive"
-                        : "Saved to Drive"
+                      : store.syncStatus === "error" && activeDirty
+                        ? "Save failed — click to retry"
+                        : activeDirty
+                          ? "Unsaved — press ⌘S or lock to save to Drive"
+                          : "Saved to Drive"
                   }
                   onClick={() => { void store.saveNote(store.activeNote!.id); }}
-                  style={{ color: activeSaving ? "var(--text-2)" : "#facc15" }}
+                  style={{ color: activeSaving ? "var(--text-2)" : store.syncStatus === "error" && activeDirty ? "#ef6461" : "#facc15" }}
                 >
                   {activeSaving
                     ? <IconSpinner size={13} />
                     : activeDirty
-                      ? <IconDot size={16} />
+                      ? <IconDot size={16} color={store.syncStatus === "error" ? "#ef6461" : "#facc15"} />
                       : <IconSaved />}
                 </button>
               )}
@@ -1040,9 +1053,15 @@ export function App() {
             <IconLock size={12} locked={!!menuNote.locked} /><span class="m-lbl">{menuNote.locked ? "Unlock" : "Lock"}</span><span class="m-key">⌘L</span>
           </button>
           {menu.toolbar && (
-            <button type="button" class="menu-item" disabled={!store.canLockAllNotes} onClick={() => { store.lockAllNotes(); setMenu(null); }}>
-              <IconLock size={12} locked /><span class="m-lbl">Lock all notes</span><span class="m-key">⌘⇧L</span>
-            </button>
+            <>
+              <button type="button" class="menu-item" disabled={!store.canLockAllNotes} onClick={() => { store.lockAllNotes(); setMenu(null); }}>
+                <IconLock size={12} locked /><span class="m-lbl">Lock all notes</span><span class="m-key">⌘⇧L</span>
+              </button>
+              <button type="button" class="menu-item" onClick={() => { store.setAutoSave(!store.autoSave); setMenu(null); }}>
+                <IconBookmarkOutline size={12} /><span class="m-lbl">Auto-save</span>
+                {store.autoSave ? <IconCheck size={11} /> : <span class="m-key">S</span>}
+              </button>
+            </>
           )}
           <button type="button" class="menu-item" onClick={() => { store.duplicateNote(menuNote.id); setMenu(null); showToast("Duplicated note"); }}>
             <IconCopy size={12} /><span class="m-lbl">Duplicate</span><span class="m-key">D</span>

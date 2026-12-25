@@ -1054,6 +1054,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   snapRef.current = { title, blocks };
   const noteIdRef = useRef(note.id);
   noteIdRef.current = note.id;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const composingRef = useRef(false);
+  const pendingAfterComposeRef = useRef(false);
   const undoMapRef = useRef<Record<string, { title: string; blocks: Block[]; ts: number }[]>>({});
   const redoMapRef = useRef<Record<string, { title: string; blocks: Block[] }[]>>({});
 
@@ -1082,29 +1086,46 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   }, []);
 
   const push = useCallback((t: string, b: Block[]) => {
-    if (pushTimer.current) clearTimeout(pushTimer.current);
+    if (pushTimer.current) {
+      clearTimeout(pushTimer.current);
+      pushTimer.current = null;
+    }
+    if (composingRef.current) {
+      pendingAfterComposeRef.current = true;
+      return;
+    }
     // includeTitle=false: the title has its own column; embedding it would
     // duplicate an H1 on every reload.
     if (!isTauri()) {
-      onChange(t, blocksToMarkdown(t, b, false));
+      onChangeRef.current(t, blocksToMarkdown(t, b, false));
       return;
     }
     pushTimer.current = setTimeout(() => {
       pushTimer.current = null;
-      onChange(t, blocksToMarkdown(t, b, false));
+      if (composingRef.current) {
+        pendingAfterComposeRef.current = true;
+        return;
+      }
+      onChangeRef.current(t, blocksToMarkdown(t, b, false));
     }, 250);
-  }, [onChange]);
+  }, []);
 
   useEffect(() => {
     const flushNow = () => {
-      if (!pushTimer.current) return;
-      clearTimeout(pushTimer.current);
-      pushTimer.current = null;
-      onChange(snapRef.current.title, blocksToMarkdown(snapRef.current.title, snapRef.current.blocks, false));
+      if (!pushTimer.current && !pendingAfterComposeRef.current) return;
+      if (pushTimer.current) {
+        clearTimeout(pushTimer.current);
+        pushTimer.current = null;
+      }
+      pendingAfterComposeRef.current = false;
+      onChangeRef.current(snapRef.current.title, blocksToMarkdown(snapRef.current.title, snapRef.current.blocks, false));
     };
     window.addEventListener("noto:flush-editor", flushNow);
-    return () => window.removeEventListener("noto:flush-editor", flushNow);
-  }, [onChange]);
+    return () => {
+      window.removeEventListener("noto:flush-editor", flushNow);
+      flushNow();
+    };
+  }, []);
 
   const commit = useCallback((t: string, b: Block[]) => {
     if (locked) return;
@@ -1186,7 +1207,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   }, [locked, push, recordHistory]);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }, activeBlockId: string | null) => {
-    if (pushTimer.current) clearTimeout(pushTimer.current);
+    if (pushTimer.current) {
+      clearTimeout(pushTimer.current);
+      pushTimer.current = null;
+    }
+    pendingAfterComposeRef.current = false;
     const activeEl = document.activeElement as HTMLElement | null;
     if (activeEl && activeEl !== titleRef.current) activeEl.blur();
     snapRef.current = { title: snap.title, blocks: snap.blocks };
@@ -1603,7 +1628,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (el) el.innerHTML = renderInline(nextText);
     commit(snapRef.current.title, next);
     if (flushNow) {
-      if (pushTimer.current) clearTimeout(pushTimer.current);
+      if (pushTimer.current) {
+        clearTimeout(pushTimer.current);
+        pushTimer.current = null;
+      }
+      pendingAfterComposeRef.current = false;
       onChange(snapRef.current.title, blocksToMarkdown(snapRef.current.title, next, false));
     }
     setLinkPicker(null);
@@ -2402,6 +2431,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       tabIndex={-1}
       className={editorLayoutClass(note.fullWidth, settings.editorWidth)}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false;
+        if (pendingAfterComposeRef.current) {
+          pendingAfterComposeRef.current = false;
+          push(snapRef.current.title, snapRef.current.blocks);
+        }
+      }}
       onClickCapture={(e) => {
         const btn = (e.target as HTMLElement | null)?.closest?.("[data-copy-btn]") as HTMLElement | null;
         if (!btn) return;

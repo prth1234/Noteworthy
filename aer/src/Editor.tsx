@@ -652,6 +652,10 @@ export function Editor({
     });
     setFindIdx(0);
   };
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const composingRef = useRef(false);
+  const pendingAfterComposeRef = useRef(false);
   const undoMapRef = useRef<Record<string, { title: string; blocks: Block[]; ts: number }[]>>({});
   const redoMapRef = useRef<Record<string, { title: string; blocks: Block[] }[]>>({});
 
@@ -685,10 +689,28 @@ export function Editor({
     snapRef.current = { title: t, blocks: bs };
     setTitle(t);
     setBlocks(bs);
-    onChange(t, blocksToMarkdown(bs));
-  }, [locked, onChange, recordHistory]);
+    if (composingRef.current) {
+      pendingAfterComposeRef.current = true;
+      return;
+    }
+    onChangeRef.current(t, blocksToMarkdown(bs));
+  }, [locked, recordHistory]);
+
+  useEffect(() => {
+    const flushNow = () => {
+      if (!pendingAfterComposeRef.current) return;
+      pendingAfterComposeRef.current = false;
+      onChangeRef.current(snapRef.current.title, blocksToMarkdown(snapRef.current.blocks));
+    };
+    window.addEventListener("noto:flush-editor", flushNow);
+    return () => {
+      window.removeEventListener("noto:flush-editor", flushNow);
+      flushNow();
+    };
+  }, []);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }) => {
+    pendingAfterComposeRef.current = false;
     const activeEl = document.activeElement as HTMLElement | null;
     if (activeEl && activeEl !== titleRef.current) activeEl.blur();
     snapRef.current = { title: snap.title, blocks: snap.blocks };
@@ -1151,6 +1173,16 @@ export function Editor({
         if (blockSel) setBlockSel(null);
         const host = t.closest<HTMLElement>("[data-bidx]");
         if (host && blocks.length > 1) dragRef.current = { anchor: Number(host.dataset.bidx), crossed: false };
+      }}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false;
+        if (pendingAfterComposeRef.current) {
+          pendingAfterComposeRef.current = false;
+          onChangeRef.current(snapRef.current.title, blocksToMarkdown(snapRef.current.blocks));
+        }
       }}
     >
       {findOpen && (

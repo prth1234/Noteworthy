@@ -14,6 +14,7 @@ import { scoreNoteSearch } from "./src/lib/search";
 import { activeNoteAfterRefresh, adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit } from "./src/lib/noteHistory";
 import { pickQuickPreferences, readQuickPrefsCache, resolvePrimaryActionNote, writeQuickPrefsCache, QUICK_PREFS_LS_KEY } from "./src/lib/quickPreferences";
 import { DEFAULT_SETTINGS } from "./src/lib/types";
+import { AUTO_SAVE_DEBOUNCE_MS, AUTO_SAVE_MAX_WAIT_MS, createAutoSaveScheduler, shouldConfirmSyncedEntry } from "./src/lib/autoSave";
 import { blocksToMarkdown as aerBlocksToMarkdown, markdownToBlocks as aerMarkdownToBlocks } from "./aer/src/lib/blocks";
 
 let pass = 0, fail = 0;
@@ -161,6 +162,7 @@ eq("wrap-code", toggleWrap("x = 1", 0, 5, "`"), { text: "`x = 1`", start: 0, end
 import { DEFAULT_SETTINGS } from "./src/lib/types";
 eq("global-default", DEFAULT_SETTINGS.globalShortcut, "Cmd+H");
 eq("global-enabled", DEFAULT_SETTINGS.globalShortcutEnabled, true);
+eq("autosave-default", DEFAULT_SETTINGS.autoSave, true);
 eq("density-default", DEFAULT_SETTINGS.sidebarDensity, "compact");
 eq("code-size-default", DEFAULT_SETTINGS.codeFontSize, 12);
 eq("ui-scale-default", DEFAULT_SETTINGS.uiScale, 16);
@@ -473,6 +475,84 @@ async function main() {
     mem.set(QUICK_PREFS_LS_KEY, "{broken");
     const recovered = readQuickPrefsCache({ noteIcon: "file" }, storage);
     eq("quick-prefs-corrupt-fallback", recovered.preferences.noteIcon, "file");
+  }
+
+  // Auto-save scheduler (debounce + maxWait + flush + cancel) & mid-upload revision guard
+  {
+    eq("autosave-constants", [AUTO_SAVE_DEBOUNCE_MS, AUTO_SAVE_MAX_WAIT_MS], [1500, 8000]);
+    let clock = 1000;
+    let nextTimerId = 1;
+    const timers = new Map<number, { fireAt: number; fn: () => void }>();
+    let fires = 0;
+    const advanceTo = (target: number) => {
+      clock = target;
+      for (const [id, entry] of [...timers.entries()].sort((a, b) => a[1].fireAt - b[1].fireAt)) {
+        if (entry.fireAt <= clock) {
+          timers.delete(id);
+          entry.fn();
+        }
+      }
+    };
+    const sched = createAutoSaveScheduler(
+      () => { fires++; },
+      {
+        debounceMs: 1500,
+        maxWaitMs: 8000,
+        now: () => clock,
+        setTimer: (fn, ms) => {
+          const id = nextTimerId++;
+          timers.set(id, { fireAt: clock + ms, fn });
+          return id as unknown as ReturnType<typeof setTimeout>;
+        },
+        clearTimer: (id) => {
+          timers.delete(id as unknown as number);
+        },
+      },
+    );
+
+    // 1) Normal trailing-edge debounce waits for 1.5s of quiet
+    sched.schedule();
+    eq("autosave-scheduled", sched.isScheduled(), true);
+    advanceTo(2000); // +1000ms: another keystroke resets trailing timer
+    sched.schedule();
+    advanceTo(3400); // +1400ms since last keystroke: not yet fired
+    eq("autosave-debounce-hold", fires, 0);
+    advanceTo(3500); // +1500ms since last keystroke: fires once
+    eq("autosave-debounce-fired", [fires, sched.isScheduled()], [1, false]);
+
+    // 2) Continuous typing hits maxWait ceiling (8000ms) without waiting forever
+    clock = 10_000;
+    for (let step = 0; step < 8; step++) {
+      sched.schedule();
+      advanceTo(10_000 + (step + 1) * 900); // 900ms between keystrokes (< 1500ms debounce)
+    }
+    // At t = 17,200 (7200ms elapsed), still hasn't hit 8000ms maxWait
+    eq("autosave-maxwait-before", fires, 1);
+    sched.schedule(); // Remaining maxWait = 800ms (< 1500ms)
+    advanceTo(18_000); // Exactly 8000ms since burst started at 10,000!
+    eq("autosave-maxwait-checkpoint", [fires, sched.isScheduled()], [2, false]);
+
+    // 3) Explicit flush fires immediately and clears timer; cancel drops pending timer
+    clock = 20_000;
+    sched.schedule();
+    sched.flush();
+    eq("autosave-flush-immediate", [fires, sched.isScheduled()], [3, false]);
+    advanceTo(25_000);
+    eq("autosave-flush-no-double", fires, 3);
+    sched.schedule();
+    sched.cancel();
+    advanceTo(30_000);
+    eq("autosave-cancel-silent", [fires, sched.isScheduled()], [3, false]);
+
+    // 4) Mid-upload keystroke preservation invariant
+    const qMap: SyncQueueMap = new Map();
+    enqueueSyncEntries(qMap, ["note-a"], "upsert", 5000);
+    const snapBeforeUpload = qMap.get("note-a")?.updatedAt;
+    eq("autosave-confirm-unchanged", shouldConfirmSyncedEntry(qMap.get("note-a"), snapBeforeUpload), true);
+    // Simulate a keystroke arriving during upload (even in the same millisecond!)
+    enqueueSyncEntries(qMap, ["note-a"], "upsert", 5000);
+    eq("autosave-preserve-mid-upload-edit", shouldConfirmSyncedEntry(qMap.get("note-a"), snapBeforeUpload), false);
+    eq("autosave-missing-snap-safe", shouldConfirmSyncedEntry(qMap.get("note-a"), undefined), false);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

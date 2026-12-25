@@ -78,6 +78,7 @@ export interface Settings {
   lineHeight: number;
   editorWidth: "narrow" | "comfortable" | "wide";
   smartUrl: SmartUrlMode;
+  autoSave: boolean;
   spellcheck: boolean;
   showLineNumbers: boolean;
   codeFontSize: number;
@@ -126,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lineHeight: 1.65,
   editorWidth: "comfortable",
   smartUrl: "bookmark",
+  autoSave: true,
   spellcheck: true,
   showLineNumbers: false,
   codeFontSize: 12,

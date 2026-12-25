@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { activeNoteAfterRefresh } from "../../../src/lib/noteHistory";
+import { createAutoSaveScheduler, shouldConfirmSyncedEntry } from "../../../src/lib/autoSave";
 import { blocksToMarkdown, markdownToBlocks, resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
   DriveUpdateError, clearGoogleAuth, deleteDriveNote, deleteVisibleMarkdownFile, ensureVisibleMarkdownFolder,
@@ -15,8 +16,18 @@ import {
 } from "./syncQueue";
 
 const LS_KEY = "noto.lite.v1";
+const AUTO_SAVE_LS_KEY = "noto.lite.autoSave";
 const MIGRATED_KEY = "noto.lite.shared_migrated";
 export const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readInitialAutoSave(): boolean {
+  try {
+    const raw = localStorage.getItem(AUTO_SAVE_LS_KEY);
+    if (raw === "0" || raw === "false") return false;
+    if (raw === "1" || raw === "true") return true;
+  } catch { /* ignore */ }
+  return true;
+}
 
 interface SharedTag extends Tag {
   icon?: string;
@@ -199,7 +210,17 @@ async function mirrorSqlite(p: Persisted) {
 }
 
 export function useStore() {
-  const [data, setData] = useState<Persisted>(load);
+  const [data, setDataRaw] = useState<Persisted>(load);
+  const stateRef = useRef<Persisted>(data);
+  stateRef.current = data;
+  const setData = useCallback((value: Persisted | ((previous: Persisted) => Persisted)) => {
+    const next = typeof value === "function" ? value(stateRef.current) : value;
+    stateRef.current = next;
+    setDataRaw(next);
+  }, []);
+  const [autoSave, setAutoSaveState] = useState<boolean>(readInitialAutoSave);
+  const autoSaveRef = useRef<boolean>(autoSave);
+  autoSaveRef.current = autoSave;
   const timer = useRef<number | null>(null);
   const skipNextWrite = useRef(false);
   const [refreshSeq, setRefreshSeq] = useState(0);
@@ -224,13 +245,20 @@ export function useStore() {
   const visibleFolderIdRef = useRef<string | null>(null);
   const visibleMdFileMapRef = useRef<Map<string, { fileId: string; name: string }> | null>(null);
   const baseSyncedUpdatedAtRef = useRef<Map<string, number>>(new Map());
-  const drivePushTimerRef = useRef<number | null>(null);
   const syncingRef = useRef(false);
   const pushingRef = useRef(false);
   const repushRef = useRef(false);
-
-  const stateRef = useRef<Persisted>(data);
-  stateRef.current = data;
+  const pendingSyncAfterPushRef = useRef(false);
+  const pendingPushAfterSyncRef = useRef(false);
+  const pushDirtyNotesRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+  const syncDriveNowRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const autoSaveSchedulerRef = useRef<ReturnType<typeof createAutoSaveScheduler> | null>(null);
+  if (!autoSaveSchedulerRef.current) {
+    autoSaveSchedulerRef.current = createAutoSaveScheduler(() => {
+      void pushDirtyNotesRef.current();
+    });
+  }
+  useEffect(() => () => { autoSaveSchedulerRef.current?.cancel(); }, []);
 
   const toDriveEntry = (n: Note): DriveIndexEntry => ({
     id: n.id,
@@ -298,8 +326,13 @@ export function useStore() {
   }, []);
 
   const pushDirtyNotes = useCallback(async (): Promise<boolean> => {
+    autoSaveSchedulerRef.current?.cancel();
     const curAuth = authRef.current;
     if (!curAuth?.accessToken || syncQueueRef.current.size === 0) return true;
+    if (syncingRef.current) {
+      pendingPushAfterSyncRef.current = true;
+      return false;
+    }
     if (pushingRef.current) {
       repushRef.current = true;
       return true;
@@ -342,20 +375,24 @@ export function useStore() {
         const icon = remoteIcons.get(note.id);
         return { ...toDriveEntry(note), icon: icon === undefined ? note.icon : icon };
       };
-      const uploadedIds = new Set<string>();
+      const uploadedRevs = new Map<string, number | undefined>();
       const uploadedEntries = new Map<string, DriveIndexEntry>();
 
       const uploadNote = async (entry: SyncQueueEntry) => {
         const knownId = noteFileIdMapRef.current.get(entry.noteId) ?? null;
+        const snapshotRev = syncQueueRef.current.get(entry.noteId)?.updatedAt;
         if (entry.op === "delete") {
           await deleteDriveNote(token, entry.noteId, knownId);
           noteFileIdMapRef.current.delete(entry.noteId);
-          uploadedIds.add(entry.noteId);
+          uploadedRevs.set(entry.noteId, snapshotRev);
           baseSyncedUpdatedAtRef.current.delete(entry.noteId);
           return;
         }
         const n = stateRef.current.notes.find((x) => x.id === entry.noteId);
-        if (!n) return;
+        if (!n) {
+          uploadedRevs.set(entry.noteId, snapshotRev);
+          return;
+        }
         const driveEntry = entryWithIcon(n);
         const payload = { ...driveEntry, body: n.body ?? "" };
         let savedFileId: string;
@@ -367,7 +404,7 @@ export function useStore() {
           savedFileId = await pushDriveNote(token, payload, undefined);
         }
         noteFileIdMapRef.current.set(n.id, savedFileId);
-        uploadedIds.add(entry.noteId);
+        uploadedRevs.set(entry.noteId, snapshotRev);
         uploadedEntries.set(n.id, driveEntry);
         baseSyncedUpdatedAtRef.current.set(n.id, n.updatedAt);
       };
@@ -385,7 +422,7 @@ export function useStore() {
       if (failedUpload?.status === "rejected") throw failedUpload.reason;
 
       for (const e of pending) {
-        if (e.op === "index") uploadedIds.add(e.noteId);
+        if (e.op === "index") uploadedRevs.set(e.noteId, e.updatedAt);
       }
 
       // Merge remote index with only the entries uploaded in this push so a
@@ -407,7 +444,7 @@ export function useStore() {
       driveIndexFileIdRef.current = await pushDriveIndex(token, nextIndex, driveIndexFileIdRef.current);
       void mirrorVisibleMarkdownNotes(token, noteOps.map((e) => ({ id: e.noteId, op: e.op })));
       const confirmedIds = pending
-        .filter((e) => uploadedIds.has(e.noteId) && syncQueueRef.current.get(e.noteId)?.updatedAt === e.updatedAt)
+        .filter((e) => uploadedRevs.has(e.noteId) && shouldConfirmSyncedEntry(syncQueueRef.current.get(e.noteId), uploadedRevs.get(e.noteId)))
         .map((e) => e.noteId);
       clearSyncEntries(syncQueueRef.current, confirmedIds);
       refreshPendingSyncIds();
@@ -427,12 +464,17 @@ export function useStore() {
       return false;
     } finally {
       pushingRef.current = false;
-      if (repushRef.current && syncQueueRef.current.size > 0) {
-        repushRef.current = false;
+      const repush = repushRef.current;
+      repushRef.current = false;
+      if (repush && syncQueueRef.current.size > 0) {
         void pushDirtyNotes();
+      } else if (pendingSyncAfterPushRef.current) {
+        pendingSyncAfterPushRef.current = false;
+        void syncDriveNowRef.current();
       }
     }
   }, [persistQueueDelete, persistQueueUpsert, refreshPendingSyncIds]);
+  pushDirtyNotesRef.current = pushDirtyNotes;
 
   const markDirty = useCallback((ids: string[], op: SyncOp = "upsert", autoPush = false, savedContent?: SavedContent) => {
     const entries = enqueueSyncEntries(syncQueueRef.current, ids, op);
@@ -441,12 +483,44 @@ export function useStore() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
     refreshPendingSyncIds();
     persistQueueUpsert(entries);
-    if (!autoPush || !authRef.current?.accessToken) return;
-    if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
-    void pushDirtyNotes();
+    if (!authRef.current?.accessToken) return;
+    if (autoPush) {
+      autoSaveSchedulerRef.current?.cancel();
+      void pushDirtyNotes();
+      return;
+    }
+    if (autoSaveRef.current) {
+      autoSaveSchedulerRef.current?.schedule();
+    }
   }, [persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
 
+  const flushAutoSave = useCallback(() => {
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    if (autoSaveRef.current && syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+      autoSaveSchedulerRef.current?.cancel();
+      void pushDirtyNotes();
+    }
+  }, [pushDirtyNotes]);
+
+  const setAutoSave = useCallback((next: boolean) => {
+    const wasAutoSave = autoSaveRef.current;
+    autoSaveRef.current = next;
+    setAutoSaveState(next);
+    try { localStorage.setItem(AUTO_SAVE_LS_KEY, next ? "1" : "0"); } catch { /* quota */ }
+    if (!next) {
+      autoSaveSchedulerRef.current?.cancel();
+    } else if (!wasAutoSave) {
+      window.dispatchEvent(new Event("noto:flush-editor"));
+      if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+        autoSaveSchedulerRef.current?.cancel();
+        void pushDirtyNotes();
+      }
+    }
+  }, [pushDirtyNotes]);
+
   const saveNote = useCallback(async (_id?: string | null) => {
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    autoSaveSchedulerRef.current?.cancel();
     if (syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
       await pushDirtyNotes();
     }
@@ -503,7 +577,12 @@ export function useStore() {
   const syncDriveNow = useCallback(async () => {
     const curAuth = authRef.current;
     if (!curAuth?.accessToken || syncingRef.current) return;
+    if (pushingRef.current) {
+      pendingSyncAfterPushRef.current = true;
+      return;
+    }
     syncingRef.current = true;
+    let syncSucceeded = false;
     setSyncStatus("syncing");
     try {
       const { token, auth: nextAuth } = await getValidAccessToken(curAuth);
@@ -691,6 +770,7 @@ export function useStore() {
 
       setSyncStatus("idle");
       setSyncError(null);
+      syncSucceeded = true;
       if (!visibleMdFileMapRef.current) {
         void mirrorVisibleMarkdownNotes(token, []);
       }
@@ -699,8 +779,14 @@ export function useStore() {
       setSyncError(e instanceof Error ? e.message : "Sync failed");
     } finally {
       syncingRef.current = false;
+      const wantPush = pendingPushAfterSyncRef.current;
+      pendingPushAfterSyncRef.current = false;
+      if ((wantPush || (syncSucceeded && autoSaveRef.current)) && syncQueueRef.current.size > 0) {
+        void pushDirtyNotes();
+      }
     }
-  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds]);
+  }, [hydrateRemoteNote, persistQueueUpsert, pushDirtyNotes, refreshPendingSyncIds, setData]);
+  syncDriveNowRef.current = syncDriveNow;
 
   useEffect(() => {
     let alive = true;
@@ -780,7 +866,7 @@ export function useStore() {
   }, [refreshPendingSyncIds, syncDriveNow]);
 
   const signOutGoogle = useCallback(async () => {
-    if (drivePushTimerRef.current) window.clearTimeout(drivePushTimerRef.current);
+    autoSaveSchedulerRef.current?.cancel();
     syncQueueRef.current.clear();
     baseSyncedUpdatedAtRef.current.clear();
     driveIndexFileIdRef.current = null;
@@ -819,6 +905,7 @@ export function useStore() {
 
   useEffect(() => {
     const flushForSuspend = () => {
+      window.dispatchEvent(new Event("noto:flush-editor"));
       if (timer.current) {
         window.clearTimeout(timer.current);
         timer.current = null;
@@ -826,13 +913,15 @@ export function useStore() {
       try { localStorage.setItem(LS_KEY, JSON.stringify(stateRef.current)); } catch { /* quota */ }
       writeSyncQueueLocal(syncQueueRef.current);
       if (isTauri()) void mirrorSqlite(stateRef.current);
-      if (syncQueueRef.current.size > 0 && authRef.current?.accessToken && !pushingRef.current) {
+      if (autoSaveRef.current && syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+        autoSaveSchedulerRef.current?.cancel();
         void pushDirtyNotes();
       }
     };
     const handleResume = () => {
       if (!authRef.current?.accessToken) return;
-      if (syncQueueRef.current.size > 0) {
+      if (autoSaveRef.current && syncQueueRef.current.size > 0) {
+        autoSaveSchedulerRef.current?.cancel();
         void pushDirtyNotes().then((ok) => {
           if (ok) void syncDriveNow();
         });
@@ -857,6 +946,11 @@ export function useStore() {
   }, [pushDirtyNotes, syncDriveNow]);
 
   const refreshNotes = useCallback(async () => {
+    window.dispatchEvent(new Event("noto:flush-editor"));
+    if (autoSaveRef.current && syncQueueRef.current.size > 0 && authRef.current?.accessToken) {
+      autoSaveSchedulerRef.current?.cancel();
+      await pushDirtyNotes();
+    }
     if (isTauri()) {
       const fromDb = await loadSharedSqlite(stateRef.current, true);
       if (fromDb) {
@@ -870,7 +964,7 @@ export function useStore() {
       await syncDriveNow();
     }
     setRefreshSeq((s) => s + 1);
-  }, [syncDriveNow]);
+  }, [pushDirtyNotes, setData, syncDriveNow]);
 
   const setActive = useCallback((id: string | null) => setData((d) => ({ ...d, activeId: id })), []);
 
@@ -934,6 +1028,7 @@ export function useStore() {
     if (reverted && queued) {
       try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* quota */ }
       clearSyncEntries(syncQueueRef.current, [id]);
+      if (syncQueueRef.current.size === 0) autoSaveSchedulerRef.current?.cancel();
       refreshPendingSyncIds();
       persistQueueDelete([id], queued.updatedAt);
     } else {
@@ -1113,6 +1208,9 @@ export function useStore() {
     purgeNote,
     emptyTrash,
     saveNote,
+    flushAutoSave,
+    autoSave,
+    setAutoSave,
     duplicateNote,
     toggleFavorite,
     togglePin,

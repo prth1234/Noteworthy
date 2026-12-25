@@ -64,6 +64,7 @@ interface Props {
   onCheckUpdates?: () => void;
   updateAvailable?: boolean;
   updatingNoteIds?: ReadonlySet<string>;
+  autoSave?: boolean;
   syncStatus?: "idle" | "syncing" | "error";
   loadingDrive?: boolean;
 }
@@ -549,17 +550,17 @@ export function Sidebar(p: Props) {
                     </span>
                   ) : (
                     <>
-                      {p.updatingNoteIds?.has(n.id) && (
+                      {p.updatingNoteIds?.has(n.id) && (!(p.autoSave ?? true) || saving || p.syncStatus === "error") && (
                         <span
-                          title={saving ? "Saving to Drive…" : "Unsaved"}
-                          aria-label={saving ? "Saving to Drive…" : "Unsaved"}
+                          title={saving ? "Saving to Drive…" : p.syncStatus === "error" ? "Save failed" : "Unsaved"}
+                          aria-label={saving ? "Saving to Drive…" : p.syncStatus === "error" ? "Save failed" : "Unsaved"}
                           className={cn("inline-flex shrink-0 items-center group-hover:hidden", menuOpen && "hidden")}
                         >
                           {saving ? (
                             <Loader className="h-3 w-3 animate-spin text-[var(--noto-text-secondary)]" />
                           ) : (
                             <svg viewBox="0 0 16 16" style={{ width: 12, height: 12 }} aria-hidden="true">
-                              <circle cx="8" cy="8" r="4.5" fill="#facc15" />
+                              <circle cx="8" cy="8" r="4.5" fill={p.syncStatus === "error" ? "#ef6461" : "#facc15"} />
                             </svg>
                           )}
                         </span>

@@ -93,14 +93,19 @@ export const IconSort = ({ size = 12, class: c }: P) => (
     <path d="M18 4v16m-3-3 3 3 3-3" />
   </svg>
 );
-export const IconDot = ({ size = 15, class: c }: P) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="#facc15" class={c}>
+export const IconDot = ({ size = 15, color = "#facc15", class: c }: P & { color?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill={color} class={c}>
     <circle cx="8" cy="8" r="5" />
   </svg>
 );
 export const IconSaved = ({ size = 14, class: c }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" class={c}>
     <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="#facc15" />
+  </svg>
+);
+export const IconBookmarkOutline = ({ size = 12, class: c }: P) => (
+  <svg {...base(size, c)} aria-hidden="true">
+    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
   </svg>
 );
 export const IconSpinner = ({ size = 13, class: c }: P) => (

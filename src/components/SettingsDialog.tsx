@@ -69,7 +69,7 @@ const NAV_GROUPS: { label: string; items: { id: SectionId; label: string; shortc
     label: "App",
     items: [
       { id: "Appearance", label: "Appearance", shortcut: "A", icon: ColorTheme as IconCmp, keywords: "theme dark light system font size heading tabs code block height width density scale app title icon color search translucent" },
-      { id: "Editor", label: "Editor", shortcut: "E", icon: EditPencil as IconCmp, keywords: "url link bookmark spellcheck code line numbers add block icon" },
+      { id: "Editor", label: "Editor", shortcut: "E", icon: EditPencil as IconCmp, keywords: "autosave auto-save save drive url link bookmark spellcheck code line numbers add block icon" },
       { id: "Organize", label: "Organize", shortcut: "O", icon: TagIcon as IconCmp, keywords: "favorite pin sidebar order sort tags custom search panel quick default note" },
       { id: "Keyboard", label: "Keyboard", shortcut: "⌘/", icon: Keyboard as IconCmp, keywords: "shortcut hotkey quick open global markdown" },
     ],
@@ -842,6 +842,10 @@ export function SettingsDialog(p: Props) {
 
             {section === "Editor" && (
               <div>
+                <Row label="Auto-save" description="Automatically save changes to Google Drive as you write. Turn off to save manually with the toolbar bookmark or ⌘S.">
+                  <Switch checked={s.autoSave ?? true} onCheckedChange={(v) => set({ autoSave: v })} />
+                </Row>
+
                 <Row label="Smart URL handling" description="What happens when you paste a bare URL on its own line.">
                   <div className="w-48">
                     <Select

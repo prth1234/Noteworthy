@@ -326,11 +326,12 @@ export default function App() {
     writeQuickIndex(store.notes, store.tags);
   }, [desktop, store.auth?.accessToken, store.driveLoaded, store.notes, store.tags]);
   useEffect(() => listenWorkspace("noto:workspace-hidden", () => {
-    window.dispatchEvent(new Event("noto:flush-editor"));
+    store.flushAutoSave();
     setActiveModal(null);
-  }), []);
+  }), [store.flushAutoSave]);
 
   const openNote = useCallback((id: string) => {
+    if (id !== store.activeId) store.flushAutoSave();
     store.patch((p) => ({
       ...p,
       openTabs: settings.showTabs
@@ -393,6 +394,7 @@ export default function App() {
     const elapsed = Date.now() - s.startTime;
     const threshold = Math.min(110, window.innerWidth * 0.28);
     if (s.lastDx > threshold || (s.lastDx > 44 && elapsed < 260)) {
+      store.flushAutoSave();
       setPhoneScreen("list");
     }
     setSwipeOffset(null);
@@ -416,15 +418,15 @@ export default function App() {
 
   const navigateHistory = useCallback((visit: NoteVisit | null) => {
     if (!visit) return;
-    window.dispatchEvent(new Event("noto:flush-editor"));
+    store.flushAutoSave();
     setNoteHistory((history) => ({ ...history, index: visit.index }));
     if (visit.noteId === null) store.patch((state) => ({ ...state, activeId: null }));
     else openNote(visit.noteId);
-  }, [openNote, store.patch]);
+  }, [openNote, store.flushAutoSave, store.patch]);
 
   const closeTab = useCallback((id: string) => {
     const closesLastTab = store.openTabs.length === 1 && store.openTabs[0] === id;
-    window.dispatchEvent(new Event("noto:flush-editor"));
+    store.flushAutoSave();
     store.patch((p) => {
       const openTabs = p.openTabs.filter((t) => t !== id);
       return { ...p, openTabs, activeId: p.activeId === id ? (openTabs[openTabs.length - 1] ?? null) : p.activeId };
@@ -444,7 +446,7 @@ export default function App() {
   }, [store]);
 
   const closeAllTabs = useCallback(() => {
-    window.dispatchEvent(new Event("noto:flush-editor"));
+    store.flushAutoSave();
     store.patch((p) => ({ ...p, openTabs: [], activeId: null }));
     backgroundWorkspace();
   }, [store]);
@@ -452,6 +454,7 @@ export default function App() {
   const [autoFocusTitle, setAutoFocusTitle] = useState<{ id: string; seq: number } | null>(null);
 
   const newNote = useCallback(() => {
+    store.flushAutoSave();
     const id = store.createNote();
     setAutoFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
     if (isPhone) {
@@ -682,6 +685,12 @@ export default function App() {
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       if (!mod && !e.shiftKey) {
+        if (k === "s") {
+          e.preventDefault(); e.stopPropagation();
+          store.setSettings({ autoSave: !(settings.autoSave ?? true) });
+          setMoreMenuOpen(false);
+          return;
+        }
         if (k === "t") {
           e.preventDefault(); e.stopPropagation();
           store.setSettings({ showTabs: !settings.showTabs });
@@ -734,7 +743,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [moreMenuOpen, activeNote, store, settings.showTabs, exportMd, deleteNote]);
+  }, [moreMenuOpen, activeNote, store, settings.autoSave, settings.showTabs, exportMd, deleteNote]);
 
   const exportJson = useCallback(() => {
     const raw = store.exportBackup();
@@ -842,9 +851,13 @@ export default function App() {
     );
   }
 
+  const autoSave = settings.autoSave ?? true;
   const pendingDriveSave = !!activeNote && store.updatingNoteIds.has(activeNote.id);
   const driveSaving = (desktop || browserSyncReady) && store.syncStatus === "syncing" && pendingDriveSave;
+  const driveSaveFailed = (desktop || browserSyncReady) && store.syncStatus === "error" && pendingDriveSave;
+  const showSaveButton = !autoSave || driveSaving || driveSaveFailed || (!desktop && !browserSyncReady && !!store.storageError);
   const saveLabel = driveSaving ? "Saving to Drive…"
+    : driveSaveFailed ? "Save failed — click to retry"
     : desktop || browserSyncReady
       ? pendingDriveSave ? "Save to Drive" : "Saved to Drive"
       : store.storageError ? "Retry saving to this browser" : "Saved on this device";
@@ -976,6 +989,7 @@ export default function App() {
             onAddTag={store.addTag}
             onToggleNoteTag={store.toggleNoteTag}
             updatingNoteIds={store.updatingNoteIds}
+            autoSave={autoSave}
             syncStatus={store.syncStatus}
             loadingDrive={desktop && (!store.authLoaded || (!!store.auth?.accessToken && !store.driveLoaded && store.syncStatus !== "error"))}
           />
@@ -1004,7 +1018,7 @@ export default function App() {
             <div className="mr-1 flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setPhoneScreen("list")}
+                onClick={() => { store.flushAutoSave(); setPhoneScreen("list"); }}
                 aria-label="Back to notes"
                 className="inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 text-[15px] font-semibold text-[var(--noto-text)] active:bg-[var(--noto-active)]"
               >
@@ -1074,34 +1088,36 @@ export default function App() {
           )}
           {activeNote && (
             <>
-              <Tooltip
-                content={tip(saveLabel, "⌘S")}
-                side="bottom"
-                compact
-              >
-                <Button
-                  color="secondary"
-                  variant="ghost"
-                  size="xs"
-                  uniform
-                  onClick={() => { void store.saveNote(activeNote.id); }}
-                  aria-label={saveLabel}
+              {showSaveButton && (
+                <Tooltip
+                  content={tip(saveLabel, "⌘S")}
+                  side="bottom"
+                  compact
                 >
-                  {driveSaving
-                    ? <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
-                    : (desktop || browserSyncReady) && pendingDriveSave
-                      ? (
-                        <svg viewBox="0 0 16 16" style={{ width: 15, height: 15 }} aria-hidden="true">
-                          <circle cx="8" cy="8" r="4.5" fill="#facc15" />
-                        </svg>
-                      )
-                      : (
-                        <svg viewBox="0 0 24 24" style={{ width: 14, height: 14 }} aria-hidden="true">
-                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="#facc15" />
-                        </svg>
-                      )}
-                </Button>
-              </Tooltip>
+                  <Button
+                    color="secondary"
+                    variant="ghost"
+                    size="xs"
+                    uniform
+                    onClick={() => { void store.saveNote(activeNote.id); }}
+                    aria-label={saveLabel}
+                  >
+                    {driveSaving
+                      ? <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
+                      : (desktop || browserSyncReady) && pendingDriveSave
+                        ? (
+                          <svg viewBox="0 0 16 16" style={{ width: 15, height: 15 }} aria-hidden="true">
+                            <circle cx="8" cy="8" r="4.5" fill={driveSaveFailed ? "#ef6461" : "#facc15"} />
+                          </svg>
+                        )
+                        : (
+                          <svg viewBox="0 0 24 24" style={{ width: 14, height: 14 }} aria-hidden="true">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="#facc15" />
+                          </svg>
+                        )}
+                  </Button>
+                </Tooltip>
+              )}
               <Tooltip content={tip(activeNote.locked ? "Unlock note" : "Lock note", shortcutKeys("lock-note"))} side="bottom" compact>
                 <Button color="secondary" variant="ghost" size="xs" uniform onClick={() => store.toggleLock(activeNote.id)} aria-label={activeNote.locked ? "Unlock note" : "Lock note"}>
                   {activeNote.locked ? (
@@ -1197,6 +1213,17 @@ export default function App() {
                   <Lock className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
                   <span className="flex-1">Lock all notes</span>
                   <span className="text-[10px] text-[var(--noto-text-tertiary)]">⌘⇧L</span>
+                </span>
+              </Menu.Item>
+              <Menu.Item onSelect={() => store.setSettings({ autoSave: !autoSave })}>
+                <span className="flex w-full items-center gap-2 text-[11.5px]">
+                  <svg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span className="flex-1">Auto-save</span>
+                  {autoSave
+                    ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                    : <span className="text-[10px] text-[var(--noto-text-tertiary)]">S</span>}
                 </span>
               </Menu.Item>
               <Menu.Item onSelect={() => store.setSettings({ showTabs: !settings.showTabs })}>
