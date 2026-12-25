@@ -89,7 +89,7 @@ test("plans a main push from the previous release manifest commit", (t) => {
   git("commit", "-qm", "Aer change");
   const script = fileURLToPath(new URL("release-scope.mjs", import.meta.url));
   const run = () => JSON.parse(execFileSync(process.execPath, [script, manifest, "", "push", "refs/heads/main"], {
-    cwd, encoding: "utf8",
+    cwd, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: "" },
   }));
   assert.deepEqual(run(), { noteworthy: false, aer: true });
   git("commit", "--allow-empty", "-qm", "docs only");
