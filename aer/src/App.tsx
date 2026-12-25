@@ -845,17 +845,37 @@ export function App() {
               Sign out
             </button>
           )}
-          {(updater.status === "available" || updater.status === "downloading") && (
+          {updater.status === "available" && (
             <button
               type="button"
               title={`Install v${updater.version} & relaunch`}
               onClick={() => { void updater.installNow(); }}
               style={{ color: "#4ade80", opacity: 1 }}
             >
-              {updater.status === "downloading"
-                ? `Updating${updater.progress !== null ? ` ${updater.progress}%` : "…"}`
-                : `Update v${updater.version}`}
+              Update v{updater.version}
             </button>
+          )}
+          {updater.status === "downloading" && (
+            <span
+              class="aer-progress"
+              role="progressbar"
+              aria-label="Downloading update"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={updater.progress ?? 0}
+            >
+              <span class="aer-progress-track">
+                {(updater.progress ?? 0) > 0 ? (
+                  <span
+                    class="aer-progress-fill"
+                    style={{ width: `${Math.max(8, Math.min(100, updater.progress ?? 0))}%` }}
+                  />
+                ) : (
+                  <span class="aer-progress-fill aer-progress-fill-indeterminate" />
+                )}
+              </span>
+              <span class="aer-progress-pct">{updater.progress ?? 0}%</span>
+            </span>
           )}
           <span>{store.notes.length} {store.notes.length === 1 ? "note" : "notes"}</span>
         </div>

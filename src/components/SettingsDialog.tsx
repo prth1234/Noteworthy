@@ -116,6 +116,44 @@ function Row({ label, description, children, stack, danger }: {
   );
 }
 
+function GreenProgressBar({
+  label,
+  progress = null,
+  showPercent = false,
+}: {
+  label: string;
+  progress?: number | null;
+  showPercent?: boolean;
+}) {
+  const determinate = progress !== null && progress > 0;
+  return (
+    <div
+      className="noto-update-stage noto-update-progress"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={determinate ? 0 : undefined}
+      aria-valuemax={determinate ? 100 : undefined}
+      aria-valuenow={determinate ? progress : undefined}
+    >
+      <div className="noto-update-track">
+        {determinate ? (
+          <div
+            className="noto-update-fill"
+            style={{ width: `${Math.max(8, Math.min(100, progress))}%` }}
+          />
+        ) : (
+          <div className="noto-update-fill noto-update-fill-indeterminate" />
+        )}
+      </div>
+      {showPercent && (
+        <span className="min-w-[30px] text-right font-mono text-[11.5px] tabular-nums text-[var(--noto-text-secondary)]">
+          {progress ?? 0}%
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function SettingsDialog(p: Props) {
   const appVersion = useAppVersion();
   const [section, setSection] = useState<SectionId>("Appearance");
@@ -123,6 +161,9 @@ export function SettingsDialog(p: Props) {
   const [themeFilter, setThemeFilter] = useState<"All" | "Dark" | "Light">("All");
   const [recording, setRecording] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [lockingAll, setLockingAll] = useState(false);
+  const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (lockTimerRef.current) clearTimeout(lockTimerRef.current); }, []);
   const desktop = isTauri();
   const [newTagName, setNewTagName] = useState("");
   const [customIconInput, setCustomIconInput] = useState("");
@@ -1039,9 +1080,28 @@ export function SettingsDialog(p: Props) {
             {section === "Data" && (
               <div>
                 <Row label="Note locking" description="Make all notes read-only. You can unlock notes individually.">
-                  <Button color="secondary" variant="soft" size="xs" pill={false} disabled={!p.canLockAllNotes} onClick={p.onLockAllNotes}>
-                    Lock all notes
-                  </Button>
+                  {lockingAll ? (
+                    <GreenProgressBar key="locking" label="Locking all notes" />
+                  ) : (
+                    <div key="lock-btn" className="noto-update-stage">
+                      <Button
+                        color="secondary"
+                        variant="soft"
+                        size="xs"
+                        pill={false}
+                        className="transition-all duration-200 ease-out active:scale-[0.97]"
+                        disabled={!p.canLockAllNotes}
+                        onClick={() => {
+                          setLockingAll(true);
+                          p.onLockAllNotes?.();
+                          if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+                          lockTimerRef.current = setTimeout(() => setLockingAll(false), 750);
+                        }}
+                      >
+                        Lock all notes
+                      </Button>
+                    </div>
+                  )}
                 </Row>
                 <Row
                   label="Google Drive Sync"
@@ -1057,22 +1117,42 @@ export function SettingsDialog(p: Props) {
                 >
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {p.googleAuth?.accessToken && p.onSyncNow && (
-                      <Button color="secondary" variant="soft" size="xs" pill={false} disabled={p.syncStatus === "syncing"} onClick={p.onSyncNow}>
-                        {p.syncStatus === "syncing" ? "Syncing…" : "Sync now"}
-                      </Button>
+                      p.syncStatus === "syncing" ? (
+                        <GreenProgressBar key="syncing" label="Syncing Google Drive" />
+                      ) : (
+                        <div key="sync-btn" className="noto-update-stage">
+                          <Button
+                            color="secondary"
+                            variant="soft"
+                            size="xs"
+                            pill={false}
+                            className="transition-all duration-200 ease-out active:scale-[0.97]"
+                            onClick={p.onSyncNow}
+                          >
+                            Sync now
+                          </Button>
+                        </div>
+                      )
                     )}
                     {p.onSignInGoogle && (!p.googleAuth?.accessToken || p.googleReconnect) && (
-                      <Button color="secondary" variant="soft" size="xs" pill={false}
-                        disabled={connecting || p.syncStatus === "syncing" || !p.googleConfigured || p.online === false}
-                        onClick={() => {
-                          setConnecting(true);
-                          void p.onSignInGoogle!().catch((error: unknown) => {
-                            toast.error(error instanceof Error ? error.message : "Could not connect Google Drive.");
-                          }).finally(() => setConnecting(false));
-                        }}
-                      >
-                        {connecting ? "Waiting for Google…" : p.googleReconnect ? "Reconnect" : "Connect Google Drive"}
-                      </Button>
+                      connecting ? (
+                        <GreenProgressBar key="connecting" label="Connecting to Google Drive" />
+                      ) : (
+                        <div key="connect-btn" className="noto-update-stage">
+                          <Button color="secondary" variant="soft" size="xs" pill={false}
+                            className="transition-all duration-200 ease-out active:scale-[0.97]"
+                            disabled={p.syncStatus === "syncing" || !p.googleConfigured || p.online === false}
+                            onClick={() => {
+                              setConnecting(true);
+                              void p.onSignInGoogle!().catch((error: unknown) => {
+                                toast.error(error instanceof Error ? error.message : "Could not connect Google Drive.");
+                              }).finally(() => setConnecting(false));
+                            }}
+                          >
+                            {p.googleReconnect ? "Reconnect" : "Connect Google Drive"}
+                          </Button>
+                        </div>
+                      )
                     )}
                     {p.onSignOutGoogle && (
                       <Button color="secondary" variant="soft" size="xs" pill={false}
@@ -1185,29 +1265,12 @@ export function SettingsDialog(p: Props) {
                         </Button>
                       </div>
                     ) : p.updater.status === "downloading" ? (
-                      <div
+                      <GreenProgressBar
                         key="downloading"
-                        className="noto-update-stage noto-update-progress"
-                        role="progressbar"
-                        aria-label="Downloading update"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={p.updater.progress ?? 0}
-                      >
-                        <div className="noto-update-track">
-                          {(p.updater.progress ?? 0) > 0 ? (
-                            <div
-                              className="noto-update-fill"
-                              style={{ width: `${Math.max(8, Math.min(100, p.updater.progress ?? 0))}%` }}
-                            />
-                          ) : (
-                            <div className="noto-update-fill noto-update-fill-indeterminate" />
-                          )}
-                        </div>
-                        <span className="min-w-[30px] text-right font-mono text-[11.5px] tabular-nums text-[var(--noto-text-secondary)]">
-                          {p.updater.progress ?? 0}%
-                        </span>
-                      </div>
+                        label="Downloading update"
+                        progress={p.updater.progress ?? 0}
+                        showPercent
+                      />
                     ) : (
                       <div key="check" className="noto-update-stage gap-2">
                         {p.updater.status === "checking" && (

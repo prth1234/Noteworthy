@@ -997,6 +997,64 @@ html.quick, html.quick body, html.quick #root { background: transparent; }
   transform: translate3d(100%, 0, 0);
   pointer-events: none;
 }
+
+/* Smooth green pill progress bar (for update downloads — never note saves) */
+@keyframes aer-progress-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+@keyframes aer-progress-indeterminate {
+  0% { transform: translateX(-60%); }
+  50% { transform: translateX(120%); }
+  100% { transform: translateX(260%); }
+}
+@keyframes aer-progress-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.aer-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  animation: aer-progress-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.aer-progress-track {
+  position: relative;
+  width: 52px;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.aer-progress-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #269c3c 0%, #30b54a 60%, #34c759 100%);
+  box-shadow: 0 0 8px rgba(48, 181, 74, 0.35);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.aer-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+  animation: aer-progress-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.aer-progress-fill-indeterminate {
+  width: 34%;
+  animation: aer-progress-indeterminate 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.aer-progress-pct {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
 .shell.phone.phone-editor .main {
   transform: translate3d(0, 0, 0);
   pointer-events: auto;
