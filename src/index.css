@@ -248,6 +248,22 @@ html[data-translucent-sidebar="true"] #root {
   caret-color: var(--noto-text);
 }
 
+/* Match @openai/apps-sdk-ui Menu.SubTrigger chevron to compact menu icons */
+[role="menuitem"][aria-haspopup="menu"] > div > svg:last-child {
+  width: 12px;
+  height: 12px;
+  margin-right: -1px;
+  color: var(--noto-text-tertiary);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+[role="menuitem"][aria-haspopup="menu"][data-state="open"] > div > svg:last-child,
+[role="menuitem"][aria-haspopup="menu"][data-highlighted] > div > svg:last-child {
+  color: var(--noto-text-secondary);
+  opacity: 1;
+}
+
 [contenteditable][data-ph]:empty::before {
   content: attr(data-ph);
   color: var(--noto-text-tertiary);
