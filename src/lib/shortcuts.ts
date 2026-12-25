@@ -5,6 +5,7 @@ export interface Shortcut { id: string; label: string; keys: string; action: str
 
 export const SHORTCUTS: Shortcut[] = [
   { id: "new-note", label: "New note", keys: "⌘ N", action: "Create a new note" },
+  { id: "new-tab", label: "New tab", keys: "⌘ T", action: "Create a new note in a new tab (unless ⌘T is assigned elsewhere)" },
   { id: "new-titled", label: "New page with title", keys: "⇧ ⌘ N", action: "In search: create a page titled with the query" },
   { id: "settings", label: "Settings", keys: "⌘ ,", action: "Open settings" },
   { id: "settings-keyboard", label: "Keyboard settings", keys: "⌘ /", action: "Open Keyboard shortcuts in Settings" },
@@ -55,7 +56,7 @@ const webKeys: Record<string, string> = {
   "prev-tab": "⌘ ⌥ ⇧ ↓",
 };
 
-export const desktopShortcutIds = new Set(["quick-open", "zoom-in", "zoom-out", "zoom-reset"]);
+export const desktopShortcutIds = new Set(["new-tab", "quick-open", "zoom-in", "zoom-out", "zoom-reset"]);
 
 export function shortcutKeys(id: string): string {
   const native = SHORTCUTS.find((shortcut) => shortcut.id === id)?.keys ?? "";

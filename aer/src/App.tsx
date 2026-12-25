@@ -107,6 +107,8 @@ export function App() {
     return "created-desc";
   });
   const [recentsMenu, setRecentsMenu] = useState<{ x: number; y: number; kind: "filter" | "sort" } | null>(null);
+  const [tagPicker, setTagPicker] = useState<{ tagId: string; x: number; y: number } | null>(null);
+  const [tagPickerQ, setTagPickerQ] = useState("");
   const [newTagOpen, setNewTagOpen] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [palette, setPalette] = useState(false);
@@ -288,7 +290,7 @@ export function App() {
       if (k === "s" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); void store.saveNote(store.activeId); return; }
       if (k === "l" && !e.shiftKey && !e.altKey && store.activeId) { e.preventDefault(); store.toggleLock(store.activeId); return; }
       if (k === "l" && e.shiftKey && !e.altKey && store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); return; }
-      if (k === "n") { e.preventDefault(); handleNew(); return; }
+      if (k === "n" || (k === "t" && !e.shiftKey && !e.altKey)) { e.preventDefault(); handleNew(); return; }
       if (k === "b") {
         const s = window.getSelection();
         if (s && !s.isCollapsed && s.toString().length > 0) return;
@@ -393,8 +395,8 @@ export function App() {
   useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);
 
   useEffect(() => {
-    if (!menu && !recentsMenu) return;
-    const close = () => { setMenu(null); setRecentsMenu(null); };
+    if (!menu && !recentsMenu && !tagPicker) return;
+    const close = () => { setMenu(null); setRecentsMenu(null); setTagPicker(null); setTagPickerQ(""); };
     const onMenuKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.altKey) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
@@ -458,7 +460,7 @@ export function App() {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onMenuKey, true);
     };
-  }, [menu, recentsMenu, store.autoSave, store.notes]);
+  }, [menu, recentsMenu, tagPicker, store.autoSave, store.notes]);
 
   useEffect(() => { if (newTagOpen) requestAnimationFrame(() => tagInputRef.current?.focus()); }, [newTagOpen]);
   useEffect(() => { if (palette) requestAnimationFrame(() => palInputRef.current?.focus()); }, [palette]);
@@ -614,15 +616,32 @@ export function App() {
             {store.tags.map((t) => {
               const key = `tag:${t.id}`;
               const active = filter === key;
+              const assignedCount = store.notes.reduce((acc, n) => acc + (n.tags.includes(t.id) ? 1 : 0), 0);
               return (
                 <div key={t.id} class={`note-row ${active ? "active" : ""}`} onClick={() => setFilter(active ? "all" : key)}>
                   <IconTag size={12} class="ico" />
                   <span class="title">{t.name}</span>
+                  {assignedCount > 0 && (
+                    <span class="kbd-hint" style={{ fontSize: 10.5, marginRight: 2 }}>{assignedCount}</span>
+                  )}
+                  <button
+                    type="button"
+                    class="dots"
+                    title={`Assign notes to ${t.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      setTagPicker((cur) => cur?.tagId === t.id ? null : { tagId: t.id, x: r.right + 6, y: r.top });
+                      setTagPickerQ("");
+                    }}
+                  >
+                    <IconDots size={12} />
+                  </button>
                   <button
                     type="button"
                     class="dots"
                     title="Delete tag"
-                    onClick={(e) => { e.stopPropagation(); store.deleteTag(t.id); if (active) setFilter("all"); }}
+                    onClick={(e) => { e.stopPropagation(); store.deleteTag(t.id); if (active) setFilter("all"); if (tagPicker?.tagId === t.id) setTagPicker(null); }}
                   >
                     <IconTrash size={11} />
                   </button>
@@ -1134,6 +1153,76 @@ export function App() {
           </button>
         </div>
       )}
+
+      {tagPicker && (() => {
+        const tag = store.tags.find((t) => t.id === tagPicker.tagId);
+        if (!tag) return null;
+        const q = tagPickerQ.trim().toLowerCase();
+        const assignedCount = store.notes.reduce((acc, n) => acc + (n.tags.includes(tag.id) ? 1 : 0), 0);
+        const filtered = [...store.notes]
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .filter((n) => !q || (n.title.trim() || "Untitled").toLowerCase().includes(q));
+        return (
+          <div
+            class="menu"
+            style={{
+              left: Math.min(window.innerWidth - 260, tagPicker.x),
+              top: Math.min(window.innerHeight - 320, tagPicker.y),
+              width: 248,
+              padding: 8,
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px 6px" }}>
+              <span style={{ fontSize: 12, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tag.name}</span>
+              <span style={{ fontSize: 10.5, color: "var(--text-3)" }}>{assignedCount} selected</span>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={tagPickerQ}
+              onInput={(e) => setTagPickerQ((e.currentTarget as HTMLInputElement).value)}
+              placeholder="Search notes..."
+              aria-label="Search notes"
+              style={{
+                width: "100%",
+                padding: "5px 8px",
+                marginBottom: 6,
+                borderRadius: 6,
+                border: "1px solid var(--border)",
+                background: "var(--bg-hover)",
+                color: "var(--text-1)",
+                fontSize: 12,
+                outline: "none",
+              }}
+            />
+            <div style={{ maxHeight: 240, overflowY: "auto" }}>
+              {filtered.length === 0 ? (
+                <div style={{ padding: "12px 6px", textAlign: "center", fontSize: 11.5, color: "var(--text-3)" }}>
+                  No matching notes
+                </div>
+              ) : (
+                filtered.map((n) => {
+                  const has = n.tags.includes(tag.id);
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      class="menu-item"
+                      onClick={() => store.toggleNoteTag(n.id, tag.id)}
+                    >
+                      <span class="m-lbl" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}>
+                        {n.title.trim() || "Untitled"}
+                      </span>
+                      {has && <IconCheck size={12} />}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {palette && (
         <div class="backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPalette(false); }}>

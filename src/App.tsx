@@ -585,11 +585,19 @@ export default function App() {
         showZoomHud(16);
         return;
       }
+      const cmdTAssignedElsewhere =
+        !!settings.globalShortcutEnabled &&
+        /^(?:(?:CommandOrControl|Command|Cmd|Super|Control|Ctrl)\+)+T$/i.test(settings.globalShortcut.trim()) &&
+        !/\+(?:Shift|Alt|Option)\+/i.test(settings.globalShortcut.trim());
       if (mod && !e.shiftKey && ((!e.altKey && e.key.toLowerCase() === "k") || (webAlt && e.code === "KeyK"))) {
         e.preventDefault();
         if (!e.repeat) setActiveModal((modal) => modal === "search" ? null : "search");
       }
-      else if ((desktop && mod && e.key.toLowerCase() === "n") || (webAlt && !e.shiftKey && e.code === "KeyN")) {
+      else if (
+        (desktop && mod && e.key.toLowerCase() === "n") ||
+        (desktop && mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "t" && !cmdTAssignedElsewhere) ||
+        (webAlt && !e.shiftKey && e.code === "KeyN")
+      ) {
         e.preventDefault();
         if (!e.repeat && activeModal === null) newNote();
       }
@@ -666,7 +674,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, activeModal, navigateHistory, previousVisit, nextVisit, store.workspaceReady]);
+  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, settings.globalShortcutEnabled, settings.globalShortcut, activeModal, navigateHistory, previousVisit, nextVisit, store.workspaceReady]);
 
   const tabs = useMemo(
     () => store.openTabs
