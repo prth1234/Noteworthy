@@ -138,10 +138,10 @@ function GreenProgressBar({
       aria-valuenow={determinate ? progress : undefined}
     >
       <div className={cn("noto-update-track", compact && "noto-update-track-compact")}>
-        {determinate ? (
+        {determinate || showPercent ? (
           <div
             className="noto-update-fill"
-            style={{ width: `${Math.max(8, Math.min(100, progress))}%` }}
+            style={{ width: `${Math.max(6, Math.min(100, progress ?? 0))}%` }}
           />
         ) : (
           <div className="noto-update-fill noto-update-fill-indeterminate" />

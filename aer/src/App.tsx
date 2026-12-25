@@ -865,14 +865,10 @@ export function App() {
               aria-valuenow={updater.progress ?? 0}
             >
               <span class="aer-progress-track">
-                {(updater.progress ?? 0) > 0 ? (
-                  <span
-                    class="aer-progress-fill"
-                    style={{ width: `${Math.max(8, Math.min(100, updater.progress ?? 0))}%` }}
-                  />
-                ) : (
-                  <span class="aer-progress-fill aer-progress-fill-indeterminate" />
-                )}
+                <span
+                  class="aer-progress-fill"
+                  style={{ width: `${Math.max(6, Math.min(100, updater.progress ?? 0))}%` }}
+                />
               </span>
               <span class="aer-progress-pct">{updater.progress ?? 0}%</span>
             </span>
