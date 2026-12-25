@@ -25,6 +25,12 @@ prepare (ubuntu-latest)
 
 On a single M3 Pro (18 GB RAM, 11 cores), building Noteworthy and Aer sequentially inside `build-local` avoids CPU/RAM contention and Cargo lock contention while reusing persistent `node_modules/` and `src-tauri/target/` caches. On GitHub-hosted cloud runners, the two apps build in parallel across separate VMs.
 
+### Selective app builds
+
+On `main` pushes, `prepare` compares the previous release manifests with the current commit and only builds the apps whose inputs changed. Noteworthy rebuilds for root app changes; Aer rebuilds for `aer/**` changes plus the small set of shared root files it imports (`src/lib/*`, release-note assets/stylesheet, `desktop.rs`, and the menu icon license). Tag pushes and manual dispatches always build both apps, and the rolling `latest` release keeps the previous assets and manifest for any skipped app intact.
+
+The `build-local` and cloud build jobs receive these flags as `build_noteworthy` / `build_aer` outputs and skip the unaffected build, packaging, upload, and cloud job entirely.
+
 ### Why `prepare` handles fallback
 
 GitHub Actions does not fall back automatically when multiple labels are passed to `runs-on`. Instead, the `prepare` job inspects `runner_mode` (`workflow_dispatch` input or `RUNNER_MODE` repo variable) and checks runner availability before scheduling **exclusively** either `build-local` or the `*-cloud` jobs. This guarantees zero duplicate builds, zero artifact conflicts, and zero duplicate releases.

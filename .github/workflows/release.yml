@@ -16,6 +16,13 @@ on:
       - "Makefile"
       - "noto"
       - "aer/Makefile"
+      - ".github/workflows/web.yml"
+      - ".githooks/**"
+      - "scripts/manage-runner.sh"
+      - "scripts/prepare-release-notes.test.mjs"
+      - "scripts/release-background.test.mjs"
+      - "scripts/release-scope.test.mjs"
+      - "scripts/web-service-worker.js"
   workflow_dispatch:
     inputs:
       runner_mode:
@@ -48,6 +55,8 @@ jobs:
       runner_reason: ${{ steps.select.outputs.reason }}
       prepare_started_at: ${{ steps.timing.outputs.started_at }}
       prepare_ended_at: ${{ steps.select.outputs.ended_at }}
+      build_noteworthy: ${{ steps.scope.outputs.noteworthy }}
+      build_aer: ${{ steps.scope.outputs.aer }}
     steps:
       - name: Record prepare start time
         id: timing
@@ -62,7 +71,7 @@ jobs:
           node-version: "22"
 
       - name: Test release note generation
-        run: node --test scripts/prepare-release-notes.test.mjs
+        run: node --test scripts/prepare-release-notes.test.mjs scripts/release-background.test.mjs scripts/release-scope.test.mjs
 
       - name: Collect release highlights
         id: notes
@@ -71,11 +80,54 @@ jobs:
           RELEASE_VERSION: 0.1.${{ github.run_number }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
+          PREVIOUS_DIR="$RUNNER_TEMP/previous-release"
           PREVIOUS_MANIFEST="$RUNNER_TEMP/previous-noteworthy.json"
-          if ! gh release download latest --pattern latest.json --output "$PREVIOUS_MANIFEST"; then
-            echo "::warning::Previous release manifest unavailable. Using repository history."
+          rm -rf "$PREVIOUS_DIR" "$PREVIOUS_MANIFEST"
+          mkdir -p "$PREVIOUS_DIR"
+          if ! gh release download latest --pattern 'latest*.json' --dir "$PREVIOUS_DIR"; then
+            echo "::warning::Previous release manifests unavailable. Using repository history."
+          else
+            if ! node - "$PREVIOUS_DIR" "$PREVIOUS_MANIFEST" <<'NODE'
+          const fs = require("fs");
+          const path = require("path");
+          const { execFileSync } = require("child_process");
+          const dir = process.argv[2];
+          const target = process.argv[3];
+          const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          const isAncestor = (commit) => {
+            if (!/^[a-f0-9]{40}$/i.test(commit)) return false;
+            try {
+              execFileSync("git", ["merge-base", "--is-ancestor", commit, head], { stdio: "ignore" });
+              return true;
+            } catch { return false; }
+          };
+          let newest = null;
+          for (const file of fs.readdirSync(dir).filter((name) => /^latest(?:-aer)?\.json$/.test(name))) {
+            try {
+              const data = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+              const commit = typeof data.commit === "string" ? data.commit : /\(([a-f0-9]{40})\)$/i.exec(data.notes ?? "")?.[1];
+              if (!isAncestor(commit)) continue;
+              const time = Number(execFileSync("git", ["show", "-s", "--format=%ct", commit], { encoding: "utf8" }).trim());
+              if (!newest || time > newest.time) newest = { file: path.join(dir, file), time };
+            } catch { /* Ignore unreadable manifests. */ }
+          }
+          if (!newest) process.exit(1);
+          fs.copyFileSync(newest.file, target);
+          NODE
+            then
+              echo "::warning::No usable previous release manifest. Using repository history."
+            fi
           fi
           node scripts/prepare-release-notes.mjs "$RELEASE_VERSION" "$PREVIOUS_MANIFEST" "$PUSH_BEFORE"
+
+      - name: Plan affected app builds
+        id: scope
+        env:
+          PREVIOUS_MANIFEST: ${{ runner.temp }}/previous-noteworthy.json
+          PUSH_BEFORE: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+        run: node scripts/release-scope.mjs "$PREVIOUS_MANIFEST" "$PUSH_BEFORE" "$EVENT_NAME" "$REF_NAME"
 
       - name: Select macOS build runner
         id: select
@@ -224,6 +276,7 @@ jobs:
 
       - name: Build Noteworthy (universal macOS DMG + Updater)
         id: build_noto
+        if: needs.prepare.outputs.build_noteworthy == 'true'
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           VITE_RELEASE_NOTES: ${{ needs.prepare.outputs.metadata }}
@@ -247,6 +300,7 @@ jobs:
 
       - name: Package Noteworthy DMG & updater manifest
         id: pkg_noto
+        if: needs.prepare.outputs.build_noteworthy == 'true'
         env:
           RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
           RELEASE_BODY: ${{ needs.prepare.outputs.body }}
@@ -281,9 +335,11 @@ jobs:
 
       - name: Upload Noteworthy DMG & updater artifacts
         id: up_noto_start
+        if: needs.prepare.outputs.build_noteworthy == 'true'
         run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
+        if: needs.prepare.outputs.build_noteworthy == 'true'
         with:
           name: Noteworthy-macOS-DMG
           path: out/*
@@ -292,12 +348,14 @@ jobs:
 
       - name: Record Noteworthy upload duration
         id: up_noto
+        if: needs.prepare.outputs.build_noteworthy == 'true'
         env:
           T0: ${{ steps.up_noto_start.outputs.t }}
         run: echo "up_sec=$(( $(date +%s) - T0 ))" >> "$GITHUB_OUTPUT"
 
       - name: Build Noteworthy Aer (sequential, universal macOS DMG + Updater)
         id: build_aer
+        if: needs.prepare.outputs.build_aer == 'true'
         working-directory: aer
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -322,6 +380,7 @@ jobs:
 
       - name: Package Aer DMG & updater manifest
         id: pkg_aer
+        if: needs.prepare.outputs.build_aer == 'true'
         working-directory: aer
         env:
           RELEASE_METADATA: ${{ needs.prepare.outputs.metadata }}
@@ -357,9 +416,11 @@ jobs:
 
       - name: Upload Aer DMG & updater artifacts
         id: up_aer_start
+        if: needs.prepare.outputs.build_aer == 'true'
         run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
+        if: needs.prepare.outputs.build_aer == 'true'
         with:
           name: Noteworthy-Aer-macOS-DMG
           path: aer/out/*
@@ -400,7 +461,9 @@ jobs:
 
   build-noteworthy-cloud:
     needs: prepare
-    if: needs.prepare.outputs.runner == 'cloud'
+    if: >-
+      needs.prepare.outputs.runner == 'cloud' &&
+      needs.prepare.outputs.build_noteworthy == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -515,7 +578,9 @@ jobs:
 
   build-aer-cloud:
     needs: prepare
-    if: needs.prepare.outputs.runner == 'cloud'
+    if: >-
+      needs.prepare.outputs.runner == 'cloud' &&
+      needs.prepare.outputs.build_aer == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -636,9 +701,15 @@ jobs:
     if: >-
       always() &&
       needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.build_noteworthy == 'true' || needs.prepare.outputs.build_aer == 'true') &&
       (
         (needs.prepare.outputs.runner == 'local' && needs.build-local.result == 'success') ||
-        (needs.prepare.outputs.runner == 'cloud' && needs.build-noteworthy-cloud.result == 'success' && needs.build-aer-cloud.result == 'success')
+        (
+          needs.prepare.outputs.runner == 'cloud' &&
+          (needs.prepare.outputs.build_noteworthy != 'true' || needs.build-noteworthy-cloud.result == 'success') &&
+          (needs.prepare.outputs.build_aer != 'true' || needs.build-aer-cloud.result == 'success') &&
+          (needs.build-noteworthy-cloud.result == 'success' || needs.build-aer-cloud.result == 'success')
+        )
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10

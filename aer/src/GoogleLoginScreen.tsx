@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import loginBg from "./assets/login-bg.svg";
+import loginBg from "./assets/login-bg.jpg";
 import { Dither } from "./Dither";
 
 import { isIOS } from "./lib/platform";

@@ -25,7 +25,7 @@ permissions:
 
 concurrency:
   group: noteworthy-web
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -41,7 +41,7 @@ jobs:
           cache: npm
       - uses: actions/configure-pages@v5
         id: pages
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run validate
       - run: node --test scripts/prepare-release-notes.test.mjs
       - name: Prepare release notes
