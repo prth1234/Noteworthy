@@ -216,6 +216,7 @@ jobs:
     needs: prepare
     if: >-
       needs.prepare.outputs.runner == 'local' &&
+      (needs.prepare.outputs.build_noteworthy == 'true' || needs.prepare.outputs.build_aer == 'true') &&
       github.repository == 'prth1234/Noteworthy' &&
       github.event_name != 'pull_request' &&
       github.event_name != 'pull_request_target'
