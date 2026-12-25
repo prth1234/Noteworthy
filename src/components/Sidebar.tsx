@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
@@ -100,6 +100,7 @@ export function Sidebar(p: Props) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
   const [tagNoteQuery, setTagNoteQuery] = useState("");
+  const listScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -147,12 +148,6 @@ export function Sidebar(p: Props) {
     return () => window.removeEventListener("keydown", onMenuKey, true);
   }, [openMenuId, p]);
 
-  useEffect(() => {
-    if (!p.activeId) return;
-    const el = document.querySelector(`[data-sidebar-note="${CSS.escape(p.activeId)}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [p.activeId]);
-
   const list = useMemo(() => {
     const mode = p.noteSort ?? "created-desc";
     let ns = [...p.notes].sort((a, b) => {
@@ -172,6 +167,22 @@ export function Sidebar(p: Props) {
     }
     return ns;
   }, [p.notes, section, recentsFilter, p.pinPosition, p.favPosition, p.noteSort]);
+
+  useEffect(() => {
+    if (!p.activeId || p.collapsed) return;
+    const raf = requestAnimationFrame(() => {
+      const container = listScrollRef.current;
+      if (!container) return;
+      const el = container.querySelector<HTMLElement>(`[data-sidebar-note="${CSS.escape(p.activeId!)}"]`);
+      if (!el) return;
+      const cRect = container.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      if (cRect.height === 0) return;
+      if (eRect.top >= cRect.top && eRect.bottom <= cRect.bottom) return;
+      container.scrollTop = Math.max(0, container.scrollTop + (eRect.top - cRect.top) - (cRect.height - eRect.height) / 2);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [p.activeId, p.collapsed, list.length]);
 
   const { visibleNoteIdsRef } = p;
   useLayoutEffect(() => {
@@ -534,7 +545,7 @@ export function Sidebar(p: Props) {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+      <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
         {section === "trash" ? (
           p.trashedNotes.length === 0 ? (
             <div className="px-3 py-8 text-center text-xs text-[var(--noto-text-tertiary)]">

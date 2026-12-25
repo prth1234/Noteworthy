@@ -242,11 +242,23 @@ export function App() {
     if (isPhone) setPhoneScreen("editor");
   };
 
+  const listScrollRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    if (!store.activeId) return;
-    const el = document.querySelector(`[data-sidebar-note="${CSS.escape(store.activeId)}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [store.activeId]);
+    if (!store.activeId || !sbOpen) return;
+    const raf = requestAnimationFrame(() => {
+      const container = listScrollRef.current;
+      if (!container) return;
+      const el = container.querySelector<HTMLElement>(`[data-sidebar-note="${CSS.escape(store.activeId!)}"]`);
+      if (!el) return;
+      const cRect = container.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      if (cRect.height === 0) return;
+      if (eRect.top >= cRect.top && eRect.bottom <= cRect.bottom) return;
+      container.scrollTop = Math.max(0, container.scrollTop + (eRect.top - cRect.top) - (cRect.height - eRect.height) / 2);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [store.activeId, sbOpen, visibleNotes.length]);
 
   // Global keyboard shortcuts (⌘N, ⌘K, ⌘B, ⌘1–9)
   useEffect(() => {
@@ -753,7 +765,7 @@ export function App() {
           </div>
         )}
 
-        <div class="sb-list">
+        <div ref={listScrollRef} class="sb-list">
           {filter === "trash" ? (
             store.trashedNotes.map((n) => {
               const hrs = Math.max(1, Math.ceil(((n.deletedAt ?? 0) + TRASH_TTL_MS - Date.now()) / 3_600_000));
