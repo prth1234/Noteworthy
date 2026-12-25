@@ -1172,11 +1172,44 @@ export function SettingsDialog(p: Props) {
                     }
                   >
                     {p.updater.status === "available" ? (
-                      <Button color="primary" variant="solid" size="xs" pill={false} onClick={() => { void p.updater?.installNow(); }}>
-                        Install v{p.updater.version} & relaunch
-                      </Button>
+                      <div key="available" className="noto-update-stage">
+                        <Button
+                          color="primary"
+                          variant="solid"
+                          size="xs"
+                          pill={false}
+                          className="transition-all duration-200 ease-out active:scale-[0.97]"
+                          onClick={() => { void p.updater?.installNow(); }}
+                        >
+                          Install v{p.updater.version} & relaunch
+                        </Button>
+                      </div>
+                    ) : p.updater.status === "downloading" ? (
+                      <div
+                        key="downloading"
+                        className="noto-update-stage noto-update-progress"
+                        role="progressbar"
+                        aria-label="Downloading update"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={p.updater.progress ?? 0}
+                      >
+                        <div className="noto-update-track">
+                          {(p.updater.progress ?? 0) > 0 ? (
+                            <div
+                              className="noto-update-fill"
+                              style={{ width: `${Math.max(8, Math.min(100, p.updater.progress ?? 0))}%` }}
+                            />
+                          ) : (
+                            <div className="noto-update-fill noto-update-fill-indeterminate" />
+                          )}
+                        </div>
+                        <span className="min-w-[30px] text-right font-mono text-[11.5px] tabular-nums text-[var(--noto-text-secondary)]">
+                          {p.updater.progress ?? 0}%
+                        </span>
+                      </div>
                     ) : (
-                      <div className="flex items-center gap-2">
+                      <div key={p.updater.status === "checking" ? "checking" : "idle"} className="noto-update-stage gap-2">
                         {p.updater.status === "checking" && (
                           <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
                         )}
@@ -1185,12 +1218,11 @@ export function SettingsDialog(p: Props) {
                           variant="soft"
                           size="xs"
                           pill={false}
-                          disabled={p.updater.status === "checking" || p.updater.status === "downloading"}
+                          className="transition-all duration-200 ease-out active:scale-[0.97]"
+                          disabled={p.updater.status === "checking"}
                           onClick={() => { void p.updater?.checkNow(false); }}
                         >
-                          {p.updater.status === "downloading"
-                            ? `Installing${p.updater.progress !== null ? ` ${p.updater.progress}%` : "…"}`
-                            : "Check for updates"}
+                          Check for updates
                         </Button>
                       </div>
                     )}

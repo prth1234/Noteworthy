@@ -521,3 +521,105 @@ html.quick #root {
     animation: none;
   }
 }
+
+/* Smooth green pill progress bar for update downloads */
+@keyframes noto-update-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes noto-update-indeterminate {
+  0% {
+    transform: translateX(-60%);
+  }
+  50% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.noto-update-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  animation: noto-update-stage-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+@keyframes noto-update-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.noto-update-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.noto-update-track {
+  position: relative;
+  width: 132px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--noto-text) 9%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.noto-update-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #269c3c 0%, #30b54a 60%, #34c759 100%);
+  box-shadow: 0 0 10px rgba(48, 181, 74, 0.35);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  will-change: width;
+}
+
+.noto-update-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  animation: noto-update-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.noto-update-fill-indeterminate {
+  width: 34%;
+  animation: noto-update-indeterminate 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noto-update-stage,
+  .noto-update-progress,
+  .noto-update-fill::after,
+  .noto-update-fill-indeterminate {
+    animation: none;
+  }
+  .noto-update-track,
+  .noto-update-fill {
+    transition: none;
+  }
+}
