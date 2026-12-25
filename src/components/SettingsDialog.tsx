@@ -120,10 +120,12 @@ function GreenProgressBar({
   label,
   progress = null,
   showPercent = false,
+  compact = false,
 }: {
   label: string;
   progress?: number | null;
   showPercent?: boolean;
+  compact?: boolean;
 }) {
   const determinate = progress !== null && progress > 0;
   return (
@@ -135,7 +137,7 @@ function GreenProgressBar({
       aria-valuemax={determinate ? 100 : undefined}
       aria-valuenow={determinate ? progress : undefined}
     >
-      <div className="noto-update-track">
+      <div className={cn("noto-update-track", compact && "noto-update-track-compact")}>
         {determinate ? (
           <div
             className="noto-update-fill"
@@ -1109,7 +1111,7 @@ export function SettingsDialog(p: Props) {
                     p.online === false ? "Offline. Changes are saved on this device."
                       : p.googleReconnect ? "Reconnect to send your saved changes to Google Drive."
                       : p.googleAuth?.accessToken
-                        ? `Signed in as ${p.googleAuth.email}${p.syncStatus === "syncing" ? " · Syncing…" : p.syncError ? ` · ${p.syncError}` : ""}`
+                        ? `Signed in as ${p.googleAuth.email}${p.syncError ? ` · ${p.syncError}` : ""}`
                         : desktop ? "Sign in with Google to access your notes."
                           : p.googleConfigured ? "Connect Google Drive to sync notes across your devices."
                             : "Google Drive sync is unavailable on this deployment. Your notes are saved on this device."
@@ -1118,7 +1120,7 @@ export function SettingsDialog(p: Props) {
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {p.googleAuth?.accessToken && p.onSyncNow && (
                       p.syncStatus === "syncing" ? (
-                        <GreenProgressBar key="syncing" label="Syncing Google Drive" />
+                        <GreenProgressBar key="syncing" label="Syncing Google Drive" compact />
                       ) : (
                         <div key="sync-btn" className="noto-update-stage">
                           <Button
