@@ -1209,7 +1209,7 @@ export function SettingsDialog(p: Props) {
                         </span>
                       </div>
                     ) : (
-                      <div key={p.updater.status === "checking" ? "checking" : "idle"} className="noto-update-stage gap-2">
+                      <div key="check" className="noto-update-stage gap-2">
                         {p.updater.status === "checking" && (
                           <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
                         )}
