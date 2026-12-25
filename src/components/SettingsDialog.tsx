@@ -860,6 +860,22 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row
+                  label="Show note icons in sidebar"
+                  description="Display each note’s icon next to its title in the sidebar, just like in tabs."
+                >
+                  <Switch
+                    checked={s.iconPlacement === "sidebar" || s.iconPlacement === "both"}
+                    onCheckedChange={(on) =>
+                      set({
+                        iconPlacement: on
+                          ? s.iconPlacement === "sidebar" ? "sidebar" : "both"
+                          : "tabs",
+                      })
+                    }
+                  />
+                </Row>
+
                 <Row label="Fallback link icon" description="Shown when a website favicon can't be loaded." stack>
                   <div className="flex flex-wrap gap-1">
                     {LINK_ICONS.map((o) => (
