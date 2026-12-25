@@ -14,9 +14,7 @@ import { TRASH_TTL_MS } from "@/lib/store";
 import type { FavPosition, Note, NoteSort, Settings, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-interface TrashedItem {
-  id: string;
-  title: string;
+interface TrashedItem extends Note {
   deletedAt: number;
 }
 
@@ -24,6 +22,8 @@ interface Props {
   notes: Note[];
   trashedNotes: TrashedItem[];
   activeId: string | null;
+  previewTrashedId?: string | null;
+  onPreviewTrashed?: (id: string | null) => void;
   collapsed: boolean;
   onToggle: () => void;
   onOpen: (id: string) => void;
@@ -273,7 +273,11 @@ export function Sidebar(p: Props) {
         {p.trashedNotes.length > 0 && (
           <button
             type="button"
-            onClick={() => setSection(section === "trash" ? "all" : "trash")}
+            onClick={() => {
+              const next = section === "trash" ? "all" : "trash";
+              setSection(next);
+              if (next !== "trash") p.onPreviewTrashed?.(null);
+            }}
             className={navBtn(section === "trash")}
           >
             <Trash className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
@@ -325,7 +329,7 @@ export function Sidebar(p: Props) {
             {p.trashedNotes.length > 0 && (
               <button
                 type="button"
-                onClick={() => { p.onEmptyTrash(); setSection("all"); }}
+                onClick={() => { p.onEmptyTrash(); p.onPreviewTrashed?.(null); setSection("all"); }}
                 className="text-[11px] text-red-400 hover:text-red-300"
               >
                 Empty
@@ -333,7 +337,7 @@ export function Sidebar(p: Props) {
             )}
             <button
               type="button"
-              onClick={() => setSection("all")}
+              onClick={() => { p.onPreviewTrashed?.(null); setSection("all"); }}
               className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
             >
               Done
@@ -423,11 +427,24 @@ export function Sidebar(p: Props) {
             <div className="space-y-0.5">
               {p.trashedNotes.map((t) => {
                 const hrs = Math.max(1, Math.ceil((t.deletedAt + TRASH_TTL_MS - Date.now()) / 3_600_000));
+                const selected = p.previewTrashedId === t.id;
                 return (
                   <div
                     key={t.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => p.onPreviewTrashed?.(t.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        p.onPreviewTrashed?.(t.id);
+                      }
+                    }}
                     className={cn(
-                      "group flex w-full items-center gap-1.5 rounded-lg text-left text-[var(--noto-text)]/80 hover:bg-[var(--noto-hover)]",
+                      "group flex w-full cursor-pointer items-center gap-1.5 rounded-lg text-left transition-colors",
+                      selected
+                        ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
+                        : "text-[var(--noto-text)]/80 hover:bg-[var(--noto-hover)]",
                       DENSITY_ROW[p.density],
                     )}
                   >
@@ -436,17 +453,19 @@ export function Sidebar(p: Props) {
                     <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
                       <button
                         type="button"
-                        onClick={() => p.onRestore(t.id)}
+                        onClick={(e) => { e.stopPropagation(); p.onRestore(t.id); }}
                         title="Restore"
-                        className="rounded p-1 text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
+                        aria-label="Restore"
+                        className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
                       >
                         <RotateCcw className="h-3 w-3" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => p.onPurge(t.id)}
+                        onClick={(e) => { e.stopPropagation(); p.onPurge(t.id); }}
                         title="Delete forever"
-                        className="rounded p-1 text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-red-400"
+                        aria-label="Delete forever"
+                        className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] hover:bg-[var(--noto-active)] hover:text-red-400"
                       >
                         <Trash className="h-3 w-3" />
                       </button>

@@ -10,7 +10,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { Toaster, toast } from "sonner";
 import { GrCommand } from "react-icons/gr";
-import { useStore } from "@/lib/store";
+import { TRASH_TTL_MS, useStore } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
 import { blocksToMarkdown, isJunkNote } from "@/lib/blocks";
 import { adjacentNoteVisit, EMPTY_NOTE_HISTORY, recordNoteVisit, type NoteVisit } from "@/lib/noteHistory";
@@ -331,6 +331,7 @@ export default function App() {
   }), [store.flushAutoSave]);
 
   const openNote = useCallback((id: string) => {
+    setPreviewTrashedId(null);
     if (id !== store.activeId) store.flushAutoSave();
     store.patch((p) => ({
       ...p,
@@ -452,8 +453,17 @@ export default function App() {
   }, [store]);
 
   const [autoFocusTitle, setAutoFocusTitle] = useState<{ id: string; seq: number } | null>(null);
+  const [previewTrashedId, setPreviewTrashedId] = useState<string | null>(null);
+  const previewTrashed = useMemo(
+    () => (previewTrashedId ? store.trashedNotes.find((t) => t.id === previewTrashedId) ?? null : null),
+    [previewTrashedId, store.trashedNotes],
+  );
+  useEffect(() => {
+    if (previewTrashedId && !previewTrashed) setPreviewTrashedId(null);
+  }, [previewTrashedId, previewTrashed]);
 
   const newNote = useCallback(() => {
+    setPreviewTrashedId(null);
     store.flushAutoSave();
     const id = store.createNote();
     setAutoFocusTitle((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
@@ -949,6 +959,14 @@ export default function App() {
             notes={store.notes}
             trashedNotes={store.trashedNotes}
             activeId={store.activeId}
+            previewTrashedId={previewTrashedId}
+            onPreviewTrashed={(id) => {
+              setPreviewTrashedId(id);
+              if (id && isPhone) {
+                setSwipeOffset(null);
+                setPhoneScreen("editor");
+              }
+            }}
             collapsed={!sidebarOpen}
             translucent={settings.translucentSidebar}
             onToggle={() => setSidebarOpen((v) => !v)}
@@ -956,9 +974,19 @@ export default function App() {
             onNew={newNote}
             onDelete={deleteNote}
             visibleNoteIdsRef={visibleNoteIdsRef}
-            onRestore={(id) => { store.restoreNote(id); toast.success("Restored note"); }}
-            onPurge={store.purgeNote}
-            onEmptyTrash={store.emptyTrash}
+            onRestore={(id) => {
+              if (previewTrashedId === id) setPreviewTrashedId(null);
+              store.restoreNote(id);
+              toast.success("Restored note");
+            }}
+            onPurge={(id) => {
+              if (previewTrashedId === id) setPreviewTrashedId(null);
+              store.purgeNote(id);
+            }}
+            onEmptyTrash={() => {
+              setPreviewTrashedId(null);
+              store.emptyTrash();
+            }}
             onFavorite={store.toggleFavorite}
             onSearch={() => setActiveModal("search")}
             onSettings={() => { setSettingsSection(undefined); setActiveModal("settings"); }}
@@ -1086,7 +1114,7 @@ export default function App() {
           ) : (
             <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
           )}
-          {activeNote && (
+          {activeNote && !previewTrashed && (
             <>
               {showSaveButton && (
                 <Tooltip
@@ -1141,7 +1169,7 @@ export default function App() {
               </Button>
             </Menu.Trigger>
             <Menu.Content side="bottom" align="end" sideOffset={5} minWidth={162}>
-              {activeNote && (
+              {activeNote && !previewTrashed && (
                 <>
                   <Menu.Item onSelect={() => store.toggleFavorite(activeNote.id)}>
                     <span className="flex w-full items-center gap-2 text-[11.5px]">
@@ -1243,7 +1271,7 @@ export default function App() {
                   <span className="text-[10px] text-[var(--noto-text-tertiary)]">R</span>
                 </span>
               </Menu.Item>
-              {activeNote && (
+              {activeNote && !previewTrashed && (
                 <>
                   <Menu.Separator />
                   <Menu.Item onSelect={() => deleteNote(activeNote.id)}>
@@ -1265,7 +1293,72 @@ export default function App() {
         </header>
 
         <div className="noto-canvas min-h-0 flex-1 overflow-y-auto">
-          {activeNote ? (
+          {previewTrashed ? (
+            <div className="flex min-h-full flex-col">
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--noto-border)] bg-[var(--noto-canvas)]/95 px-5 py-2 backdrop-blur-sm">
+                <div className="flex min-w-0 items-center gap-2 text-[12px] text-[var(--noto-text-secondary)]">
+                  <Trash className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-tertiary)]" />
+                  <span className="truncate">
+                    Previewing trashed note · auto-deletes in{" "}
+                    {Math.max(1, Math.ceil((previewTrashed.deletedAt + TRASH_TTL_MS - Date.now()) / 3_600_000))}h
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    color="secondary"
+                    variant="soft"
+                    size="xs"
+                    onClick={() => {
+                      const id = previewTrashed.id;
+                      setPreviewTrashedId(null);
+                      store.restoreNote(id);
+                      toast.success("Restored note");
+                    }}
+                  >
+                    <RotateCcw className="h-3 w-3" /> Restore
+                  </Button>
+                  <Button
+                    color="danger"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      const id = previewTrashed.id;
+                      setPreviewTrashedId(null);
+                      store.purgeNote(id);
+                    }}
+                  >
+                    <Trash className="h-3 w-3" /> Delete forever
+                  </Button>
+                </div>
+              </div>
+              {previewTrashed.pendingRemote ? (
+                <div className={editorLayoutClass(previewTrashed.fullWidth, settings.editorWidth)}>
+                  <div className={cn(editorTitleClass, "truncate")} style={{ fontSize: `${settings.titleFontSize ?? 32}px` }}>
+                    {previewTrashed.title.trim() || "Untitled"}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[13.5px] text-[var(--noto-text-tertiary)]">
+                    <Loader className="h-3.5 w-3.5 animate-spin" />
+                    <span>Loading…</span>
+                  </div>
+                </div>
+              ) : (
+                <Editor
+                  key={`trash-${previewTrashed.id}-${store.refreshSeq}`}
+                  note={previewTrashed}
+                  settings={settings}
+                  notes={store.notes}
+                  onOpenNote={openNote}
+                  onUnlockNote={() => {
+                    const id = previewTrashed.id;
+                    setPreviewTrashedId(null);
+                    store.restoreNote(id);
+                    toast.success("Restored note");
+                  }}
+                  onChange={() => {}}
+                />
+              )}
+            </div>
+          ) : activeNote ? (
             (activeNote.pendingRemote || store.hydratingId === activeNote.id) ? (
               <div className={editorLayoutClass(activeNote.fullWidth, settings.editorWidth)}>
                 <div className={cn(editorTitleClass, "truncate")} style={{ fontSize: `${settings.titleFontSize ?? 32}px` }}>

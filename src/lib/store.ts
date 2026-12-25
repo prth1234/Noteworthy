@@ -307,7 +307,23 @@ export function useStore() {
     return persisted.notes
       .filter((n): n is typeof n & { deletedAt: number } => !!n.deletedAt && n.deletedAt > cutoff)
       .sort((a, b) => b.deletedAt - a.deletedAt)
-      .map((n) => ({ id: n.id, title: n.title, deletedAt: n.deletedAt }));
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        deletedAt: n.deletedAt,
+        icon: n.icon,
+        tags: n.tags,
+        favorite: n.favorite,
+        pinned: n.pinned,
+        fullWidth: n.fullWidth,
+        locked: true,
+        folderId: n.folderId ?? null,
+        parentId: n.parentId ?? null,
+        createdAt: n.createdAt,
+        updatedAt: n.updatedAt,
+        pendingRemote: n.pendingRemote,
+        blocks: markdownToBlocks(n.body ?? "", n.title),
+      }));
   }, [persisted.notes, hideLocalUntilDrive]);
 
   const patch = setPersisted;
