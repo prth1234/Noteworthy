@@ -5,7 +5,9 @@ import {
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
+import { Input } from "@openai/apps-sdk-ui/components/Input";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
+import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { ArrowDownAZ, ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
@@ -96,6 +98,8 @@ export function Sidebar(p: Props) {
   const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
   const [modHeld, setModHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
+  const [tagNoteQuery, setTagNoteQuery] = useState("");
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -297,16 +301,129 @@ export function Sidebar(p: Props) {
             {p.tags.map((t) => {
               const key = `tag:${t.id}`;
               const active = section === key;
+              const pickerOpen = openTagPickerId === t.id;
+              const assignedCount = p.notes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
+              const q = tagNoteQuery.trim().toLowerCase();
+              const filteredNotes = pickerOpen
+                ? [...p.notes]
+                    .sort((a, b) => b.updatedAt - a.updatedAt)
+                    .filter((n) => !q || (n.title.trim() || "Untitled").toLowerCase().includes(q))
+                : [];
               return (
-                <button
+                <div
                   key={t.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSection(active ? "all" : key)}
-                  className={navBtn(active)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSection(active ? "all" : key);
+                    }
+                  }}
+                  className={cn(navBtn(active), "group cursor-pointer pr-1.5")}
                 >
                   <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
                   <span className="min-w-0 flex-1 truncate text-left">{t.name}</span>
-                </button>
+                  {assignedCount > 0 && (
+                    <span
+                      className={cn(
+                        "font-mono text-[10.5px] text-[var(--noto-text-tertiary)] group-hover:hidden",
+                        pickerOpen && "hidden",
+                      )}
+                    >
+                      {assignedCount}
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "ml-auto shrink-0 items-center",
+                      pickerOpen ? "flex" : "hidden group-hover:flex",
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <Popover
+                      open={pickerOpen}
+                      onOpenChange={(next) => {
+                        setOpenTagPickerId(next ? t.id : null);
+                        if (!next) setTagNoteQuery("");
+                      }}
+                    >
+                      <Popover.Trigger>
+                        <button
+                          type="button"
+                          aria-label={`Assign notes to ${t.name}`}
+                          className="flex h-5 w-5 items-center justify-center rounded text-[var(--noto-text-tertiary)] outline-none transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
+                        >
+                          <DotsHorizontal className="h-3.5 w-3.5" />
+                        </button>
+                      </Popover.Trigger>
+                      <Popover.Content side="right" align="start" sideOffset={8} width={264} minWidth={264}>
+                        <div className="flex flex-col gap-2 p-2">
+                          <div className="flex items-center justify-between px-1">
+                            <span className="truncate text-[12px] font-medium text-[var(--noto-text)]">
+                              {t.name}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
+                              {assignedCount} selected
+                            </span>
+                          </div>
+                          <Input
+                            size="sm"
+                            variant="soft"
+                            value={tagNoteQuery}
+                            onChange={(e) => setTagNoteQuery(e.target.value)}
+                            placeholder="Search notes..."
+                            aria-label="Search notes"
+                            startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+                            autoFocus
+                          />
+                          <div className="max-h-[260px] space-y-0.5 overflow-y-auto pr-0.5">
+                            {filteredNotes.length === 0 ? (
+                              <div className="px-2 py-4 text-center text-[12px] text-[var(--noto-text-tertiary)]">
+                                No matching notes
+                              </div>
+                            ) : (
+                              filteredNotes.map((n) => {
+                                const has = (n.tags ?? []).includes(t.id);
+                                return (
+                                  <button
+                                    key={n.id}
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={has}
+                                    onClick={() => p.onToggleNoteTag(n.id, t.id)}
+                                    className={cn(
+                                      "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors",
+                                      has
+                                        ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                        : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                        has
+                                          ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-canvas)]"
+                                          : "border-[var(--noto-border-strong)] bg-transparent",
+                                      )}
+                                    >
+                                      {has && <Check className="h-3 w-3" />}
+                                    </span>
+                                    <span className="min-w-0 flex-1 truncate">
+                                      {n.title.trim() || "Untitled"}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </Popover.Content>
+                    </Popover>
+                  </span>
+                </div>
               );
             })}
           </div>
