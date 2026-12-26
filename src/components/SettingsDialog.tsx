@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
-  ArrowUp, ArrowDown, Check, CloseBold, DownloadSimple, InfoCircle, Keyboard,
+  ArrowUp, ArrowDown, Check, CloseBold, DotsHorizontal, DownloadSimple, InfoCircle, Keyboard,
   ColorTheme, EditPencil, Plus, Search, Storage, Tag as TagIcon, Trash,
   UploadDocuments, XCircleCrossedClose,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -1014,6 +1014,21 @@ export function SettingsDialog(p: Props) {
                     <div className="divide-y divide-[var(--noto-border)]">
                       {p.tags.map((t, i) => (
                         <div key={t.id} className="flex items-center gap-2 py-1.5">
+                          <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                          <input
+                            value={nameDrafts[t.id] ?? t.name}
+                            onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
+                            onBlur={() => commitTagName(t.id, t.name)}
+                            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                            maxLength={40}
+                            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--noto-text)] outline-none"
+                          />
+                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === 0} onClick={() => p.onMoveTag(t.id, -1)} aria-label="Move up">
+                            <ArrowUp className="h-3 w-3" />
+                          </Button>
+                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === p.tags.length - 1} onClick={() => p.onMoveTag(t.id, 1)} aria-label="Move down">
+                            <ArrowDown className="h-3 w-3" />
+                          </Button>
                           <Popover
                             open={tagIconPickerId === t.id}
                             onOpenChange={(next) => {
@@ -1022,17 +1037,23 @@ export function SettingsDialog(p: Props) {
                             }}
                           >
                             <Popover.Trigger>
-                              <button
-                                type="button"
+                              <Button
+                                color="secondary"
+                                variant="ghost"
+                                size="2xs"
+                                pill={false}
+                                uniform
                                 title="Change tag icon"
                                 aria-label={`Change icon for ${t.name}`}
-                                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-[var(--noto-text-secondary)] transition-colors hover:border-[var(--noto-border-strong)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                               >
-                                <NoteIcon id={t.icon} className="h-3.5 w-3.5" />
-                              </button>
+                                <DotsHorizontal className="h-3.5 w-3.5" />
+                              </Button>
                             </Popover.Trigger>
-                            <Popover.Content side="bottom" align="start" sideOffset={6} width={256} minWidth={256}>
+                            <Popover.Content side="bottom" align="end" sideOffset={6} width={256} minWidth={256}>
                               <div className="flex flex-col gap-2 p-2.5">
+                                <div className="px-0.5 text-[11.5px] font-medium text-[var(--noto-text-secondary)]">
+                                  Tag icon
+                                </div>
                                 <div className="flex flex-wrap gap-1">
                                   {NOTE_ICONS.map((o) => (
                                     <button
@@ -1100,20 +1121,6 @@ export function SettingsDialog(p: Props) {
                               </div>
                             </Popover.Content>
                           </Popover>
-                          <input
-                            value={nameDrafts[t.id] ?? t.name}
-                            onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
-                            onBlur={() => commitTagName(t.id, t.name)}
-                            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                            maxLength={40}
-                            className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--noto-text)] outline-none"
-                          />
-                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === 0} onClick={() => p.onMoveTag(t.id, -1)} aria-label="Move up">
-                            <ArrowUp className="h-3 w-3" />
-                          </Button>
-                          <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === p.tags.length - 1} onClick={() => p.onMoveTag(t.id, 1)} aria-label="Move down">
-                            <ArrowDown className="h-3 w-3" />
-                          </Button>
                           <Button
                             color="danger"
                             variant="ghost"
