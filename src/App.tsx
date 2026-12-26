@@ -1464,6 +1464,7 @@ export default function App() {
           googleAuth={store.auth}
           syncStatus={store.syncStatus}
           syncError={store.syncError}
+          lastSyncedAt={store.lastSyncedAt}
           dataDir={store.dataDir}
           onLockAllNotes={store.lockAllNotes}
           canLockAllNotes={store.canLockAllNotes}

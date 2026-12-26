@@ -46,6 +46,7 @@ interface Props {
   googleAuth?: GoogleAuthState | null;
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
+  lastSyncedAt?: number | null;
   dataDir?: string | null;
   onLockAllNotes: () => void;
   canLockAllNotes: boolean;
@@ -115,6 +116,16 @@ function Row({ label, description, children, stack, danger }: {
     </div>
   );
 }
+
+const formatLastSynced = (ts: number): string => {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
 
 function GreenProgressBar({
   label,
@@ -1127,7 +1138,7 @@ export function SettingsDialog(p: Props) {
                     p.online === false ? "Offline. Changes are saved on this device."
                       : p.googleReconnect ? "Reconnect to send your saved changes to Google Drive."
                       : p.googleAuth?.accessToken
-                        ? `Signed in as ${p.googleAuth.email}${p.syncError ? ` · ${p.syncError}` : ""}`
+                        ? `Signed in as ${p.googleAuth.email}${p.syncError ? ` · ${p.syncError}` : p.lastSyncedAt ? ` · Last synced ${formatLastSynced(p.lastSyncedAt)}` : ""}`
                         : desktop ? "Sign in with Google to access your notes."
                           : p.googleConfigured ? "Connect Google Drive to sync notes across your devices."
                             : "Google Drive sync is unavailable on this deployment. Your notes are saved on this device."

@@ -265,6 +265,21 @@ export function useStore() {
   const [authLoaded, setAuthLoaded] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => {
+    try {
+      const raw = Number(localStorage.getItem("noto.lite.last_synced_at.v1"));
+      return Number.isFinite(raw) && raw > 0 ? raw : null;
+    } catch { return null; }
+  });
+  const markSynced = useCallback(() => {
+    const now = Date.now();
+    setLastSyncedAt(now);
+    try { localStorage.setItem("noto.lite.last_synced_at.v1", String(now)); } catch { /* quota */ }
+  }, []);
+  const clearLastSynced = useCallback(() => {
+    setLastSyncedAt(null);
+    try { localStorage.removeItem("noto.lite.last_synced_at.v1"); } catch { /* quota */ }
+  }, []);
   const [hydratingId, setHydratingId] = useState<string | null>(null);
   const authRef = useRef<GoogleAuthState | null>(null);
   authRef.current = auth;
@@ -488,6 +503,7 @@ export function useStore() {
       persistQueueDelete(confirmedIds);
       setSyncStatus("idle");
       setSyncError(null);
+      markSynced();
       if (!visibleMdFileMapRef.current) {
         void mirrorVisibleMarkdownNotes(token, []);
       }
@@ -807,6 +823,7 @@ export function useStore() {
 
       setSyncStatus("idle");
       setSyncError(null);
+      markSynced();
       syncSucceeded = true;
       if (!visibleMdFileMapRef.current) {
         void mirrorVisibleMarkdownNotes(token, []);
@@ -927,6 +944,7 @@ export function useStore() {
     setAuth(null);
     setSyncStatus("idle");
     setSyncError(null);
+    clearLastSynced();
   }, [refreshPendingSyncIds]);
 
   useEffect(() => {
@@ -1263,6 +1281,7 @@ export function useStore() {
     authLoaded,
     syncStatus,
     syncError,
+    lastSyncedAt,
     hydratingId,
     updatingNoteIds,
     signInGoogle,

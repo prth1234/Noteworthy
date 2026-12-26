@@ -846,7 +846,7 @@ export function App() {
                   ? "Google session expired — tap to sign in again"
                   : `Drive sync failed: ${store.syncError ?? "Unknown error"} — click to retry`
                 : store.auth?.accessToken
-                  ? `Signed in as ${store.auth.email} — click to sign out`
+                  ? `Signed in as ${store.auth.email}${store.lastSyncedAt ? ` · Last synced ${new Date(store.lastSyncedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""} — click to sign out`
                   : "Sign in with Google"
             }
             onClick={() => {

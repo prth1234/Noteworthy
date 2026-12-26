@@ -203,6 +203,21 @@ export function useStore() {
   const [driveLoaded, setDriveLoaded] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => {
+    try {
+      const raw = Number(localStorage.getItem("noto.last_synced_at.v1"));
+      return Number.isFinite(raw) && raw > 0 ? raw : null;
+    } catch { return null; }
+  });
+  const markSynced = useCallback(() => {
+    const now = Date.now();
+    setLastSyncedAt(now);
+    try { localStorage.setItem("noto.last_synced_at.v1", String(now)); } catch { /* quota */ }
+  }, []);
+  const clearLastSynced = useCallback(() => {
+    setLastSyncedAt(null);
+    try { localStorage.removeItem("noto.last_synced_at.v1"); } catch { /* quota */ }
+  }, []);
   const [hydratingId, setHydratingId] = useState<string | null>(null);
   const [dataDir, setDataDirState] = useState<string | null>(null);
   const authRef = useRef<GoogleAuthState | null>(null);
@@ -533,6 +548,7 @@ export function useStore() {
       persistQueueDelete(confirmedIds);
       setSyncStatus("idle");
       setSyncError(null);
+      markSynced();
       if (!visibleMdFileMapRef.current) {
         void mirrorVisibleMarkdownNotes(token, []);
       }
@@ -862,6 +878,7 @@ export function useStore() {
 
       setSyncStatus("idle");
       setSyncError(null);
+      markSynced();
       syncSucceeded = true;
       if (!visibleMdFileMapRef.current) {
         void mirrorVisibleMarkdownNotes(token, []);
@@ -1123,6 +1140,7 @@ export function useStore() {
     setDriveLoaded(false);
     setSyncStatus("idle");
     setSyncError(null);
+    clearLastSynced();
   }, [flushBrowser, refreshPendingSyncIds, setPersisted]);
 
   const createNote = useCallback((folderId: string | null = null): string => {
@@ -1551,7 +1569,7 @@ export function useStore() {
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
     addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
-    auth, authLoaded, driveLoaded, syncStatus, syncError, hydratingId, updatingNoteIds, dataDir,
+    auth, authLoaded, driveLoaded, syncStatus, syncError, lastSyncedAt, hydratingId, updatingNoteIds, dataDir,
     signInGoogle, signOutGoogle, syncDriveNow, chooseDataDir, resetDataDir,
     workspaceReady, storageError, exportBackup, replaceBrowserLibrary,
   };
