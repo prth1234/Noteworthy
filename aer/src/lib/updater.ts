@@ -2,6 +2,36 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { isIOS, isTauri } from "./platform";
 
+function formatUpdaterError(err: unknown, action: "check" | "install"): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  const lower = raw.toLowerCase();
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (offline || /error sending request|network|dns|failed to fetch|connection|unreachable|offline/.test(lower)) {
+    return action === "check"
+      ? "Couldn’t reach updates. Check your internet connection."
+      : "Download failed. Check your internet connection.";
+  }
+  if (/timed? ?out|timeout/.test(lower)) {
+    return action === "check"
+      ? "Update check timed out. Please try again."
+      : "Update download timed out. Please try again.";
+  }
+  if (/signature|verify|checksum|invalid/.test(lower)) {
+    return "Update couldn’t be verified. Please try again later.";
+  }
+  if (/https?:\/\/|status code|\b[45]\d{2}\b/.test(lower)) {
+    return action === "check"
+      ? "Update service is unavailable right now."
+      : "Couldn’t download the update right now.";
+  }
+  const clean = raw.trim();
+  return clean && clean.length <= 72
+    ? clean
+    : action === "check"
+      ? "Update check failed. Please try again."
+      : "Update install failed. Please try again.";
+}
+
 export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
 
 export function useUpdater() {
@@ -28,10 +58,9 @@ export function useUpdater() {
       if (!silent) setStatus("up-to-date");
       return null;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : typeof e === "string" ? e : "Update check failed";
       if (!silent) {
         setStatus("error");
-        setError(msg);
+        setError(formatUpdaterError(e, "check"));
       }
       return null;
     }
@@ -62,7 +91,7 @@ export function useUpdater() {
       await relaunch();
     } catch (e) {
       setStatus("error");
-      setError(e instanceof Error ? e.message : typeof e === "string" ? e : "Update install failed");
+      setError(formatUpdaterError(e, "install"));
     }
   }, [updateObj, checkNow]);
 

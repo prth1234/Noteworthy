@@ -100,13 +100,13 @@ function Row({ label, description, children, stack, danger }: {
     return null;
   }
   return (
-    <div className={cn("py-3.5", stack ? "space-y-2.5" : "flex items-center justify-between gap-6")}>
+    <div className={cn("py-3.5", stack ? "space-y-2.5" : "flex items-center justify-between gap-8")}>
       <div className="min-w-0 flex-1">
         <div className={cn("text-[13px] font-medium", danger ? "text-red-500" : "text-[var(--noto-text)]")}>
           {label}
         </div>
         {description && (
-          <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--noto-text-secondary)]">
+          <p className="mt-1 break-words text-[11.5px] leading-snug text-[var(--noto-text-secondary)]">
             {description}
           </p>
         )}
