@@ -6,6 +6,7 @@ import {
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Input } from "@openai/apps-sdk-ui/components/Input";
+import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Select } from "@openai/apps-sdk-ui/components/Select";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
@@ -180,6 +181,8 @@ export function SettingsDialog(p: Props) {
   const desktop = isTauri();
   const [newTagName, setNewTagName] = useState("");
   const [customIconInput, setCustomIconInput] = useState("");
+  const [tagIconPickerId, setTagIconPickerId] = useState<string | null>(null);
+  const [tagIconInput, setTagIconInput] = useState("");
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const iconFileRef = useRef<HTMLInputElement>(null);
@@ -1011,7 +1014,92 @@ export function SettingsDialog(p: Props) {
                     <div className="divide-y divide-[var(--noto-border)]">
                       {p.tags.map((t, i) => (
                         <div key={t.id} className="flex items-center gap-2 py-1.5">
-                          <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                          <Popover
+                            open={tagIconPickerId === t.id}
+                            onOpenChange={(next) => {
+                              setTagIconPickerId(next ? t.id : null);
+                              if (!next) setTagIconInput("");
+                            }}
+                          >
+                            <Popover.Trigger>
+                              <button
+                                type="button"
+                                title="Change tag icon"
+                                aria-label={`Change icon for ${t.name}`}
+                                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-[var(--noto-text-secondary)] transition-colors hover:border-[var(--noto-border-strong)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                              >
+                                <NoteIcon id={t.icon} className="h-3.5 w-3.5" />
+                              </button>
+                            </Popover.Trigger>
+                            <Popover.Content side="bottom" align="start" sideOffset={6} width={256} minWidth={256}>
+                              <div className="flex flex-col gap-2 p-2.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {NOTE_ICONS.map((o) => (
+                                    <button
+                                      key={o.id}
+                                      type="button"
+                                      title={o.label}
+                                      onClick={() => {
+                                        p.onSetTagIcon(t.id, o.id);
+                                        setTagIconPickerId(null);
+                                        setTagIconInput("");
+                                      }}
+                                      className={cn(
+                                        "flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition-colors",
+                                        t.icon === o.id
+                                          ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                          : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                      )}
+                                    >
+                                      <NoteIcon id={o.id} className="h-3.5 w-3.5" />
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex-1">
+                                    <Input
+                                      size="sm"
+                                      variant="soft"
+                                      value={tagIconInput}
+                                      onChange={(e) => setTagIconInput(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter" && tagIconInput.trim()) {
+                                          const raw = tagIconInput.trim();
+                                          const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
+                                            ? raw
+                                            : `custom:${raw.slice(0, 3)}`;
+                                          p.onSetTagIcon(t.id, val);
+                                          setTagIconPickerId(null);
+                                          setTagIconInput("");
+                                        }
+                                      }}
+                                      placeholder="Emoji, symbol, or URL…"
+                                      aria-label="Custom tag icon"
+                                    />
+                                  </div>
+                                  <Button
+                                    color="secondary"
+                                    variant="soft"
+                                    size="sm"
+                                    pill={false}
+                                    disabled={!tagIconInput.trim()}
+                                    onClick={() => {
+                                      const raw = tagIconInput.trim();
+                                      if (!raw) return;
+                                      const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
+                                        ? raw
+                                        : `custom:${raw.slice(0, 3)}`;
+                                      p.onSetTagIcon(t.id, val);
+                                      setTagIconPickerId(null);
+                                      setTagIconInput("");
+                                    }}
+                                  >
+                                    Apply
+                                  </Button>
+                                </div>
+                              </div>
+                            </Popover.Content>
+                          </Popover>
                           <input
                             value={nameDrafts[t.id] ?? t.name}
                             onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
