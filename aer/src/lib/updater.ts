@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { isIOS, isTauri } from "./platform";
+
+const CHECK_TIMEOUT_MS = 12_000;
+const DOWNLOAD_STALL_MS = 20_000;
 
 function formatUpdaterError(err: unknown, action: "check" | "install"): string {
   const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
@@ -39,16 +42,25 @@ export function useUpdater() {
   const [updateObj, setUpdateObj] = useState<Update | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const checkingRef = useRef(false);
+  const installingRef = useRef(false);
 
   const checkNow = useCallback(async (silent = false): Promise<Update | null> => {
     if (!isTauri() || isIOS()) return null;
+    if (checkingRef.current || installingRef.current) return null;
+    checkingRef.current = true;
     if (!silent) {
       setStatus("checking");
       setError(null);
     }
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
-      const update = await check();
+      const update = await Promise.race([
+        check({ timeout: CHECK_TIMEOUT_MS }),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(() => reject(new Error("Request timed out")), CHECK_TIMEOUT_MS + 1000);
+        }),
+      ]);
       if (update) {
         setUpdateObj(update);
         setStatus("available");
@@ -63,35 +75,78 @@ export function useUpdater() {
         setError(formatUpdaterError(e, "check"));
       }
       return null;
+    } finally {
+      checkingRef.current = false;
     }
   }, []);
 
   const installNow = useCallback(async () => {
-    if (!isTauri() || isIOS()) return;
+    if (!isTauri() || isIOS() || installingRef.current) return;
     let target = updateObj;
     if (!target) target = await checkNow(false);
     if (!target) return;
+    installingRef.current = true;
     setStatus("downloading");
     setProgress(0);
     setError(null);
+    let stallTimer: number | null = null;
+    const clearStall = () => {
+      if (stallTimer !== null) {
+        window.clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+    };
     try {
       let downloaded = 0;
       let total = 0;
-      await target.downloadAndInstall((ev) => {
-        if (ev.event === "Started") {
-          total = ev.data.contentLength ?? 0;
-        } else if (ev.event === "Progress") {
-          downloaded += ev.data.chunkLength;
-          if (total > 0) setProgress(Math.min(100, Math.round((downloaded / total) * 100)));
-        } else if (ev.event === "Finished") {
-          setProgress(100);
-        }
+      let lastPct = -1;
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const fail = (err: unknown) => {
+          if (settled) return;
+          settled = true;
+          clearStall();
+          reject(err);
+        };
+        const resetStall = () => {
+          clearStall();
+          stallTimer = window.setTimeout(() => fail(new Error("Download timed out")), DOWNLOAD_STALL_MS);
+        };
+        resetStall();
+        target!.downloadAndInstall((ev) => {
+          if (settled) return;
+          if (ev.event === "Started") {
+            total = ev.data.contentLength ?? 0;
+            resetStall();
+          } else if (ev.event === "Progress") {
+            downloaded += ev.data.chunkLength;
+            resetStall();
+            const pct = total > 0
+              ? Math.min(99, Math.round((downloaded / total) * 100))
+              : Math.min(95, Math.round((1 - Math.exp(-downloaded / (12 * 1024 * 1024))) * 95));
+            if (pct !== lastPct) {
+              lastPct = pct;
+              setProgress(pct);
+            }
+          } else if (ev.event === "Finished") {
+            clearStall();
+            setProgress(100);
+          }
+        }).then(() => {
+          if (settled) return;
+          settled = true;
+          clearStall();
+          resolve();
+        }, fail);
       });
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
     } catch (e) {
       setStatus("error");
       setError(formatUpdaterError(e, "install"));
+    } finally {
+      clearStall();
+      installingRef.current = false;
     }
   }, [updateObj, checkNow]);
 
