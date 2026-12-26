@@ -632,7 +632,7 @@ export function Sidebar(p: Props) {
                 `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'><path d='M0 3 Q 5 0, 10 3 T 20 3' fill='none' stroke='${squiggleStroke}' stroke-width='2.2' stroke-linecap='round'/></svg>`,
               )}")`;
               const rowHighlightStyle =
-                selStyle === "highlight" && (active || menuOpen) && useCustomColor
+                selStyle === "highlight" && active && useCustomColor
                   ? { backgroundColor: `color-mix(in srgb, ${rawSelColor} 20%, transparent)` }
                   : undefined;
               return (
@@ -660,11 +660,13 @@ export function Sidebar(p: Props) {
                     "group flex w-full cursor-pointer items-center gap-2 rounded-lg text-left outline-none transition-colors",
                     selStyle !== "squiggle" && "focus-visible:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.88)]",
                     DENSITY_ROW[p.density],
-                    active || menuOpen
+                    active
                       ? selStyle === "highlight"
                         ? cn("font-medium text-[var(--noto-text)]", !useCustomColor && "bg-[var(--noto-active)]")
                         : "font-medium text-[var(--noto-text)]"
-                      : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                      : menuOpen
+                        ? "bg-[var(--noto-hover)] text-[var(--noto-text)]"
+                        : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
                   )}
                 >
                   {iconId ? (
@@ -673,10 +675,10 @@ export function Sidebar(p: Props) {
 
                   <span className="min-w-0 flex-1 truncate">
                     <span
-                      className={cn(selStyle === "squiggle" && (active || menuOpen) && "relative inline-block pb-[4px]")}
+                      className={cn(selStyle === "squiggle" && active && "relative inline-block pb-[4px]")}
                     >
                       {n.title.trim() || "Untitled"}
-                      {selStyle === "squiggle" && (active || menuOpen) && (
+                      {selStyle === "squiggle" && active && (
                         <span
                           aria-hidden="true"
                           className="noto-squiggle-draw pointer-events-none absolute right-0 bottom-0 left-0 h-[5px]"

@@ -794,7 +794,7 @@ export function App() {
                   key={n.id}
                   data-sidebar-note={n.id}
                   tabIndex={0}
-                  class={`note-row ${active || isMenu ? "active" : ""} ${isMenu ? "menu-open" : ""}`}
+                  class={`note-row ${active ? "active" : ""} ${isMenu ? "menu-open" : ""}`}
                   onClick={() => openNote(n.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { store.setActive(n.id); return; }
