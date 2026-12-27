@@ -1028,6 +1028,15 @@ export default function App() {
             onCopyMarkdown={(n) => void copyLinkText("Markdown", blocksToMarkdown(n.title, n.blocks))}
             onRefresh={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}
             onAddTag={store.addTag}
+            onRenameTag={store.renameTag}
+            onSetTagIcon={store.setTagIcon}
+            onDeleteTag={(id) => {
+              const name = store.tags.find((t) => t.id === id)?.name ?? "tag";
+              const undo = store.deleteTag(id);
+              toast(`Deleted “${name}”`, {
+                action: { label: "Undo", onClick: undo },
+              });
+            }}
             onToggleNoteTag={store.toggleNoteTag}
             updatingNoteIds={store.updatingNoteIds}
             autoSave={autoSave}

@@ -9,8 +9,8 @@ import { Input } from "@openai/apps-sdk-ui/components/Input";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ArrowDownAZ, ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
-import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
+import { ArrowDownAZ, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock } from "lucide-react";
+import { NOTE_ICONS, NoteIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { shortcutKeys } from "@/lib/shortcuts";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -63,6 +63,9 @@ interface Props {
   onCopyMarkdown: (n: Note) => void;
   onRefresh: () => void;
   onAddTag: (name: string) => string | null;
+  onRenameTag?: (id: string, name: string) => boolean;
+  onSetTagIcon?: (id: string, icon: string) => void;
+  onDeleteTag?: (id: string) => void;
   onToggleNoteTag: (noteId: string, tagId: string) => void;
   onCheckUpdates?: () => void;
   updateAvailable?: boolean;
@@ -101,6 +104,8 @@ export function Sidebar(p: Props) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
   const [tagNoteQuery, setTagNoteQuery] = useState("");
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [editingTagName, setEditingTagName] = useState("");
   const listScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -327,13 +332,21 @@ export function Sidebar(p: Props) {
                     .sort((a, b) => b.updatedAt - a.updatedAt)
                     .filter((n) => !q || (n.title.trim() || "Untitled").toLowerCase().includes(q))
                 : [];
+              const isEditingTag = editingTagId === t.id;
+              const commitTagRename = () => {
+                const nextName = editingTagName.trim();
+                setEditingTagId(null);
+                if (!nextName || nextName === t.name || !p.onRenameTag) return;
+                p.onRenameTag(t.id, nextName);
+              };
               return (
                 <div
                   key={t.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setSection(active ? "all" : key)}
+                  onClick={() => { if (!isEditingTag) setSection(active ? "all" : key); }}
                   onKeyDown={(e) => {
+                    if (isEditingTag) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       setSection(active ? "all" : key);
@@ -342,8 +355,25 @@ export function Sidebar(p: Props) {
                   className={cn(navBtn(active), "group cursor-pointer pr-1.5")}
                 >
                   <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
-                  <span className="min-w-0 flex-1 truncate text-left">{t.name}</span>
-                  {assignedCount > 0 && (
+                  {isEditingTag ? (
+                    <input
+                      autoFocus
+                      value={editingTagName}
+                      onChange={(e) => setEditingTagName(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onBlur={commitTagRename}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter") { e.preventDefault(); commitTagRename(); }
+                        if (e.key === "Escape") { e.preventDefault(); setEditingTagId(null); }
+                      }}
+                      aria-label="Rename tag"
+                      className="min-w-0 flex-1 rounded bg-[var(--noto-active)] px-1.5 py-0.5 text-[13px] text-[var(--noto-text)] outline-none ring-1 ring-[var(--noto-border-strong)]"
+                    />
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-left">{t.name}</span>
+                  )}
+                  {!isEditingTag && assignedCount > 0 && (
                     <span
                       className={cn(
                         "font-mono text-[10.5px] text-[var(--noto-text-tertiary)] group-hover:hidden",
@@ -353,6 +383,7 @@ export function Sidebar(p: Props) {
                       {assignedCount}
                     </span>
                   )}
+                  {!isEditingTag && (
                   <span
                     className={cn(
                       "ml-auto shrink-0 items-center",
@@ -361,86 +392,172 @@ export function Sidebar(p: Props) {
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
-                    <Popover
-                      open={pickerOpen}
-                      onOpenChange={(next) => {
-                        setOpenTagPickerId(next ? t.id : null);
-                        if (!next) setTagNoteQuery("");
+                    <Menu
+                      forceOpen={pickerOpen}
+                      onOpen={() => setOpenTagPickerId(t.id)}
+                      onClose={() => {
+                        setOpenTagPickerId((cur) => (cur === t.id ? null : cur));
+                        setTagNoteQuery("");
                       }}
                     >
-                      <Popover.Trigger>
+                      <Menu.Trigger>
                         <button
                           type="button"
-                          aria-label={`Assign notes to ${t.name}`}
+                          aria-label={`Manage tag ${t.name}`}
                           className="flex h-5 w-5 items-center justify-center rounded text-[var(--noto-text-tertiary)] outline-none transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
                         >
                           <DotsHorizontal className="h-3.5 w-3.5" />
                         </button>
-                      </Popover.Trigger>
-                      <Popover.Content side="right" align="start" sideOffset={8} width={264} minWidth={264}>
-                        <div className="flex flex-col gap-2 p-2">
-                          <div className="flex items-center justify-between px-1">
-                            <span className="truncate text-[12px] font-medium text-[var(--noto-text)]">
-                              {t.name}
+                      </Menu.Trigger>
+                      <Menu.Content side="right" align="start" sideOffset={8} minWidth={176}>
+                        <Menu.Sub>
+                          <Menu.SubTrigger>
+                            <span className="flex w-full items-center gap-2 text-[11.5px]">
+                              <Plus className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                              <span className="flex-1">Add / edit notes</span>
                             </span>
-                            <span className="shrink-0 font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
-                              {assignedCount} selected
-                            </span>
-                          </div>
-                          <Input
-                            size="sm"
-                            variant="soft"
-                            value={tagNoteQuery}
-                            onChange={(e) => setTagNoteQuery(e.target.value)}
-                            placeholder="Search notes..."
-                            aria-label="Search notes"
-                            startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
-                            autoFocus
-                          />
-                          <div className="max-h-[260px] space-y-0.5 overflow-y-auto pr-0.5">
-                            {filteredNotes.length === 0 ? (
-                              <div className="px-2 py-4 text-center text-[12px] text-[var(--noto-text-tertiary)]">
-                                No matching notes
+                          </Menu.SubTrigger>
+                          <Menu.SubContent minWidth={264}>
+                            <div
+                              className="flex w-[256px] flex-col gap-2 p-1.5"
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center justify-between px-1">
+                                <span className="truncate text-[12px] font-medium text-[var(--noto-text)]">
+                                  {t.name}
+                                </span>
+                                <span className="shrink-0 font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
+                                  {assignedCount} selected
+                                </span>
                               </div>
-                            ) : (
-                              filteredNotes.map((n) => {
-                                const has = (n.tags ?? []).includes(t.id);
-                                return (
-                                  <button
-                                    key={n.id}
-                                    type="button"
-                                    role="checkbox"
-                                    aria-checked={has}
-                                    onClick={() => p.onToggleNoteTag(n.id, t.id)}
-                                    className={cn(
-                                      "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors",
-                                      has
-                                        ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
-                                        : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                                    )}
-                                  >
-                                    <span
+                              <Input
+                                size="sm"
+                                variant="soft"
+                                value={tagNoteQuery}
+                                onChange={(e) => setTagNoteQuery(e.target.value)}
+                                onKeyDown={(e) => e.stopPropagation()}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                placeholder="Search notes..."
+                                aria-label="Search notes"
+                                startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+                                autoFocus
+                              />
+                              <div className="max-h-[260px] space-y-0.5 overflow-y-auto pr-0.5">
+                                {filteredNotes.length === 0 ? (
+                                  <div className="px-2 py-4 text-center text-[12px] text-[var(--noto-text-tertiary)]">
+                                    No matching notes
+                                  </div>
+                                ) : (
+                                  filteredNotes.map((n) => {
+                                    const has = (n.tags ?? []).includes(t.id);
+                                    return (
+                                      <button
+                                        key={n.id}
+                                        type="button"
+                                        role="checkbox"
+                                        aria-checked={has}
+                                        onClick={() => p.onToggleNoteTag(n.id, t.id)}
+                                        className={cn(
+                                          "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors",
+                                          has
+                                            ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                            : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                        )}
+                                      >
+                                        <span
+                                          className={cn(
+                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                            has
+                                              ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-canvas)]"
+                                              : "border-[var(--noto-border-strong)] bg-transparent",
+                                          )}
+                                        >
+                                          {has && <Check className="h-3 w-3" />}
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate">
+                                          {n.title.trim() || "Untitled"}
+                                        </span>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                          </Menu.SubContent>
+                        </Menu.Sub>
+                        {p.onRenameTag && (
+                          <Menu.Item
+                            onSelect={() => {
+                              setOpenTagPickerId(null);
+                              setEditingTagName(t.name);
+                              setEditingTagId(t.id);
+                            }}
+                          >
+                            <span className="flex w-full items-center gap-2 text-[11.5px]">
+                              <Pencil className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                              <span className="flex-1">Rename</span>
+                            </span>
+                          </Menu.Item>
+                        )}
+                        {p.onSetTagIcon && (
+                          <Menu.Sub>
+                            <Menu.SubTrigger>
+                              <span className="flex w-full items-center gap-2 text-[11.5px]">
+                                <NoteIcon id={t.icon} className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                                <span className="flex-1">Icon</span>
+                              </span>
+                            </Menu.SubTrigger>
+                            <Menu.SubContent minWidth={206}>
+                              <div className="grid w-[198px] grid-cols-5 gap-1 p-1.5">
+                                {NOTE_ICONS.map((opt) => {
+                                  const selected = t.icon === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      title={opt.label}
+                                      aria-label={opt.label}
+                                      onClick={() => {
+                                        p.onSetTagIcon?.(t.id, opt.id);
+                                        setOpenTagPickerId(null);
+                                      }}
                                       className={cn(
-                                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
-                                        has
-                                          ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-canvas)]"
-                                          : "border-[var(--noto-border-strong)] bg-transparent",
+                                        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors",
+                                        selected
+                                          ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
+                                          : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
                                       )}
                                     >
-                                      {has && <Check className="h-3 w-3" />}
-                                    </span>
-                                    <span className="min-w-0 flex-1 truncate">
-                                      {n.title.trim() || "Untitled"}
-                                    </span>
-                                  </button>
-                                );
-                              })
-                            )}
-                          </div>
-                        </div>
-                      </Popover.Content>
-                    </Popover>
+                                      <NoteIcon id={opt.id} className="h-3.5 w-3.5" />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </Menu.SubContent>
+                          </Menu.Sub>
+                        )}
+                        {p.onDeleteTag && (
+                          <>
+                            <Menu.Separator />
+                            <Menu.Item
+                              className="text-[#ef6461]"
+                              onSelect={() => {
+                                setOpenTagPickerId(null);
+                                if (section === key) setSection("all");
+                                p.onDeleteTag?.(t.id);
+                              }}
+                            >
+                              <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
+                                <Trash className="h-3 w-3 shrink-0" />
+                                <span className="flex-1">Delete tag</span>
+                              </span>
+                            </Menu.Item>
+                          </>
+                        )}
+                      </Menu.Content>
+                    </Menu>
                   </span>
+                  )}
                 </div>
               );
             })}
@@ -629,7 +746,9 @@ export function Sidebar(p: Props) {
             {list.map((n, i) => {
               const active = p.activeId === n.id;
               const menuOpen = openMenuId === n.id;
-              const iconId = sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
+              const iconId = n.icon
+                ? resolveNoteIcon(n.icon, p.noteIconDefault)
+                : sidebarIconId(n.icon, p.noteIconDefault, p.iconPlacement);
               const saving = p.syncStatus === "syncing" && !!p.updatingNoteIds?.has(n.id);
               const selStyle = p.selectionStyle ?? "squiggle";
               const rawSelColor = p.selectionColor ?? "#ffe32e";
@@ -799,6 +918,55 @@ export function Sidebar(p: Props) {
                             <span className="text-[10px] text-[var(--noto-text-tertiary)]">C</span>
                           </span>
                         </Menu.Item>
+                        <Menu.Sub>
+                          <Menu.SubTrigger>
+                            <span className="flex items-center gap-2 text-[11.5px]">
+                              <NoteIcon id={n.icon ?? p.noteIconDefault} className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                              <span>Icon</span>
+                            </span>
+                          </Menu.SubTrigger>
+                          <Menu.SubContent minWidth={206}>
+                            <div className="w-[198px] p-1.5">
+                              <div className="grid grid-cols-5 gap-1">
+                                {NOTE_ICONS.map((opt) => {
+                                  const selected = (n.icon ?? p.noteIconDefault) === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      title={opt.label}
+                                      aria-label={opt.label}
+                                      onClick={() => {
+                                        p.onSetIcon(n.id, opt.id);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className={cn(
+                                        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors",
+                                        selected
+                                          ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
+                                          : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                      )}
+                                    >
+                                      <NoteIcon id={opt.id} className="h-3.5 w-3.5" />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              {n.icon && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    p.onSetIcon(n.id, null);
+                                    setOpenMenuId(null);
+                                  }}
+                                  className="mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-md border border-[var(--noto-border)] py-1 text-[11px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                                >
+                                  Reset to default
+                                </button>
+                              )}
+                            </div>
+                          </Menu.SubContent>
+                        </Menu.Sub>
                         {p.tags.length > 0 && (
                           <Menu.Sub>
                             <Menu.SubTrigger>
