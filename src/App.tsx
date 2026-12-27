@@ -486,6 +486,13 @@ export default function App() {
     return id;
   }, [store, isPhone]);
 
+  const [newTagSeq, setNewTagSeq] = useState(0);
+  const triggerNewTag = useCallback(() => {
+    setActiveModal(null);
+    setSidebarOpen(true);
+    setNewTagSeq((n) => n + 1);
+  }, []);
+
   const onQuickAction = useRef<(action: QuickAction) => void>(() => {});
   onQuickAction.current = ({ action, id, title }) => {
     if (!store.auth?.accessToken) return;
@@ -500,6 +507,8 @@ export default function App() {
     } else if (action === "open-empty") {
       setActiveModal(null);
       store.patch((p) => ({ ...p, activeId: null }));
+    } else if (action === "new-tag") {
+      triggerNewTag();
     }
   };
   useEffect(() => listenWorkspace<QuickAction>("noto:quick-action", (action) => onQuickAction.current(action)), []);
@@ -625,6 +634,11 @@ export default function App() {
           setActiveModal("settings");
           return;
         }
+        if (k === "t") {
+          e.preventDefault();
+          if (!e.repeat) triggerNewTag();
+          return;
+        }
         if (k === "l" && store.canLockAllNotes) { e.preventDefault(); store.lockAllNotes(); }
         else if (k === "w") {
           const id = store.activeId;
@@ -674,7 +688,7 @@ export default function App() {
       window.removeEventListener("focusin", onFocusIn, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [newNote, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, settings.globalShortcutEnabled, settings.globalShortcut, activeModal, navigateHistory, previousVisit, nextVisit, store.workspaceReady]);
+  }, [newNote, triggerNewTag, deleteNote, closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, openNote, store.activeId, store.openTabs, settings.uiScale, settings.showTabs, settings.globalShortcutEnabled, settings.globalShortcut, activeModal, navigateHistory, previousVisit, nextVisit, store.workspaceReady]);
 
   const tabs = useMemo(
     () => store.openTabs
@@ -1030,6 +1044,7 @@ export default function App() {
             onCopyMarkdown={(n) => void copyLinkText("Markdown", blocksToMarkdown(n.title, n.blocks))}
             onRefresh={() => { void store.refreshNotes().then(() => toast("Refreshed")); }}
             onAddTag={store.addTag}
+            newTagSeq={newTagSeq}
             onRenameTag={store.renameTag}
             onSetTagIcon={store.setTagIcon}
             onDeleteTag={(id) => {

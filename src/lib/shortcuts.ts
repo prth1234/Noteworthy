@@ -7,6 +7,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "new-note", label: "New note", keys: "⌘ N", action: "Create a new note" },
   { id: "new-tab", label: "New tab", keys: "⌘ T", action: "Create a new note in a new tab (unless ⌘T is assigned elsewhere)" },
   { id: "new-titled", label: "New page with title", keys: "⇧ ⌘ N", action: "In search: create a page titled with the query" },
+  { id: "new-tag", label: "New tag", keys: "⌘ ⇧ T", action: "Create a new tag in the sidebar" },
   { id: "settings", label: "Settings", keys: "⌘ ,", action: "Open settings" },
   { id: "settings-keyboard", label: "Keyboard settings", keys: "⌘ /", action: "Open Keyboard shortcuts in Settings" },
   { id: "settings-appearance", label: "Appearance settings", keys: "⌘ ⇧ A", action: "Open Appearance in Settings" },

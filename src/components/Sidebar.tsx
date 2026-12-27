@@ -66,6 +66,7 @@ interface Props {
   onCopyMarkdown: (n: Note) => void;
   onRefresh: () => void;
   onAddTag: (name: string) => string | null;
+  newTagSeq?: number;
   onRenameTag?: (id: string, name: string) => boolean;
   onSetTagIcon?: (id: string, icon: string) => void;
   onDeleteTag?: (id: string) => void;
@@ -111,7 +112,24 @@ export function Sidebar(p: Props) {
   const [tagNoteQuery, setTagNoteQuery] = useState("");
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editingTagName, setEditingTagName] = useState("");
+  const [newTagOpen, setNewTagOpen] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+  const newTagInputRef = useRef<HTMLInputElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!p.newTagSeq) return;
+    setNewTagOpen(true);
+    setNewTagName("");
+    requestAnimationFrame(() => newTagInputRef.current?.focus());
+  }, [p.newTagSeq]);
+
+  const commitNewTag = () => {
+    const clean = newTagName.trim();
+    setNewTagOpen(false);
+    setNewTagName("");
+    if (clean) p.onAddTag(clean);
+  };
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -352,37 +370,73 @@ export function Sidebar(p: Props) {
         )}
       </div>
 
-      {/* Custom tags (only shown when user created tags) */}
-      {p.tags.length > 0 && (
+      {/* Custom tags (only shown when user created tags or creating one) */}
+      {(p.tags.length > 0 || newTagOpen) && (
         <div className="px-2.5 pb-2">
           <div className="flex items-center justify-between px-2.5 pb-2 pt-3">
             <span className="text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
               Tags
             </span>
-            {p.onTagDisplay && (
-              <Tooltip
-                content={(p.tagDisplay ?? "avatars") === "avatars" ? "Show as list" : "Show as avatars"}
-                side="top"
-                compact
-              >
+            <div className="flex items-center gap-1">
+              <Tooltip content={tip("New tag", shortcutKeys("new-tag").replace(/([⌘⌥⇧⌃])\s+/g, "$1"))} side="top" compact>
                 <button
                   type="button"
-                  onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "avatars") === "avatars" ? "list" : "avatars")}
-                  aria-label={(p.tagDisplay ?? "avatars") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
+                  onClick={() => {
+                    setNewTagOpen(true);
+                    setNewTagName("");
+                    requestAnimationFrame(() => newTagInputRef.current?.focus());
+                  }}
+                  aria-label="New tag"
                   className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
                 >
-                  {(p.tagDisplay ?? "avatars") === "avatars"
-                    ? <LayoutList className="h-3 w-3" />
-                    : (
-                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="9" cy="12" r="5" />
-                        <circle cx="15" cy="12" r="5" />
-                      </svg>
-                    )}
+                  <Plus className="h-3 w-3" />
                 </button>
               </Tooltip>
-            )}
+              {p.onTagDisplay && p.tags.length > 0 && (
+                <Tooltip
+                  content={(p.tagDisplay ?? "avatars") === "avatars" ? "Show as list" : "Show as avatars"}
+                  side="top"
+                  compact
+                >
+                  <button
+                    type="button"
+                    onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "avatars") === "avatars" ? "list" : "avatars")}
+                    aria-label={(p.tagDisplay ?? "avatars") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
+                    className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+                  >
+                    {(p.tagDisplay ?? "avatars") === "avatars"
+                      ? <LayoutList className="h-3 w-3" />
+                      : (
+                        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="9" cy="12" r="5" />
+                          <circle cx="15" cy="12" r="5" />
+                        </svg>
+                      )}
+                  </button>
+                </Tooltip>
+              )}
+            </div>
           </div>
+          {newTagOpen && (
+            <div className="px-2 pb-2">
+              <input
+                ref={newTagInputRef}
+                autoFocus
+                value={newTagName}
+                onChange={(e) => setNewTagName(e.target.value)}
+                onBlur={commitNewTag}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") { e.preventDefault(); commitNewTag(); }
+                  if (e.key === "Escape") { e.preventDefault(); setNewTagOpen(false); setNewTagName(""); }
+                }}
+                maxLength={40}
+                placeholder="New tag name…"
+                aria-label="New tag name"
+                className="w-full rounded-md bg-[var(--noto-active)] px-2 py-1 text-[12.5px] text-[var(--noto-text)] outline-none ring-1 ring-[var(--noto-border-strong)] placeholder:text-[var(--noto-text-tertiary)]"
+              />
+            </div>
+          )}
           {(p.tagDisplay ?? "avatars") === "avatars" ? (
             <div className="px-2.5 pb-1">
               <AvatarGroup

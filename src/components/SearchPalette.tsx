@@ -249,10 +249,11 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
         )}
       </div>
 
-      <div className="flex items-center gap-4 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t noto-border px-4 py-2 text-[11px] text-[var(--noto-text-tertiary)]">
         <span>↑↓ navigate</span>
         <span>↵ open</span>
-        <span>{shortcutKeys("new-note")} new</span>
+        <span>{shortcutKeys("new-note").replace(/([⌘⌥⇧⌃])\s+/g, "$1")} new</span>
+        <span>{shortcutKeys("new-tag").replace(/([⌘⌥⇧⌃])\s+/g, "$1")} tag</span>
         {quickMode && (
           <>
             <span>⌘E open app</span>

@@ -185,8 +185,15 @@ export function QuickSearch() {
       query("");
     };
     const onShortcut = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
+      if (event.shiftKey) {
+        if (key === "t") {
+          event.preventDefault();
+          quickAction({ action: "new-tag" });
+        }
+        return;
+      }
       if (key === "w") {
         event.preventDefault();
         dismiss();

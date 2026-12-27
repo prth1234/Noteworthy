@@ -4,7 +4,7 @@ const readyEvent = "noto:search-ready";
 const prefsEvent = "noto:quick-prefs";
 
 export type QuickAction = {
-  action: "open" | "create" | "settings" | "open-empty";
+  action: "open" | "create" | "settings" | "open-empty" | "new-tag";
   id?: string | null;
   title?: string | null;
 };

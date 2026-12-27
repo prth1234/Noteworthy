@@ -1017,7 +1017,7 @@ export function SettingsDialog(p: Props) {
                         value={newTagName}
                         onChange={(e) => setNewTagName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") createTag(); }}
-                        placeholder="New tag name…"
+                        placeholder={`New tag name… (${shortcutKeys("new-tag").replace(/([⌘⌥⇧⌃])\s+/g, "$1")})`}
                         maxLength={40}
                         size="sm"
                       />
