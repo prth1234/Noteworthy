@@ -105,6 +105,7 @@ export function Sidebar(p: Props) {
   const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
   const [tagFilter, setTagFilter] = useState<"top" | "child" | "all">("all");
   const [modHeld, setModHeld] = useState(false);
+  const [ctrlHeld, setCtrlHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
   const [tagNoteQuery, setTagNoteQuery] = useState("");
@@ -225,6 +226,22 @@ export function Sidebar(p: Props) {
       } else {
         setModHeld(false);
       }
+      const tagModHeld = isMac
+        ? e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+        : e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      if (tagModHeld) {
+        setCtrlHeld(true);
+        if (e.key >= "1" && e.key <= "9") {
+          const targetTag = p.tags[Number(e.key) - 1];
+          if (targetTag) {
+            e.preventDefault();
+            const key = `tag:${targetTag.id}`;
+            setSection((cur) => (cur === key ? "all" : key));
+          }
+        }
+      } else {
+        setCtrlHeld(false);
+      }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         const focusedNote = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-sidebar-note]");
         if (focusedNote) {
@@ -246,8 +263,12 @@ export function Sidebar(p: Props) {
     const onKeyUp = (e: KeyboardEvent) => {
       const primaryHeld = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       if (!primaryHeld || e.altKey || e.shiftKey) setModHeld(false);
+      const tagModHeld = isMac
+        ? e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+        : e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      if (!tagModHeld) setCtrlHeld(false);
     };
-    const clear = () => setModHeld(false);
+    const clear = () => { setModHeld(false); setCtrlHeld(false); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", clear);
@@ -258,7 +279,7 @@ export function Sidebar(p: Props) {
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", clear);
     };
-  }, [list, p.onOpen]);
+  }, [list, p.onOpen, p.tags]);
 
   if (p.collapsed) return null;
 
@@ -361,17 +382,19 @@ export function Sidebar(p: Props) {
                 size={24}
                 className="flex-wrap items-center gap-y-1 [--avatar-group-cutout-color:var(--noto-sidebar)] [--avatar-group-cutout-width:1.5px] [--avatar-group-spacing:-5px]"
               >
-                {p.tags.map((t) => {
+                {p.tags.map((t, idx) => {
                   const key = `tag:${t.id}`;
                   const active = section === key;
                   const assignedCount = p.notes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
+                  const shortcut = idx < 9 ? `${isMac ? "⌃" : "Alt+"}${idx + 1}` : undefined;
+                  const label = assignedCount > 0 ? `${t.name} · ${assignedCount}` : t.name;
                   const TagGlyph = (props: { className?: string }) => (
                     <NoteIcon id={t.icon} className={cn("h-3.5 w-3.5", props.className)} />
                   );
                   return (
                     <Tooltip
                       key={t.id}
-                      content={assignedCount > 0 ? `${t.name} · ${assignedCount}` : t.name}
+                      content={tip(label, shortcut)}
                       side="top"
                       compact
                     >
@@ -395,10 +418,11 @@ export function Sidebar(p: Props) {
             </div>
           ) : (
           <div className="space-y-0.5">
-            {p.tags.map((t) => {
+            {p.tags.map((t, idx) => {
               const key = `tag:${t.id}`;
               const active = section === key;
               const pickerOpen = openTagPickerId === t.id;
+              const tagShortcut = idx < 9 ? `${isMac ? "⌃" : "Alt+"}${idx + 1}` : undefined;
               const assignedCount = p.notes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
               const q = tagNoteQuery.trim().toLowerCase();
               const filteredNotes = pickerOpen
@@ -447,7 +471,11 @@ export function Sidebar(p: Props) {
                   ) : (
                     <span className="min-w-0 flex-1 truncate text-left">{t.name}</span>
                   )}
-                  {!isEditingTag && assignedCount > 0 && (
+                  {!isEditingTag && ctrlHeld && tagShortcut ? (
+                    <kbd className="rounded-full bg-[var(--noto-active)] px-1.5 py-px font-sans text-[10px] font-medium text-[var(--noto-text-secondary)]">
+                      {tagShortcut}
+                    </kbd>
+                  ) : !isEditingTag && assignedCount > 0 && (
                     <span
                       className={cn(
                         "font-mono text-[10.5px] text-[var(--noto-text-tertiary)] group-hover:hidden",
