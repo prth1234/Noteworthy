@@ -1,36 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 40" width="190" height="40" role="img" aria-label="Google Drive sync">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 28" width="136" height="28" role="img" aria-label="Google Drive sync">
   <title>Google Drive sync</title>
   <style>
-
   text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
-  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
-  .ink { fill: #ececec; }
-  .secondary { fill: #a3a3a3; }
-  .muted { fill: #8a8a8a; }
-  .accent { fill: #ff4d5a; }
-  .amber { fill: #c48d39; }
-  .stroke { stroke: #3f3f3f; }
-  .stroke-strong { stroke: #6e6e6e; }
-  .stroke-ink { stroke: #ececec; }
-  .stroke-accent { stroke: #ff4d5a; }
-  .stroke-amber { stroke: #c48d39; }
-  .dot-accent { fill: #ff4d5a; }
+  .chip-bg { fill: rgba(255, 77, 90, 0.07); stroke: #ff4d5a; }
+  .chip-text { fill: #ff4d5a; }
   @media (prefers-color-scheme: light) {
-    .ink { fill: #0d0d0d; }
-    .secondary { fill: #5d5d5d; }
-    .muted { fill: #737373; }
-    .accent { fill: #b30521; }
-    .amber { fill: #98621f; }
-    .stroke { stroke: #d4d4d4; }
-    .stroke-strong { stroke: #a3a3a3; }
-    .stroke-ink { stroke: #0d0d0d; }
-    .stroke-accent { stroke: #b30521; }
-    .stroke-amber { stroke: #98621f; }
-    .dot-accent { fill: #b30521; }
+    .chip-bg { fill: rgba(179, 5, 33, 0.04); stroke: #b30521; }
+    .chip-text { fill: #b30521; }
   }
-
   </style>
-  <rect x="2" y="2" width="186" height="36" rx="18" fill="none" class="stroke-accent" stroke-width="1.4"/>
-  <text x="19" y="24.8" font-size="13.5" font-weight="600" class="ink">Google Drive sync</text>
-  <path d="M 154 20 H 167 M 162 15.5 L 167 20 L 162 24.5" fill="none" class="stroke-ink" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1" y="1" width="134" height="26" rx="13" class="chip-bg" stroke-width="1.2"/>
+  <text x="68" y="18" text-anchor="middle" font-size="12" font-weight="500" class="chip-text">Google Drive sync</text>
 </svg>
