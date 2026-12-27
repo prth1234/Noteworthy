@@ -11,6 +11,7 @@
   .amber { fill: #c48d39; }
   .stroke { stroke: #3f3f3f; }
   .stroke-strong { stroke: #6e6e6e; }
+  .stroke-ink { stroke: #ececec; }
   .stroke-accent { stroke: #ff4d5a; }
   .stroke-amber { stroke: #c48d39; }
   .dot-accent { fill: #ff4d5a; }
@@ -22,6 +23,7 @@
     .amber { fill: #98621f; }
     .stroke { stroke: #d4d4d4; }
     .stroke-strong { stroke: #a3a3a3; }
+    .stroke-ink { stroke: #0d0d0d; }
     .stroke-accent { stroke: #b30521; }
     .stroke-amber { stroke: #98621f; }
     .dot-accent { fill: #b30521; }
@@ -30,5 +32,5 @@
   </style>
   <rect x="2" y="2" width="132" height="36" rx="18" fill="none" class="stroke-accent" stroke-width="1.4"/>
   <text x="19" y="24.8" font-size="13.5" font-weight="600" class="ink">Highlights</text>
-  <path d="M 100 20 H 113 M 108 15.5 L 113 20 L 108 24.5" fill="none" class="stroke-accent" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 100 20 H 113 M 108 15.5 L 113 20 L 108 24.5" fill="none" class="stroke-ink" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

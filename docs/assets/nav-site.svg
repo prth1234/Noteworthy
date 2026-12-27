@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40" width="150" height="40" role="img" aria-label="Project page">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 40" width="154" height="40" role="img" aria-label="Project page">
   <title>Project page</title>
   <style>
 
@@ -11,6 +11,7 @@
   .amber { fill: #c48d39; }
   .stroke { stroke: #3f3f3f; }
   .stroke-strong { stroke: #6e6e6e; }
+  .stroke-ink { stroke: #ececec; }
   .stroke-accent { stroke: #ff4d5a; }
   .stroke-amber { stroke: #c48d39; }
   .dot-accent { fill: #ff4d5a; }
@@ -22,13 +23,14 @@
     .amber { fill: #98621f; }
     .stroke { stroke: #d4d4d4; }
     .stroke-strong { stroke: #a3a3a3; }
+    .stroke-ink { stroke: #0d0d0d; }
     .stroke-accent { stroke: #b30521; }
     .stroke-amber { stroke: #98621f; }
     .dot-accent { fill: #b30521; }
   }
 
   </style>
-  <rect x="2" y="2" width="146" height="36" rx="18" fill="none" class="stroke-accent" stroke-width="1.4"/>
+  <rect x="2" y="2" width="150" height="36" rx="18" fill="none" class="stroke-accent" stroke-width="1.4"/>
   <text x="19" y="24.8" font-size="13.5" font-weight="600" class="ink">Project page</text>
-  <path d="M 114 20 H 127 M 122 15.5 L 127 20 L 122 24.5" fill="none" class="stroke-accent" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 118 20 H 131 M 126 15.5 L 131 20 L 126 24.5" fill="none" class="stroke-ink" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
