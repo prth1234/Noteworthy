@@ -3,8 +3,9 @@ import type { Update } from "@tauri-apps/plugin-updater";
 import { isTauri } from "./utils";
 import { isIOS } from "./platform";
 
-const CHECK_TIMEOUT_MS = 12_000;
-const DOWNLOAD_STALL_MS = 20_000;
+const CHECK_TIMEOUT_MS = 30_000;
+const CHECK_RETRY_DELAY_MS = 800;
+const DOWNLOAD_STALL_MS = 25_000;
 
 export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
 
@@ -20,10 +21,9 @@ export interface UpdaterState {
 export function formatUpdaterError(err: unknown, action: "check" | "install"): string {
   const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   const lower = raw.toLowerCase();
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  if (offline || /error sending request|network|dns|failed to fetch|connection|unreachable|offline/.test(lower)) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return action === "check"
-      ? "Couldn’t reach updates. Check your internet connection."
+      ? "You appear to be offline. Check your internet connection."
       : "Download failed. Check your internet connection.";
   }
   if (/timed? ?out|timeout/.test(lower)) {
@@ -31,8 +31,21 @@ export function formatUpdaterError(err: unknown, action: "check" | "install"): s
       ? "Update check timed out. Please try again."
       : "Update download timed out. Please try again.";
   }
+  if (/dns|no such host|failed to lookup/.test(lower)) {
+    return action === "check"
+      ? "Couldn’t resolve the update server. Check your DNS or network."
+      : "Couldn’t resolve the download server. Check your DNS or network.";
+  }
   if (/signature|verify|checksum|invalid/.test(lower)) {
     return "Update couldn’t be verified. Please try again later.";
+  }
+  if (/tls|ssl|certificate|handshake/.test(lower)) {
+    return "Secure connection to updates failed. Please try again.";
+  }
+  if (/error sending request|network|failed to fetch|connection|unreachable|reset/.test(lower)) {
+    return action === "check"
+      ? "Couldn’t reach updates right now (connection interrupted). Please try again."
+      : "Download was interrupted. Please try again.";
   }
   if (/https?:\/\/|status code|\b[45]\d{2}\b/.test(lower)) {
     return action === "check"
@@ -65,12 +78,19 @@ export function useUpdater(): UpdaterState {
     }
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
-      const update = await Promise.race([
+      const attempt = () => Promise.race([
         check({ timeout: CHECK_TIMEOUT_MS }),
         new Promise<never>((_, reject) => {
           setTimeout(() => reject(new Error("Request timed out")), CHECK_TIMEOUT_MS + 1000);
         }),
       ]);
+      let update: Update | null;
+      try {
+        update = await attempt();
+      } catch {
+        await new Promise((r) => setTimeout(r, CHECK_RETRY_DELAY_MS));
+        update = await attempt();
+      }
       if (update) {
         setUpdateObj(update);
         setStatus("available");
