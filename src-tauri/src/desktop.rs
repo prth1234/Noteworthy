@@ -66,27 +66,56 @@ pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
     main.set_focus()
 }
 
-fn center_window_exact(win: &WebviewWindow) {
-    let monitor = win
-        .current_monitor()
-        .ok()
-        .flatten()
+/// Pure center calculation in physical pixels, handling negative monitor origins
+/// (secondary displays) and windows larger than the target display without overflow.
+fn centered_origin(
+    mon_pos: (i32, i32),
+    mon_size: (u32, u32),
+    win_size: (u32, u32),
+) -> (i32, i32) {
+    let dx = (mon_size.0 as i64 - win_size.0 as i64) / 2;
+    let dy = (mon_size.1 as i64 - win_size.1 as i64) / 2;
+    (
+        mon_pos.0.saturating_add(dx as i32),
+        mon_pos.1.saturating_add(dy as i32),
+    )
+}
+
+fn monitor_for_cursor(app: &AppHandle) -> Option<tauri::Monitor> {
+    let cursor = app.cursor_position().ok()?;
+    let monitors = app.available_monitors().ok()?;
+    monitors.into_iter().find(|m| {
+        let pos = m.position();
+        let size = m.size();
+        let x0 = pos.x as f64;
+        let y0 = pos.y as f64;
+        cursor.x >= x0
+            && cursor.x < x0 + size.width as f64
+            && cursor.y >= y0
+            && cursor.y < y0 + size.height as f64
+    })
+}
+
+fn center_window_exact(app: &AppHandle, win: &WebviewWindow) {
+    let monitor = monitor_for_cursor(app)
+        .or_else(|| win.current_monitor().ok().flatten())
         .or_else(|| win.primary_monitor().ok().flatten());
     if let (Some(monitor), Ok(size)) = (monitor, win.outer_size()) {
         let m_pos = monitor.position();
         let m_size = monitor.size();
-        let x = m_pos.x + (m_size.width as i32 - size.width as i32) / 2;
-        let y = m_pos.y + (m_size.height as i32 - size.height as i32) / 2;
+        let (x, y) = centered_origin(
+            (m_pos.x, m_pos.y),
+            (m_size.width, m_size.height),
+            (size.width, size.height),
+        );
         let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
-    } else {
-        let _ = win.center();
     }
 }
 
 fn show_quick(app: &AppHandle) {
     let result = (|| {
         let quick = window(app, "quick")?;
-        center_window_exact(&quick);
+        center_window_exact(app, &quick);
         quick.show()?;
         quick.set_focus()?;
         app.emit_to(EventTarget::webview_window("quick"), "noto:quick-fresh", ())
@@ -468,6 +497,19 @@ mod menu_bar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn centers_window_on_primary_and_secondary_monitors() {
+        // Retina 2880x1800 primary monitor, 1360x1080 physical window.
+        assert_eq!(centered_origin((0, 0), (2880, 1800), (1360, 1080)), (760, 360));
+        // Secondary monitor to the left with negative origin.
+        assert_eq!(
+            centered_origin((-1920, -200), (1920, 1080), (680, 540)),
+            (-1300, 70)
+        );
+        // Window larger than monitor still centers symmetrically without overflow.
+        assert_eq!(centered_origin((0, 0), (640, 480), (680, 540)), (-20, -30));
+    }
 
     #[test]
     fn releases_the_shortcut_reservation_when_the_owner_exits() {
