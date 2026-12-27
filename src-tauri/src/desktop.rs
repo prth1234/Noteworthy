@@ -66,10 +66,27 @@ pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
     main.set_focus()
 }
 
+fn center_window_exact(win: &WebviewWindow) {
+    let monitor = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+    if let (Some(monitor), Ok(size)) = (monitor, win.outer_size()) {
+        let m_pos = monitor.position();
+        let m_size = monitor.size();
+        let x = m_pos.x + (m_size.width as i32 - size.width as i32) / 2;
+        let y = m_pos.y + (m_size.height as i32 - size.height as i32) / 2;
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    } else {
+        let _ = win.center();
+    }
+}
+
 fn show_quick(app: &AppHandle) {
     let result = (|| {
         let quick = window(app, "quick")?;
-        let _ = quick.center();
+        center_window_exact(&quick);
         quick.show()?;
         quick.set_focus()?;
         app.emit_to(EventTarget::webview_window("quick"), "noto:quick-fresh", ())
