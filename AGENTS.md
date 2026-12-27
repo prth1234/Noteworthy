@@ -4,6 +4,13 @@ These rules apply to **every** AI coding agent working in this repository (**Not
 
 ---
 
+## Always Commit & Push After Changes
+
+- After making and verifying requested changes (build/checks pass), **always commit and push directly to `main`** (rebase onto `origin/main` first if needed) without waiting to be asked separately—unless the user explicitly says not to push.
+- Include user-facing `Release-note:` / `Release-note-main:` / `Release-note-aer:` git trailers in every commit per the workflow below.
+
+---
+
 ## Mandatory Release Notes Workflow (Every Commit & Release)
 
 Whenever you make changes in this repo—whether a new feature, UI tweak, or small bug fix—and prepare a commit or release, you **must** generate fresh, user-facing release notes and refresh the release note presentation.
