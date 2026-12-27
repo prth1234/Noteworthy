@@ -226,12 +226,20 @@ export function Sidebar(p: Props) {
       } else {
         setModHeld(false);
       }
-      const tagModHeld = isMac
-        ? e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-        : e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      const tagModBase = isMac
+        ? e.ctrlKey && !e.metaKey && !e.altKey
+        : e.altKey && !e.ctrlKey && !e.metaKey;
+      if (tagModBase && (e.key === "~" || (e.shiftKey && e.code === "Backquote"))) {
+        e.preventDefault();
+        setSection((cur) => (cur.startsWith("tag:") ? "all" : cur));
+      }
+      const tagModHeld = tagModBase && !e.shiftKey;
       if (tagModHeld) {
         setCtrlHeld(true);
-        if (e.key >= "1" && e.key <= "9") {
+        if (e.key === "0" || e.key === "`" || e.code === "Backquote") {
+          e.preventDefault();
+          setSection((cur) => (cur.startsWith("tag:") ? "all" : cur));
+        } else if (e.key >= "1" && e.key <= "9") {
           const targetTag = p.tags[Number(e.key) - 1];
           if (targetTag) {
             e.preventDefault();
