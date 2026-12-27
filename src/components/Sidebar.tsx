@@ -103,6 +103,7 @@ const tip = (label: string, shortcut?: string) => (
 export function Sidebar(p: Props) {
   const [section, setSection] = useState<string>("all");
   const [recentsFilter, setRecentsFilter] = useState<"top" | "child" | "all">("top");
+  const [tagFilter, setTagFilter] = useState<"top" | "child" | "all">("all");
   const [modHeld, setModHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
@@ -170,17 +171,22 @@ export function Sidebar(p: Props) {
       if (mode === "title-asc") return (a.title.trim() || "Untitled").localeCompare(b.title.trim() || "Untitled");
       return b.createdAt - a.createdAt;
     });
-    if (section === "favs") ns = ns.filter((n) => n.favorite);
-    else if (section.startsWith("tag:")) {
+    if (section === "favs") {
+      ns = ns.filter((n) => n.favorite);
+      if (tagFilter === "top") ns = ns.filter((n) => !n.parentId);
+      else if (tagFilter === "child") ns = ns.filter((n) => !!n.parentId);
+    } else if (section.startsWith("tag:")) {
       const id = section.slice(4);
       ns = ns.filter((n) => (n.tags ?? []).includes(id));
+      if (tagFilter === "top") ns = ns.filter((n) => !n.parentId);
+      else if (tagFilter === "child") ns = ns.filter((n) => !!n.parentId);
     } else {
       if (recentsFilter === "top") ns = ns.filter((n) => !n.parentId);
       else if (recentsFilter === "child") ns = ns.filter((n) => !!n.parentId);
       ns = applyClusters(ns, p.pinPosition, p.favPosition);
     }
     return ns;
-  }, [p.notes, section, recentsFilter, p.pinPosition, p.favPosition, p.noteSort]);
+  }, [p.notes, section, recentsFilter, tagFilter, p.pinPosition, p.favPosition, p.noteSort]);
 
   useEffect(() => {
     if (!p.activeId || p.collapsed) return;
@@ -664,76 +670,85 @@ export function Sidebar(p: Props) {
               Done
             </button>
           </div>
-        ) : section !== "all" ? (
-          <button
-            type="button"
-            onClick={() => setSection("all")}
-            className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
-          >
-            All
-          </button>
         ) : (
-          <div className="flex items-center gap-0.5">
-            <Menu>
-              <Menu.Trigger>
-                <button
-                  type="button"
-                  aria-label="Filter Recents"
-                  title={recentsFilter === "top" ? "Top-level notes" : recentsFilter === "child" ? "Child notes" : "All notes"}
-                  className={cn(
-                    "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                    recentsFilter !== "top" && "text-[var(--noto-text)]",
-                  )}
-                >
-                  <ListFilter className="h-3 w-3" />
-                </button>
-              </Menu.Trigger>
-              <Menu.Content align="end" minWidth={168}>
-                {(
-                  [
-                    { id: "top", label: "Top-level notes" },
-                    { id: "child", label: "Child notes" },
-                    { id: "all", label: "All notes" },
-                  ] as const
-                ).map((opt) => (
-                  <Menu.Item key={opt.id} onSelect={() => setRecentsFilter(opt.id)}>
-                    <span className="flex w-full items-center justify-between gap-2">
-                      <span>{opt.label}</span>
-                      {recentsFilter === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
-                    </span>
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu>
-            <Menu>
-              <Menu.Trigger>
-                <button
-                  type="button"
-                  aria-label="Sort Recents"
-                  title="Sort Recents"
-                  className="flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-                >
-                  <ArrowDownAZ className="h-3 w-3" />
-                </button>
-              </Menu.Trigger>
-              <Menu.Content align="end" minWidth={184}>
-                {(
-                  [
-                    { id: "created-desc", label: "Date added (newest)" },
-                    { id: "created-asc", label: "Date added (oldest)" },
-                    { id: "updated-desc", label: "Date modified" },
-                    { id: "title-asc", label: "Name (A–Z)" },
-                  ] as const
-                ).map((opt) => (
-                  <Menu.Item key={opt.id} onSelect={() => p.onNoteSort(opt.id)}>
-                    <span className="flex w-full items-center justify-between gap-2">
-                      <span>{opt.label}</span>
-                      {(p.noteSort ?? "created-desc") === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
-                    </span>
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu>
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
+              <Menu>
+                <Menu.Trigger>
+                  <button
+                    type="button"
+                    aria-label={section === "all" ? "Filter Recents" : "Filter notes"}
+                    title={(section === "all" ? recentsFilter : tagFilter) === "top" ? "Top-level notes" : (section === "all" ? recentsFilter : tagFilter) === "child" ? "Child notes" : "All notes"}
+                    className={cn(
+                      "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                      (section === "all" ? recentsFilter !== "top" : tagFilter !== "all") && "text-[var(--noto-text)]",
+                    )}
+                  >
+                    <ListFilter className="h-3 w-3" />
+                  </button>
+                </Menu.Trigger>
+                <Menu.Content align="end" minWidth={168}>
+                  {(
+                    [
+                      { id: "top", label: "Top-level notes" },
+                      { id: "child", label: "Child notes" },
+                      { id: "all", label: "All notes" },
+                    ] as const
+                  ).map((opt) => {
+                    const current = section === "all" ? recentsFilter : tagFilter;
+                    return (
+                      <Menu.Item
+                        key={opt.id}
+                        onSelect={() => (section === "all" ? setRecentsFilter(opt.id) : setTagFilter(opt.id))}
+                      >
+                        <span className="flex w-full items-center justify-between gap-2">
+                          <span>{opt.label}</span>
+                          {current === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
+                        </span>
+                      </Menu.Item>
+                    );
+                  })}
+                </Menu.Content>
+              </Menu>
+              <Menu>
+                <Menu.Trigger>
+                  <button
+                    type="button"
+                    aria-label={section === "all" ? "Sort Recents" : "Sort notes"}
+                    title={section === "all" ? "Sort Recents" : "Sort notes"}
+                    className="flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  >
+                    <ArrowDownAZ className="h-3 w-3" />
+                  </button>
+                </Menu.Trigger>
+                <Menu.Content align="end" minWidth={184}>
+                  {(
+                    [
+                      { id: "created-desc", label: "Date added (newest)" },
+                      { id: "created-asc", label: "Date added (oldest)" },
+                      { id: "updated-desc", label: "Date modified" },
+                      { id: "title-asc", label: "Name (A–Z)" },
+                    ] as const
+                  ).map((opt) => (
+                    <Menu.Item key={opt.id} onSelect={() => p.onNoteSort(opt.id)}>
+                      <span className="flex w-full items-center justify-between gap-2">
+                        <span>{opt.label}</span>
+                        {(p.noteSort ?? "created-desc") === opt.id && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
+                      </span>
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu>
+            </div>
+            {section !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSection("all")}
+                className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
+              >
+                All
+              </button>
+            )}
           </div>
         )}
       </div>
