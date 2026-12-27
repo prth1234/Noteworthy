@@ -70,6 +70,40 @@ To enable **live API detection** (handles Mac sleep, lid closed, or unexpected p
 
 ---
 
+## Local vs Cloud Quick Guide
+
+With `RUNNER_MODE=auto` and `RUNNER_CHECK_TOKEN` set, **just push to `main`** — no script is needed before pushing.
+
+### When you want **Local** (your MacBook M3 Pro)
+- **Normal flow:** Keep your Mac awake and online, then push to `main`. `auto` mode routes to `build-local` automatically.
+- **Force local for all pushes** (never fall back to cloud):
+  ```bash
+  ./scripts/manage-runner.sh mode local
+  ```
+- **One-off manual release on local:**
+  ```bash
+  ./scripts/manage-runner.sh release local
+  ```
+
+### When you want **Cloud** (GitHub-hosted macOS runners)
+- **Automatic:** Sleep/close your Mac or go offline — `auto` mode detects it via `RUNNER_CHECK_TOKEN` and falls back to cloud automatically.
+- **Pause local while your Mac stays awake:**
+  ```bash
+  ./scripts/manage-runner.sh stop    # pushes fall back to cloud
+  ./scripts/manage-runner.sh start   # pushes use your Mac again
+  ```
+- **Switch default to cloud for all pushes:**
+  ```bash
+  ./scripts/manage-runner.sh mode cloud
+  ./scripts/manage-runner.sh mode auto   # switch back to smart auto-switching
+  ```
+- **One-off manual release on cloud:**
+  ```bash
+  ./scripts/manage-runner.sh release cloud
+  ```
+
+---
+
 ## Runner Management Commands
 
 ```bash
