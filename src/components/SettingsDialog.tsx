@@ -994,6 +994,20 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
+                <Row label="Tag display" description="Show custom tags as a vertical list or overlapping avatars in the sidebar.">
+                  <div className="w-[150px]">
+                    <Select
+                      size="sm"
+                      value={s.tagDisplay ?? "list"}
+                      onChange={(opt) => p.onChange({ tagDisplay: opt.value as "list" | "avatars" })}
+                      options={[
+                        { value: "list", label: "List" },
+                        { value: "avatars", label: "Avatars" },
+                      ]}
+                    />
+                  </div>
+                </Row>
+
                 <Row label="Custom tags" description="Each tag becomes a sidebar filter. Deleting a tag keeps its notes." stack>
                   <div className="flex items-center gap-2">
                     <div className="flex-1">

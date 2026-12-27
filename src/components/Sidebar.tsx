@@ -4,12 +4,13 @@ import {
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
+import { Avatar, AvatarGroup } from "@openai/apps-sdk-ui/components/Avatar";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Input } from "@openai/apps-sdk-ui/components/Input";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ArrowDownAZ, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock } from "lucide-react";
+import { ArrowDownAZ, LayoutList, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock } from "lucide-react";
 import { NOTE_ICONS, NoteIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { shortcutKeys } from "@/lib/shortcuts";
@@ -51,6 +52,8 @@ interface Props {
   onSetIcon: (id: string, icon: string | null) => void;
   onSetDefaultIcon: (icon: string) => void;
   tags: Tag[];
+  tagDisplay?: "list" | "avatars";
+  onTagDisplay?: (mode: "list" | "avatars") => void;
   pinPosition: "top" | "bottom";
   favPosition: FavPosition;
   noteSort?: NoteSort;
@@ -317,9 +320,74 @@ export function Sidebar(p: Props) {
       {/* Custom tags (only shown when user created tags) */}
       {p.tags.length > 0 && (
         <div className="px-2.5 pb-2">
-          <div className="px-2.5 pb-2 pt-3 text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
-            Tags
+          <div className="flex items-center justify-between px-2.5 pb-2 pt-3">
+            <span className="text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
+              Tags
+            </span>
+            {p.onTagDisplay && (
+              <Tooltip
+                content={(p.tagDisplay ?? "list") === "avatars" ? "Show as list" : "Show as avatars"}
+                side="top"
+                compact
+              >
+                <button
+                  type="button"
+                  onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "list") === "avatars" ? "list" : "avatars")}
+                  aria-label={(p.tagDisplay ?? "list") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+                >
+                  {(p.tagDisplay ?? "list") === "avatars"
+                    ? <LayoutList className="h-3 w-3" />
+                    : (
+                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="12" r="5" />
+                        <circle cx="15" cy="12" r="5" />
+                      </svg>
+                    )}
+                </button>
+              </Tooltip>
+            )}
           </div>
+          {(p.tagDisplay ?? "list") === "avatars" ? (
+            <div className="px-2.5 pb-1">
+              <AvatarGroup
+                stack="end"
+                size={30}
+                className="flex-wrap items-center gap-y-1.5 [--avatar-group-cutout-color:var(--noto-sidebar)] [--avatar-group-cutout-width:2px] [--avatar-group-spacing:-7px]"
+              >
+                {p.tags.map((t) => {
+                  const key = `tag:${t.id}`;
+                  const active = section === key;
+                  const assignedCount = p.notes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
+                  const TagGlyph = (props: { className?: string }) => (
+                    <NoteIcon id={t.icon} className={cn("h-3.5 w-3.5", props.className)} />
+                  );
+                  return (
+                    <Tooltip
+                      key={t.id}
+                      content={assignedCount > 0 ? `${t.name} · ${assignedCount}` : t.name}
+                      side="top"
+                      compact
+                    >
+                      <Avatar
+                        size={30}
+                        color="secondary"
+                        variant="soft"
+                        Icon={TagGlyph}
+                        onClick={() => setSection(active ? "all" : key)}
+                        className={cn(
+                          "cursor-pointer !bg-[var(--noto-sidebar)] !border-[1.5px] transition-transform duration-150 hover:z-10 hover:-translate-y-0.5",
+                          active
+                            ? "!border-[#ffe32e] !text-[var(--noto-text)] ring-2 ring-[#ffe32e]/25"
+                            : "!border-[#ffe32e]/70 !text-[var(--noto-text)]/85 hover:!border-[#ffe32e] hover:!text-[var(--noto-text)]",
+                        )}
+                      />
+                    </Tooltip>
+                  );
+                })}
+              </AvatarGroup>
+            </div>
+          ) : (
           <div className="space-y-0.5">
             {p.tags.map((t) => {
               const key = `tag:${t.id}`;
@@ -562,6 +630,7 @@ export function Sidebar(p: Props) {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

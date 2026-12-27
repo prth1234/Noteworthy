@@ -117,6 +117,8 @@ export interface Settings {
   appTitleColor?: string;
   /** Optional note ID shown as the top action in Search panel ("" = empty New note). */
   searchPrimaryNoteId?: string;
+  /** How custom tags are displayed in the sidebar: vertical list or overlapping avatars. */
+  tagDisplay?: "list" | "avatars";
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -160,4 +162,5 @@ export const DEFAULT_SETTINGS: Settings = {
   appTitleIcon: "",
   appTitleColor: "",
   searchPrimaryNoteId: "",
+  tagDisplay: "list",
 };

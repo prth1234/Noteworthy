@@ -1016,6 +1016,8 @@ export default function App() {
             onSetIcon={store.setNoteIcon}
             onSetDefaultIcon={(icon) => store.setSettings({ noteIcon: icon })}
             tags={store.tags}
+            tagDisplay={settings.tagDisplay ?? "list"}
+            onTagDisplay={(tagDisplay) => store.setSettings({ tagDisplay })}
             pinPosition={settings.pinPosition}
             favPosition={settings.favPosition}
             noteSort={settings.noteSort}
