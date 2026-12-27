@@ -730,6 +730,11 @@ export default function App() {
           e.preventDefault(); e.stopPropagation();
           store.togglePin(activeNote.id);
           setMoreMenuOpen(false);
+        } else if (k === "w") {
+          e.preventDefault(); e.stopPropagation();
+          const curWide = activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide";
+          store.setNoteWide(activeNote.id, !curWide);
+          setMoreMenuOpen(false);
         } else if (k === "d") {
           e.preventDefault(); e.stopPropagation();
           store.duplicateNote(activeNote.id);
@@ -761,7 +766,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onMenuKey, true);
     return () => window.removeEventListener("keydown", onMenuKey, true);
-  }, [moreMenuOpen, activeNote, store, settings.autoSave, settings.showTabs, exportMd, deleteNote]);
+  }, [moreMenuOpen, activeNote, store, settings.autoSave, settings.showTabs, settings.editorWidth, exportMd, deleteNote]);
 
   const exportJson = useCallback(() => {
     const raw = store.exportBackup();
@@ -1204,9 +1209,9 @@ export default function App() {
                     <span className="flex w-full items-center gap-2 text-[11.5px]">
                       <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
                       <span className="flex-1">Wide page</span>
-                      {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide") && (
-                        <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                      )}
+                      {(activeNote.fullWidth !== undefined ? activeNote.fullWidth : settings.editorWidth === "wide")
+                        ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                        : <span className="text-[10px] text-[var(--noto-text-tertiary)]">W</span>}
                     </span>
                   </Menu.Item>
                   <Menu.Item onSelect={() => store.toggleLock(activeNote.id)}>

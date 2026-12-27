@@ -12,6 +12,7 @@ import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { ArrowDownAZ, ListFilter, Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import { NoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
+import { shortcutKeys } from "@/lib/shortcuts";
 import { TRASH_TTL_MS } from "@/lib/store";
 import type { FavPosition, Note, NoteSort, Settings, Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -118,6 +119,11 @@ export function Sidebar(p: Props) {
         } else if (k === "p") {
           e.preventDefault(); e.stopPropagation();
           p.onTogglePin(menuNote.id);
+          setOpenMenuId(null);
+        } else if (k === "w") {
+          e.preventDefault(); e.stopPropagation();
+          const curWide = menuNote.fullWidth !== undefined ? menuNote.fullWidth : p.editorWidth === "wide";
+          p.onToggleWide(menuNote.id, !curWide);
           setOpenMenuId(null);
         } else if (k === "d") {
           e.preventDefault(); e.stopPropagation();
@@ -267,6 +273,7 @@ export function Sidebar(p: Props) {
         <button type="button" onClick={p.onNew} className={linkNavBtn(false)}>
           <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
           <span className="flex-1 text-left"><span className={linkLabelClass}>New note</span></span>
+          <span className="font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">{shortcutKeys("new-note").replace(/([⌘⌥⇧⌃])\s+/g, "$1")}</span>
         </button>
         <button type="button" onClick={p.onSearch} className={linkNavBtn(false)}>
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)] transition-colors group-hover:text-[var(--noto-text)]" />
@@ -766,9 +773,9 @@ export function Sidebar(p: Props) {
                           <span className="flex w-full items-center gap-2 text-[11.5px]">
                             <ExpandLg className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
                             <span className="flex-1">Wide page</span>
-                            {(n.fullWidth !== undefined ? n.fullWidth : p.editorWidth === "wide") && (
-                              <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                            )}
+                            {(n.fullWidth !== undefined ? n.fullWidth : p.editorWidth === "wide")
+                              ? <Check className="h-3 w-3 text-[var(--noto-text-secondary)]" />
+                              : <span className="text-[10px] text-[var(--noto-text-tertiary)]">W</span>}
                           </span>
                         </Menu.Item>
                         <Menu.Item onSelect={() => p.onToggleLock(n.id)}>

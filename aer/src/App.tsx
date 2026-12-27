@@ -426,6 +426,10 @@ export function App() {
           e.preventDefault(); e.stopPropagation();
           store.togglePin(targetNote.id);
           setMenu(null);
+        } else if (k === "w") {
+          e.preventDefault(); e.stopPropagation();
+          store.setNoteWide(targetNote.id, !targetNote.wide);
+          setMenu(null);
         } else if (k === "d") {
           e.preventDefault(); e.stopPropagation();
           store.duplicateNote(targetNote.id);
@@ -578,7 +582,7 @@ export function App() {
         {!isPhone && (
           <div class="sb-actions">
             <button type="button" class="nav-btn" onClick={handleNew}>
-              <IconCompose class="ico" /><span class="lbl">New note</span>
+              <IconCompose class="ico" /><span class="lbl">New note</span><span class="kbd-hint">⌘N</span>
             </button>
             <button type="button" class="nav-btn" onClick={() => { setPalette(true); setPalQ(""); setPaletteSession((n) => n + 1); }}>
               <IconSearch class="ico" /><span class="lbl">Search</span><span class="kbd-hint">⌘K</span>
@@ -1094,7 +1098,7 @@ export function App() {
             setMenu(null);
           }}>
             <span class="m-lbl">Wide page</span>
-            {!!menuNote.wide && <IconCheck size={11} />}
+            {menuNote.wide ? <IconCheck size={11} /> : <span class="m-key">W</span>}
           </button>
           <button type="button" class="menu-item" onClick={() => { store.toggleLock(menuNote.id); setMenu(null); }}>
             <IconLock size={12} locked={!!menuNote.locked} /><span class="m-lbl">{menuNote.locked ? "Unlock" : "Lock"}</span><span class="m-key">⌘L</span>
