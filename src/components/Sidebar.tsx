@@ -376,7 +376,7 @@ export function Sidebar(p: Props) {
                         Icon={TagGlyph}
                         onClick={() => setSection(active ? "all" : key)}
                         className={cn(
-                          "cursor-pointer !bg-[var(--noto-sidebar)] !border !border-current transition-transform duration-150 hover:z-10 hover:-translate-y-0.5",
+                          "cursor-pointer !bg-[var(--noto-sidebar)] !border !border-current hover:z-10",
                           active
                             ? "!text-[var(--noto-text)] ring-1 ring-current/25"
                             : "!text-[var(--noto-text)]/75 hover:!text-[var(--noto-text)]",
