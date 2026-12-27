@@ -361,17 +361,17 @@ export function Sidebar(p: Props) {
             </span>
             {p.onTagDisplay && (
               <Tooltip
-                content={(p.tagDisplay ?? "list") === "avatars" ? "Show as list" : "Show as avatars"}
+                content={(p.tagDisplay ?? "avatars") === "avatars" ? "Show as list" : "Show as avatars"}
                 side="top"
                 compact
               >
                 <button
                   type="button"
-                  onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "list") === "avatars" ? "list" : "avatars")}
-                  aria-label={(p.tagDisplay ?? "list") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
+                  onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "avatars") === "avatars" ? "list" : "avatars")}
+                  aria-label={(p.tagDisplay ?? "avatars") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
                   className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
                 >
-                  {(p.tagDisplay ?? "list") === "avatars"
+                  {(p.tagDisplay ?? "avatars") === "avatars"
                     ? <LayoutList className="h-3 w-3" />
                     : (
                       <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -383,7 +383,7 @@ export function Sidebar(p: Props) {
               </Tooltip>
             )}
           </div>
-          {(p.tagDisplay ?? "list") === "avatars" ? (
+          {(p.tagDisplay ?? "avatars") === "avatars" ? (
             <div className="px-2.5 pb-1">
               <AvatarGroup
                 stack="end"

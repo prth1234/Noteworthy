@@ -1000,7 +1000,7 @@ export function SettingsDialog(p: Props) {
                   <div className="w-[150px]">
                     <Select
                       size="sm"
-                      value={s.tagDisplay ?? "list"}
+                      value={s.tagDisplay ?? "avatars"}
                       onChange={(opt) => p.onChange({ tagDisplay: opt.value as "list" | "avatars" })}
                       options={[
                         { value: "list", label: "List" },

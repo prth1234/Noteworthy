@@ -162,5 +162,5 @@ export const DEFAULT_SETTINGS: Settings = {
   appTitleIcon: "",
   appTitleColor: "",
   searchPrimaryNoteId: "",
-  tagDisplay: "list",
+  tagDisplay: "avatars",
 };
