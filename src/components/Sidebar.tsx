@@ -590,7 +590,7 @@ export function Sidebar(p: Props) {
                                         setOpenTagPickerId(null);
                                       }}
                                       className={cn(
-                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
                                         selected
                                           ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
                                           : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -1010,7 +1010,7 @@ export function Sidebar(p: Props) {
                                         setOpenMenuId(null);
                                       }}
                                       className={cn(
-                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
                                         selected
                                           ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
                                           : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",

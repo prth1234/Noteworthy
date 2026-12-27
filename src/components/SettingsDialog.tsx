@@ -1080,7 +1080,7 @@ export function SettingsDialog(p: Props) {
                                         setTagIconInput("");
                                       }}
                                       className={cn(
-                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded border transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border transition-colors",
                                         t.icon === o.id
                                           ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
                                           : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
