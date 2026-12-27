@@ -13,7 +13,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { Unlock } from "lucide-react";
 import { NoteIcon, resolveNoteIcon } from "@/lib/noteIcons";
-import type { Block, BlockType, Note, Settings } from "@/lib/types";
+import { BULLET_GLYPHS, type Block, type BlockType, type Note, type Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
@@ -2784,7 +2784,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   }
                 }
               }
-              const bulletChar = ["•", "◦", "▪"][lvl % 3];
+              const glyphs = BULLET_GLYPHS[settings.bulletStyle ?? "dot"] ?? BULLET_GLYPHS.dot;
+              const bulletChar = glyphs[lvl % 3];
               return (
                 <div className="flex gap-2">
                   <span

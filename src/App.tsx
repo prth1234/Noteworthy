@@ -230,7 +230,7 @@ export default function App() {
         return;
       }
       const img = blockEl ? (t?.closest?.("img") as HTMLImageElement | null) : null;
-      if (img) {
+      if (img && !t?.closest?.("button, a, [data-link-url]")) {
         const raw = img.currentSrc || img.getAttribute("src") || "";
         if (!raw) return;
         e.preventDefault();
@@ -1536,8 +1536,42 @@ export default function App() {
             ? targetBlock.type === "image"
             : true
         );
+        const copyImageToClipboard = (src: string) => {
+          void (async () => {
+            try {
+              const img = new Image();
+              img.crossOrigin = "anonymous";
+              await new Promise<void>((resolve, reject) => {
+                img.onload = () => resolve();
+                img.onerror = () => reject(new Error("load failed"));
+                img.src = src;
+              });
+              const canvas = document.createElement("canvas");
+              canvas.width = img.naturalWidth;
+              canvas.height = img.naturalHeight;
+              canvas.getContext("2d")?.drawImage(img, 0, 0);
+              const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+              if (blob && typeof ClipboardItem !== "undefined") {
+                await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                toast("Copied image");
+                return;
+              }
+            } catch { /* fallback to URL copy */ }
+            if (/^https?:\/\//i.test(src)) {
+              await navigator.clipboard.writeText(src).catch(() => {});
+              toast("Copied image link");
+            } else {
+              toast.error("Could not copy image");
+            }
+          })();
+          setLinkMenu(null);
+        };
         const items: { label: string; icon: React.ReactNode; danger?: boolean; run: () => void }[] = linkMenu.kind === "image"
           ? [
+              {
+                label: "Copy image", icon: <Copy className="h-4 w-4" />,
+                run: () => copyImageToClipboard(linkMenu.url),
+              },
               ...(/^https?:\/\//i.test(linkMenu.url) ? [
                 {
                   label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
@@ -1587,6 +1621,7 @@ export default function App() {
             },
           });
         }
+        if (items.length === 0) return null;
         return (
           <div
             className="fixed z-[100] min-w-[220px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-2xl fade-enter"

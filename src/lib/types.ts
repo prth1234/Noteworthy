@@ -69,6 +69,17 @@ export type FavPosition = "top" | "bottom" | "keep";
 export type NoteSort = "created-desc" | "created-asc" | "updated-desc" | "title-asc";
 
 export type SmartUrlMode = "ask" | "plain" | "link" | "bookmark" | "off";
+export type BulletStyle = "dot" | "dash" | "star" | "diamond" | "arrow" | "square" | "heart";
+
+export const BULLET_GLYPHS: Record<BulletStyle, [string, string, string]> = {
+  dot: ["•", "◦", "▪"],
+  dash: ["–", "—", "·"],
+  star: ["✦", "✧", "·"],
+  diamond: ["◆", "◇", "·"],
+  arrow: ["▸", "▹", "·"],
+  square: ["▪", "▫", "·"],
+  heart: ["♥", "♡", "·"],
+};
 
 export interface Settings {
   theme: string;
@@ -78,6 +89,7 @@ export interface Settings {
   lineHeight: number;
   editorWidth: "narrow" | "comfortable" | "wide";
   smartUrl: SmartUrlMode;
+  bulletStyle?: BulletStyle;
   autoSave: boolean;
   spellcheck: boolean;
   showLineNumbers: boolean;
@@ -129,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lineHeight: 1.65,
   editorWidth: "comfortable",
   smartUrl: "bookmark",
+  bulletStyle: "dot",
   autoSave: true,
   spellcheck: true,
   showLineNumbers: false,

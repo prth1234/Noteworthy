@@ -1061,6 +1061,7 @@ export function App() {
                 autoFocusTitle={focusTitle?.id === store.activeNote.id ? focusTitle.seq : 0}
                 notes={store.notes}
                 defaultNoteIcon={store.defaultNoteIcon}
+                bulletStyle={store.bulletStyle}
                 onOpenNote={openNote}
                 onCreateChild={store.createChildNote}
                 onUnlockNote={() => store.toggleLock(store.activeNote!.id)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowTopRightSm, EditPencil, Link } from "@openai/apps-sdk-ui/components/Icon";
+import { ArrowTopRightSm, Check, Copy, EditPencil, Link } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import {
   PiArrowUpRight,
@@ -89,6 +89,9 @@ export function BookmarkPill({
   onInsertAfter?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
   const url = block.url ?? "";
   const meta = useUnfurl(url);
   const savedFor = useRef("");
@@ -171,10 +174,32 @@ export function BookmarkPill({
           </span>
         )}
       </button>
-      <div className="shrink-0 opacity-0 transition-opacity group-hover/bm:opacity-100">
-        <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform onClick={() => setEditing(true)} aria-label="Edit link">
+      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/bm:opacity-100">
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label="Edit link"
+          title="Edit link"
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+        >
           <EditPencil className="h-3 w-3" />
-        </Button>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (!url) return;
+            void navigator.clipboard.writeText(url).then(() => {
+              setCopied(true);
+              if (copyTimer.current) clearTimeout(copyTimer.current);
+              copyTimer.current = setTimeout(() => setCopied(false), 1400);
+            }).catch(() => {});
+          }}
+          aria-label={copied ? "Copied link" : "Copy link"}
+          title={copied ? "Copied link" : "Copy link"}
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+        </button>
       </div>
       {onInsertAfter && (
         <span

@@ -15,7 +15,7 @@ import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
-import type { Note, Settings, SmartUrlMode, Tag } from "@/lib/types";
+import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUrlMode, type Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
@@ -935,6 +935,32 @@ export function SettingsDialog(p: Props) {
                       ]}
                       onChange={(opt) => set({ smartUrl: opt.value as SmartUrlMode })}
                     />
+                  </div>
+                </Row>
+
+                <Row label="Bullet point icon" description="Marker used for bulleted lists across your notes.">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
+                      const active = (s.bulletStyle ?? "dot") === style;
+                      return (
+                        <button
+                          key={style}
+                          type="button"
+                          title={style[0].toUpperCase() + style.slice(1)}
+                          aria-label={`Bullet style: ${style}`}
+                          aria-pressed={active}
+                          onClick={() => set({ bulletStyle: style })}
+                          className={cn(
+                            "flex h-7 w-7 items-center justify-center rounded-full border text-[13px] transition-colors",
+                            active
+                              ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                              : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                          )}
+                        >
+                          {BULLET_GLYPHS[style][0]}
+                        </button>
+                      );
+                    })}
                   </div>
                 </Row>
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { activeNoteAfterRefresh } from "../../../src/lib/noteHistory";
 import { createAutoSaveScheduler, shouldConfirmSyncedEntry } from "../../../src/lib/autoSave";
+import { BULLET_GLYPHS, type BulletStyle } from "../../../src/lib/types";
 import { blocksToMarkdown, markdownToBlocks, resolveNewNote, uid, type Note, type Tag } from "./blocks";
 import {
   DriveUpdateError, clearGoogleAuth, deleteDriveNote, deleteVisibleMarkdownFile, ensureVisibleMarkdownFolder,
@@ -36,6 +37,7 @@ interface SharedTag extends Tag {
 interface Persisted {
   notes: Note[];
   defaultNoteIcon?: string;
+  bulletStyle?: BulletStyle;
   tags: SharedTag[];
   activeId: string | null;
 }
@@ -73,6 +75,7 @@ function load(): Persisted {
     return {
       notes,
       defaultNoteIcon: p.defaultNoteIcon,
+      bulletStyle: p.bulletStyle && p.bulletStyle in BULLET_GLYPHS ? p.bulletStyle : undefined,
       tags: Array.isArray(p.tags) ? p.tags : [],
       activeId: p.activeId ?? null,
     };
@@ -183,13 +186,17 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
 
     const stateRows = await db.select<{ key: string; value: string }[]>("SELECT key, value FROM app_state WHERE key IN ('tags','tabs','settings')");
     let defaultNoteIcon = localState.defaultNoteIcon;
+    let bulletStyle = localState.bulletStyle;
     let tags = localState.tags;
     let activeId = localState.activeId;
     for (const sr of stateRows) {
       if (sr.key === "settings") {
         try {
-          const icon = JSON.parse(sr.value).noteIcon;
-          if (typeof icon === "string") defaultNoteIcon = icon;
+          const parsed = JSON.parse(sr.value);
+          if (typeof parsed.noteIcon === "string") defaultNoteIcon = parsed.noteIcon;
+          if (typeof parsed.bulletStyle === "string" && parsed.bulletStyle in BULLET_GLYPHS) {
+            bulletStyle = parsed.bulletStyle as BulletStyle;
+          }
         } catch { /* keep cache */ }
       } else if (sr.key === "tags") {
         mirroredTagsSnapshot = sr.value;
@@ -208,7 +215,7 @@ async function loadSharedSqlite(localState: Persisted, preserveSelection = false
     if (activeId ? !activeSet.has(activeId) : !preserveSelection) {
       activeId = notes.find((n) => !n.deletedAt)?.id ?? null;
     }
-    return { notes, tags, activeId, defaultNoteIcon };
+    return { notes, tags, activeId, defaultNoteIcon, bulletStyle };
   } catch {
     return null;
   }
@@ -1251,6 +1258,7 @@ export function useStore() {
     canLockAllNotes: unlockedNotes.length > 0 && unlockedNotes.every((note) => !note.pendingRemote),
     notes: activeNotes,
     defaultNoteIcon: data.defaultNoteIcon ?? "apps",
+    bulletStyle: data.bulletStyle ?? "dot",
     trashedNotes,
     tags: data.tags,
     activeId: data.activeId,

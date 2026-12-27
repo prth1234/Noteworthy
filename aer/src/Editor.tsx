@@ -8,6 +8,7 @@ import {
 import { IconCheck, IconCopy, IconDots, IconDotsSixVertical, IconLock, IconPlus, IconTrash } from "./icons";
 
 import { preserveEditorSelection, readEditorSelection } from "../../src/lib/editorSelection";
+import { BULLET_GLYPHS, type BulletStyle } from "../../src/lib/types";
 import { noteLinkIcon } from "./lib/noteLinkIcon";
 
 function PageIcon({ id, fallback }: { id?: string | null; fallback: string }) {
@@ -508,7 +509,7 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
 }
 
 export function Editor({
-  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", onOpenNote, onCreateChild, onUnlockNote,
+  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", bulletStyle = "dot", onOpenNote, onCreateChild, onUnlockNote,
 }: {
   note: Note;
   onUnlockNote: () => void;
@@ -516,6 +517,7 @@ export function Editor({
   onChange: (title: string, body: string) => void;
   notes?: Note[];
   defaultNoteIcon?: string;
+  bulletStyle?: BulletStyle;
   onOpenNote?: (id: string) => void;
   onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
 }) {
@@ -1459,7 +1461,8 @@ export function Editor({
                   }
                 }
               }
-              const bulletChar = ["•", "◦", "▪"][lvl % 3];
+              const glyphs = BULLET_GLYPHS[bulletStyle] ?? BULLET_GLYPHS.dot;
+              const bulletChar = glyphs[lvl % 3];
               return (
                 <div class="b-list">
                   <span
