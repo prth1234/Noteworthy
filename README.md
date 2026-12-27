@@ -6,33 +6,17 @@
   <p>A Markdown workspace for macOS — block editing, keyboard-first search, and your own Google Drive, cached locally in SQLite.</p>
 
   <p>
-    <a href="https://github.com/prth1234/Noteworthy/actions/workflows/release.yml" title="GitHub Actions macOS DMG build status">
-      <img src="https://img.shields.io/github/actions/workflow/status/prth1234/Noteworthy/release.yml?branch=main&label=macOS%20DMG&style=flat-square&labelColor=b30521&color=ffffff" alt="macOS DMG build status" />
-    </a>
-    <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest" title="Latest universal macOS release">
-      <img src="https://img.shields.io/github/v/release/prth1234/Noteworthy?include_prereleases&label=release&style=flat-square&labelColor=b30521&color=ffffff" alt="Latest release" />
-    </a>
-    <a href="https://github.com/prth1234/Noteworthy/commits/main" title="Latest commit on main">
-      <img src="https://img.shields.io/github/last-commit/prth1234/Noteworthy?style=flat-square&labelColor=b30521&color=ffffff" alt="Last commit" />
-    </a>
+    <a href="https://github.com/prth1234/Noteworthy/actions/workflows/release.yml" title="GitHub Actions macOS DMG build status"><img src="https://img.shields.io/github/actions/workflow/status/prth1234/Noteworthy/release.yml?branch=main&label=macOS%20DMG&style=flat-square&labelColor=b30521&color=ffffff" alt="macOS DMG build status" /></a>&nbsp;
+    <a href="https://github.com/prth1234/Noteworthy/releases/tag/latest" title="Latest universal macOS release"><img src="https://img.shields.io/github/v/release/prth1234/Noteworthy?include_prereleases&label=release&style=flat-square&labelColor=b30521&color=ffffff" alt="Latest release" /></a>&nbsp;
+    <a href="https://github.com/prth1234/Noteworthy/commits/main" title="Latest commit on main"><img src="https://img.shields.io/github/last-commit/prth1234/Noteworthy?style=flat-square&labelColor=b30521&color=ffffff" alt="Last commit" /></a>
   </p>
 
   <p>
-    <a href="#download-macos-universal" title="Jump to universal DMG downloads">
-      <img src="docs/assets/nav-download.svg?v=2" alt="Jump to download DMG" />
-    </a>
-    <a href="#your-google-drive-zero-lock-in" title="Jump to Google Drive sync overview">
-      <img src="docs/assets/nav-sync.svg?v=2" alt="Jump to Google Drive sync" />
-    </a>
-    <a href="#highlights" title="Jump to workspace highlights">
-      <img src="docs/assets/nav-features.svg?v=2" alt="Jump to highlights" />
-    </a>
-    <a href="#run-locally" title="Jump to local development and install commands">
-      <img src="docs/assets/nav-run.svg?v=2" alt="Jump to run locally" />
-    </a>
-    <a href="docs/index.html" title="Open the interactive Noteworthy project page">
-      <img src="docs/assets/nav-site.svg?v=2" alt="Open the project page" />
-    </a>
+    <a href="#download-macos-universal" title="Jump to universal DMG downloads"><img src="docs/assets/nav-download.svg?v=2" alt="Jump to download DMG" /></a>&nbsp;
+    <a href="#your-google-drive-zero-lock-in" title="Jump to Google Drive sync overview"><img src="docs/assets/nav-sync.svg?v=2" alt="Jump to Google Drive sync" /></a>&nbsp;
+    <a href="#highlights" title="Jump to workspace highlights"><img src="docs/assets/nav-features.svg?v=2" alt="Jump to highlights" /></a>&nbsp;
+    <a href="#run-locally" title="Jump to local development and install commands"><img src="docs/assets/nav-run.svg?v=2" alt="Jump to run locally" /></a>&nbsp;
+    <a href="docs/index.html" title="Open the interactive Noteworthy project page"><img src="docs/assets/nav-site.svg?v=2" alt="Open the project page" /></a>
   </p>
 
   <br/>
