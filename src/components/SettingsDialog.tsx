@@ -1063,12 +1063,12 @@ export function SettingsDialog(p: Props) {
                                 <DotsHorizontal className="h-3.5 w-3.5" />
                               </Button>
                             </Popover.Trigger>
-                            <Popover.Content side="bottom" align="end" sideOffset={6} width={256} minWidth={256}>
-                              <div className="flex flex-col gap-2 p-2.5">
-                                <div className="px-0.5 text-[11.5px] font-medium text-[var(--noto-text-secondary)]">
+                            <Popover.Content side="bottom" align="end" sideOffset={6} width={216} minWidth={216}>
+                              <div className="flex flex-col gap-1.5 p-2">
+                                <div className="px-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)]">
                                   Tag icon
                                 </div>
-                                <div className="flex flex-wrap gap-1">
+                                <div className="flex flex-wrap gap-0.5">
                                   {NOTE_ICONS.map((o) => (
                                     <button
                                       key={o.id}
@@ -1080,7 +1080,7 @@ export function SettingsDialog(p: Props) {
                                         setTagIconInput("");
                                       }}
                                       className={cn(
-                                        "flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded border transition-colors",
                                         t.icon === o.id
                                           ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
                                           : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",

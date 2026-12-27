@@ -575,8 +575,8 @@ export function Sidebar(p: Props) {
                                 <span className="flex-1">Icon</span>
                               </span>
                             </Menu.SubTrigger>
-                            <Menu.SubContent minWidth={206}>
-                              <div className="grid w-[198px] grid-cols-5 gap-1 p-1.5">
+                            <Menu.SubContent minWidth={136}>
+                              <div className="grid grid-cols-5 gap-0.5 p-0.5">
                                 {NOTE_ICONS.map((opt) => {
                                   const selected = t.icon === opt.id;
                                   return (
@@ -590,7 +590,7 @@ export function Sidebar(p: Props) {
                                         setOpenTagPickerId(null);
                                       }}
                                       className={cn(
-                                        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
                                         selected
                                           ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
                                           : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -994,9 +994,9 @@ export function Sidebar(p: Props) {
                               <span>Icon</span>
                             </span>
                           </Menu.SubTrigger>
-                          <Menu.SubContent minWidth={206}>
-                            <div className="w-[198px] p-1.5">
-                              <div className="grid grid-cols-5 gap-1">
+                          <Menu.SubContent minWidth={136}>
+                            <div className="p-0.5">
+                              <div className="grid grid-cols-5 gap-0.5">
                                 {NOTE_ICONS.map((opt) => {
                                   const selected = (n.icon ?? p.noteIconDefault) === opt.id;
                                   return (
@@ -1010,7 +1010,7 @@ export function Sidebar(p: Props) {
                                         setOpenMenuId(null);
                                       }}
                                       className={cn(
-                                        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors",
+                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
                                         selected
                                           ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
                                           : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -1028,7 +1028,7 @@ export function Sidebar(p: Props) {
                                     p.onSetIcon(n.id, null);
                                     setOpenMenuId(null);
                                   }}
-                                  className="mt-1.5 flex w-full cursor-pointer items-center justify-center rounded-md border border-[var(--noto-border)] py-1 text-[11px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                                  className="mt-1 flex w-full cursor-pointer items-center justify-center rounded border border-[var(--noto-border)] py-0.5 text-[10.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                                 >
                                   Reset to default
                                 </button>
