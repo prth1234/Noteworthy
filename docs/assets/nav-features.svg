@@ -3,10 +3,10 @@
   <style>
   text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; }
   .chip-bg { fill: rgba(255, 77, 90, 0.07); stroke: #ff4d5a; }
-  .chip-text { fill: #ff4d5a; }
+  .chip-text { fill: #ececec; }
   @media (prefers-color-scheme: light) {
     .chip-bg { fill: rgba(179, 5, 33, 0.04); stroke: #b30521; }
-    .chip-text { fill: #b30521; }
+    .chip-text { fill: #0d0d0d; }
   }
   </style>
   <rect x="1" y="1" width="86" height="26" rx="13" class="chip-bg" stroke-width="1.2"/>
