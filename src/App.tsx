@@ -1477,6 +1477,7 @@ export default function App() {
             const undo = store.deleteTag(id);
             return undo;
           }}
+          onToggleNoteTag={store.toggleNoteTag}
           googleAuth={store.auth}
           syncStatus={store.syncStatus}
           syncError={store.syncError}

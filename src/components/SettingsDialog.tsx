@@ -6,7 +6,7 @@ import {
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Input } from "@openai/apps-sdk-ui/components/Input";
-import { Popover } from "@openai/apps-sdk-ui/components/Popover";
+import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Select } from "@openai/apps-sdk-ui/components/Select";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { SegmentedControl } from "@openai/apps-sdk-ui/components/SegmentedControl";
@@ -37,13 +37,14 @@ interface Props {
   onReset: () => void;
   emptyCount: number;
   onDeleteEmptyNotes: () => void;
-  notes?: Pick<Note, "id" | "title">[];
+  notes?: Pick<Note, "id" | "title" | "tags" | "updatedAt">[];
   tags: Tag[];
   onAddTag: (name: string) => string | null;
   onRenameTag: (id: string, name: string) => boolean;
   onSetTagIcon: (id: string, icon: string) => void;
   onMoveTag: (id: string, dir: 1 | -1) => void;
   onDeleteTag: (id: string) => () => void;
+  onToggleNoteTag?: (noteId: string, tagId: string) => void;
   googleAuth?: GoogleAuthState | null;
   syncStatus?: "idle" | "syncing" | "error";
   syncError?: string | null;
@@ -183,6 +184,7 @@ export function SettingsDialog(p: Props) {
   const [customIconInput, setCustomIconInput] = useState("");
   const [tagIconPickerId, setTagIconPickerId] = useState<string | null>(null);
   const [tagIconInput, setTagIconInput] = useState("");
+  const [tagNoteQuery, setTagNoteQuery] = useState("");
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const iconFileRef = useRef<HTMLInputElement>(null);
@@ -1043,98 +1045,199 @@ export function SettingsDialog(p: Props) {
                           <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === p.tags.length - 1} onClick={() => p.onMoveTag(t.id, 1)} aria-label="Move down">
                             <ArrowDown className="h-3 w-3" />
                           </Button>
-                          <Popover
-                            open={tagIconPickerId === t.id}
-                            onOpenChange={(next) => {
-                              setTagIconPickerId(next ? t.id : null);
-                              if (!next) setTagIconInput("");
+                          <Menu
+                            forceOpen={tagIconPickerId === t.id}
+                            onOpen={() => setTagIconPickerId(t.id)}
+                            onClose={() => {
+                              setTagIconPickerId((cur) => (cur === t.id ? null : cur));
+                              setTagIconInput("");
+                              setTagNoteQuery("");
                             }}
                           >
-                            <Popover.Trigger>
+                            <Menu.Trigger>
                               <Button
                                 color="secondary"
                                 variant="ghost"
                                 size="2xs"
                                 pill={false}
                                 uniform
-                                title="Change tag icon"
-                                aria-label={`Change icon for ${t.name}`}
+                                title={`Manage tag ${t.name}`}
+                                aria-label={`Manage tag ${t.name}`}
                               >
                                 <DotsHorizontal className="h-3.5 w-3.5" />
                               </Button>
-                            </Popover.Trigger>
-                            <Popover.Content side="bottom" align="end" sideOffset={6} width={216} minWidth={216}>
-                              <div className="flex flex-col gap-1.5 p-2">
-                                <div className="px-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)]">
-                                  Tag icon
-                                </div>
-                                <div className="flex flex-wrap gap-0.5">
-                                  {NOTE_ICONS.map((o) => (
-                                    <button
-                                      key={o.id}
-                                      type="button"
-                                      title={o.label}
-                                      onClick={() => {
-                                        p.onSetTagIcon(t.id, o.id);
-                                        setTagIconPickerId(null);
-                                        setTagIconInput("");
-                                      }}
-                                      className={cn(
-                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border transition-colors",
-                                        t.icon === o.id
-                                          ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
-                                          : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                                      )}
-                                    >
-                                      <NoteIcon id={o.id} className="h-3.5 w-3.5" />
-                                    </button>
-                                  ))}
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <div className="flex-1">
-                                    <Input
-                                      size="sm"
-                                      variant="soft"
-                                      value={tagIconInput}
-                                      onChange={(e) => setTagIconInput(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter" && tagIconInput.trim()) {
+                            </Menu.Trigger>
+                            <Menu.Content side="bottom" align="end" sideOffset={6} minWidth={176}>
+                              {p.onToggleNoteTag && (
+                                <Menu.Sub>
+                                  <Menu.SubTrigger>
+                                    <span className="flex w-full items-center gap-2 text-[11.5px]">
+                                      <Plus className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                                      <span className="flex-1">Add / edit notes</span>
+                                    </span>
+                                  </Menu.SubTrigger>
+                                  <Menu.SubContent minWidth={264}>
+                                    {(() => {
+                                      const allNotes = p.notes ?? [];
+                                      const assignedCount = allNotes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
+                                      const q = tagNoteQuery.trim().toLowerCase();
+                                      const filteredNotes = [...allNotes]
+                                        .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+                                        .filter((n) => !q || (n.title.trim() || "Untitled").toLowerCase().includes(q));
+                                      return (
+                                        <div
+                                          className="flex w-[256px] flex-col gap-2 p-1.5"
+                                          onKeyDown={(e) => e.stopPropagation()}
+                                        >
+                                          <div className="flex items-center justify-between px-1">
+                                            <span className="truncate text-[12px] font-medium text-[var(--noto-text)]">
+                                              {t.name}
+                                            </span>
+                                            <span className="shrink-0 font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
+                                              {assignedCount} selected
+                                            </span>
+                                          </div>
+                                          <Input
+                                            size="sm"
+                                            variant="soft"
+                                            value={tagNoteQuery}
+                                            onChange={(e) => setTagNoteQuery(e.target.value)}
+                                            onKeyDown={(e) => e.stopPropagation()}
+                                            onPointerDown={(e) => e.stopPropagation()}
+                                            placeholder="Search notes..."
+                                            aria-label="Search notes"
+                                            startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
+                                            autoFocus
+                                          />
+                                          <div className="max-h-[240px] space-y-0.5 overflow-y-auto pr-0.5">
+                                            {filteredNotes.length === 0 ? (
+                                              <div className="px-2 py-4 text-center text-[12px] text-[var(--noto-text-tertiary)]">
+                                                No matching notes
+                                              </div>
+                                            ) : (
+                                              filteredNotes.map((n) => {
+                                                const has = (n.tags ?? []).includes(t.id);
+                                                return (
+                                                  <button
+                                                    key={n.id}
+                                                    type="button"
+                                                    role="checkbox"
+                                                    aria-checked={has}
+                                                    onClick={() => p.onToggleNoteTag?.(n.id, t.id)}
+                                                    className={cn(
+                                                      "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors",
+                                                      has
+                                                        ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                                        : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                                    )}
+                                                  >
+                                                    <span
+                                                      className={cn(
+                                                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                                        has
+                                                          ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-canvas)]"
+                                                          : "border-[var(--noto-border-strong)] bg-transparent",
+                                                      )}
+                                                    >
+                                                      {has && <Check className="h-3 w-3" />}
+                                                    </span>
+                                                    <span className="min-w-0 flex-1 truncate">
+                                                      {n.title.trim() || "Untitled"}
+                                                    </span>
+                                                  </button>
+                                                );
+                                              })
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })()}
+                                  </Menu.SubContent>
+                                </Menu.Sub>
+                              )}
+                              <Menu.Sub>
+                                <Menu.SubTrigger>
+                                  <span className="flex w-full items-center gap-2 text-[11.5px]">
+                                    <NoteIcon id={t.icon} className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
+                                    <span className="flex-1">Icon</span>
+                                  </span>
+                                </Menu.SubTrigger>
+                                <Menu.SubContent minWidth={216}>
+                                  <div
+                                    className="flex w-[208px] flex-col gap-1.5 p-1.5"
+                                    onKeyDown={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="flex flex-wrap gap-0.5">
+                                      {NOTE_ICONS.map((o) => (
+                                        <button
+                                          key={o.id}
+                                          type="button"
+                                          title={o.label}
+                                          onClick={() => {
+                                            p.onSetTagIcon(t.id, o.id);
+                                            setTagIconPickerId(null);
+                                            setTagIconInput("");
+                                          }}
+                                          className={cn(
+                                            "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                                            t.icon === o.id
+                                              ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
+                                              : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                          )}
+                                        >
+                                          <NoteIcon id={o.id} className="h-3.5 w-3.5" />
+                                        </button>
+                                      ))}
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <div className="flex-1">
+                                        <Input
+                                          size="sm"
+                                          variant="soft"
+                                          value={tagIconInput}
+                                          onChange={(e) => setTagIconInput(e.target.value)}
+                                          onPointerDown={(e) => e.stopPropagation()}
+                                          onKeyDown={(e) => {
+                                            e.stopPropagation();
+                                            if (e.key === "Enter" && tagIconInput.trim()) {
+                                              const raw = tagIconInput.trim();
+                                              const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
+                                                ? raw
+                                                : `custom:${raw.slice(0, 3)}`;
+                                              p.onSetTagIcon(t.id, val);
+                                              setTagIconPickerId(null);
+                                              setTagIconInput("");
+                                            }
+                                          }}
+                                          placeholder="Emoji, symbol, or URL…"
+                                          aria-label="Custom tag icon"
+                                        />
+                                      </div>
+                                      <Button
+                                        color="secondary"
+                                        variant="soft"
+                                        size="sm"
+                                        pill={false}
+                                        disabled={!tagIconInput.trim()}
+                                        onClick={() => {
                                           const raw = tagIconInput.trim();
+                                          if (!raw) return;
                                           const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
                                             ? raw
                                             : `custom:${raw.slice(0, 3)}`;
                                           p.onSetTagIcon(t.id, val);
                                           setTagIconPickerId(null);
                                           setTagIconInput("");
-                                        }
-                                      }}
-                                      placeholder="Emoji, symbol, or URL…"
-                                      aria-label="Custom tag icon"
-                                    />
+                                        }}
+                                      >
+                                        Apply
+                                      </Button>
+                                    </div>
                                   </div>
-                                  <Button
-                                    color="secondary"
-                                    variant="soft"
-                                    size="sm"
-                                    pill={false}
-                                    disabled={!tagIconInput.trim()}
-                                    onClick={() => {
-                                      const raw = tagIconInput.trim();
-                                      if (!raw) return;
-                                      const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
-                                        ? raw
-                                        : `custom:${raw.slice(0, 3)}`;
-                                      p.onSetTagIcon(t.id, val);
-                                      setTagIconPickerId(null);
-                                      setTagIconInput("");
-                                    }}
-                                  >
-                                    Apply
-                                  </Button>
-                                </div>
-                              </div>
-                            </Popover.Content>
-                          </Popover>
+                                </Menu.SubContent>
+                              </Menu.Sub>
+                            </Menu.Content>
+                          </Menu>
                           <Button
                             color="danger"
                             variant="ghost"
