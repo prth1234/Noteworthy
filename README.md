@@ -19,19 +19,19 @@
 
   <p>
     <a href="#download-macos-universal" title="Jump to universal DMG downloads">
-      <img src="docs/assets/nav-download.svg" alt="Jump to download DMG" />
+      <img src="docs/assets/nav-download.svg?v=2" alt="Jump to download DMG" />
     </a>
     <a href="#your-google-drive-zero-lock-in" title="Jump to Google Drive sync overview">
-      <img src="docs/assets/nav-sync.svg" alt="Jump to Google Drive sync" />
+      <img src="docs/assets/nav-sync.svg?v=2" alt="Jump to Google Drive sync" />
     </a>
     <a href="#highlights" title="Jump to workspace highlights">
-      <img src="docs/assets/nav-features.svg" alt="Jump to highlights" />
+      <img src="docs/assets/nav-features.svg?v=2" alt="Jump to highlights" />
     </a>
     <a href="#run-locally" title="Jump to local development and install commands">
-      <img src="docs/assets/nav-run.svg" alt="Jump to run locally" />
+      <img src="docs/assets/nav-run.svg?v=2" alt="Jump to run locally" />
     </a>
     <a href="docs/index.html" title="Open the interactive Noteworthy project page">
-      <img src="docs/assets/nav-site.svg" alt="Open the project page" />
+      <img src="docs/assets/nav-site.svg?v=2" alt="Open the project page" />
     </a>
   </p>
 
