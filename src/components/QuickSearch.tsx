@@ -211,7 +211,7 @@ export function QuickSearch() {
   }, [dismiss, query]);
 
   return (
-    <div className="flex h-screen w-screen items-start justify-center bg-transparent p-4 pt-[10vh]"
+    <div className="flex h-screen w-screen items-center justify-center bg-transparent p-4"
       onMouseDown={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
       <div
         className={cn(
