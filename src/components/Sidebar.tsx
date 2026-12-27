@@ -404,7 +404,7 @@ export function Sidebar(p: Props) {
                         <button
                           type="button"
                           aria-label={`Manage tag ${t.name}`}
-                          className="flex h-5 w-5 items-center justify-center rounded text-[var(--noto-text-tertiary)] outline-none transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]"
+                          className="flex h-5 w-5 items-center justify-center text-[var(--noto-text-tertiary)] outline-none transition-colors hover:text-[var(--noto-text)]"
                         >
                           <DotsHorizontal className="h-3.5 w-3.5" />
                         </button>

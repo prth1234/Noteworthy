@@ -24,23 +24,15 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _, event| {
             if event.state == ShortcutState::Pressed {
-                if main_window_is_visible(app) {
-                    if let Err(err) = show_main(app) {
-                        eprintln!("Could not show editor: {err}");
-                        return;
-                    }
-                    let _ = app.emit_to(EventTarget::webview_window("main"), "noto:quick-open", ());
+                let toggle = app
+                    .try_state::<GlobalShortcutToggle>()
+                    .is_some_and(|s| s.0.load(Ordering::Relaxed));
+                let quick_visible = window(app, "quick")
+                    .is_ok_and(|q| q.is_visible().unwrap_or(false));
+                if toggle && quick_visible {
+                    hide_quick(app);
                 } else {
-                    let toggle = app
-                        .try_state::<GlobalShortcutToggle>()
-                        .is_some_and(|s| s.0.load(Ordering::Relaxed));
-                    let quick_visible = window(app, "quick")
-                        .is_ok_and(|q| q.is_visible().unwrap_or(false));
-                    if toggle && quick_visible {
-                        hide_quick(app);
-                    } else {
-                        show_quick(app);
-                    }
+                    show_quick(app);
                 }
             }
         })
@@ -63,12 +55,6 @@ fn window(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
         .ok_or_else(|| tauri::Error::WindowNotFound)
 }
 
-fn main_window_is_visible(app: &AppHandle) -> bool {
-    window(app, "main").is_ok_and(|main| {
-        main.is_visible().unwrap_or(false) && !main.is_minimized().unwrap_or(false)
-    })
-}
-
 pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
     let main = window(app, "main")?;
     if let Some(quick) = app.get_webview_window("quick") {
@@ -83,6 +69,7 @@ pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
 fn show_quick(app: &AppHandle) {
     let result = (|| {
         let quick = window(app, "quick")?;
+        let _ = quick.center();
         quick.show()?;
         quick.set_focus()?;
         app.emit_to(EventTarget::webview_window("quick"), "noto:quick-fresh", ())
