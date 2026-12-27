@@ -352,8 +352,8 @@ export function Sidebar(p: Props) {
             <div className="px-2.5 pb-1">
               <AvatarGroup
                 stack="end"
-                size={30}
-                className="flex-wrap items-center gap-y-1.5 [--avatar-group-cutout-color:var(--noto-sidebar)] [--avatar-group-cutout-width:2px] [--avatar-group-spacing:-7px]"
+                size={24}
+                className="flex-wrap items-center gap-y-1 [--avatar-group-cutout-color:var(--noto-sidebar)] [--avatar-group-cutout-width:1.5px] [--avatar-group-spacing:-5px]"
               >
                 {p.tags.map((t) => {
                   const key = `tag:${t.id}`;
@@ -370,16 +370,16 @@ export function Sidebar(p: Props) {
                       compact
                     >
                       <Avatar
-                        size={30}
+                        size={24}
                         color="secondary"
                         variant="soft"
                         Icon={TagGlyph}
                         onClick={() => setSection(active ? "all" : key)}
                         className={cn(
-                          "cursor-pointer !bg-[var(--noto-sidebar)] !border-[1.5px] transition-transform duration-150 hover:z-10 hover:-translate-y-0.5",
+                          "cursor-pointer !bg-[var(--noto-sidebar)] !border !border-current transition-transform duration-150 hover:z-10 hover:-translate-y-0.5",
                           active
-                            ? "!border-[#ffe32e] !text-[var(--noto-text)] ring-2 ring-[#ffe32e]/25"
-                            : "!border-[#ffe32e]/70 !text-[var(--noto-text)]/85 hover:!border-[#ffe32e] hover:!text-[var(--noto-text)]",
+                            ? "!text-[var(--noto-text)] ring-1 ring-current/25"
+                            : "!text-[var(--noto-text)]/75 hover:!text-[var(--noto-text)]",
                         )}
                       />
                     </Tooltip>
