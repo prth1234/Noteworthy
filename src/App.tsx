@@ -1418,6 +1418,7 @@ export default function App() {
                 onOpenNote={openNote}
                 onCreateChild={store.createChildNote}
                 onUnlockNote={() => store.toggleLock(activeNote.id)}
+                onBulletStyle={(bulletStyle) => store.setSettings({ bulletStyle })}
                 onChange={(title, body) => store.updateBlocks(activeNote.id, title, body)}
               />
             )

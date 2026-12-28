@@ -13,7 +13,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { Unlock } from "lucide-react";
 import { NoteIcon, resolveNoteIcon } from "@/lib/noteIcons";
-import { BULLET_GLYPHS, type Block, type BlockType, type Note, type Settings } from "@/lib/types";
+import { BULLET_GLYPHS, type Block, type BlockType, type BulletStyle, type Note, type Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
@@ -823,7 +823,7 @@ export function editorLayoutClass(fullWidth: boolean | undefined, editorWidth: S
 
 export const editorTitleClass = "mb-4 w-full bg-transparent text-[2rem] font-bold tracking-tight text-[var(--noto-text)] outline-none";
 
-export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild, onUnlockNote }: {
+export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpenNote, onCreateChild, onUnlockNote, onBulletStyle }: {
   note: Note; settings: Settings;
   onUnlockNote: () => void;
   onChange: (title: string, body: string) => void;
@@ -831,8 +831,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   notes?: Note[];
   onOpenNote?: (id: string) => void;
   onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
+  onBulletStyle?: (style: BulletStyle) => void;
 }) {
   const locked = !!note.locked;
+  const [bulletPick, setBulletPick] = useState<{ x: number; y: number } | null>(null);
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
@@ -2788,14 +2790,31 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               const bulletChar = glyphs[lvl % 3];
               return (
                 <div className="flex gap-2">
-                  <span
-                    className={cn(
-                      "w-5 shrink-0 select-none text-right text-muted-foreground",
-                      b.type === "bullet" ? "text-[1.35em] leading-[1.05]" : "mt-[1px]",
-                    )}
-                  >
-                    {b.type === "bullet" ? bulletChar : `${num}.`}
-                  </span>
+                  {b.type === "bullet" && !locked && onBulletStyle ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label="Change bullet icon"
+                      title="Change bullet icon"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setBulletPick((cur) => cur ? null : { x: rect.left, y: rect.bottom + 6 });
+                      }}
+                      className="w-5 shrink-0 select-none rounded text-right text-[1.35em] leading-[1.05] text-muted-foreground transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] cursor-pointer"
+                    >
+                      {bulletChar}
+                    </button>
+                  ) : (
+                    <span
+                      className={cn(
+                        "w-5 shrink-0 select-none text-right text-muted-foreground",
+                        b.type === "bullet" ? "text-[1.35em] leading-[1.05]" : "mt-[1px]",
+                      )}
+                    >
+                      {b.type === "bullet" ? bulletChar : `${num}.`}
+                    </span>
+                  )}
                   <RichText
                     blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                     readOnly={locked}
@@ -3101,6 +3120,47 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           appendAtEnd();
         }}
       />
+      {bulletPick && onBulletStyle && (
+        <>
+          <div className="fixed inset-0 z-40" onMouseDown={() => setBulletPick(null)} />
+          <div
+            role="menu"
+            aria-label="Choose bullet icon"
+            onKeyDown={(e) => { if (e.key === "Escape") setBulletPick(null); }}
+            className="fixed z-50 flex items-center gap-0.5 rounded-full border border-[var(--noto-border-strong)] bg-[var(--noto-elevated)] p-1 shadow-[var(--noto-shadow-menu)]"
+            style={{
+              left: Math.min(Math.max(8, bulletPick.x - 8), window.innerWidth - 260),
+              top: Math.min(bulletPick.y, window.innerHeight - 48),
+            }}
+          >
+            {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
+              const active = (settings.bulletStyle ?? "dot") === style;
+              return (
+                <button
+                  key={style}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  title={style[0].toUpperCase() + style.slice(1)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onBulletStyle(style);
+                    setBulletPick(null);
+                  }}
+                  className={cn(
+                    "flex h-7 w-7 items-center justify-center rounded-full text-[14px] transition-colors cursor-pointer",
+                    active
+                      ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
+                      : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                  )}
+                >
+                  {BULLET_GLYPHS[style][0]}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

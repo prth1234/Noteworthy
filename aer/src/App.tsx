@@ -1062,6 +1062,7 @@ export function App() {
                 notes={store.notes}
                 defaultNoteIcon={store.defaultNoteIcon}
                 bulletStyle={store.bulletStyle}
+                onBulletStyle={store.setBulletStyle}
                 onOpenNote={openNote}
                 onCreateChild={store.createChildNote}
                 onUnlockNote={() => store.toggleLock(store.activeNote!.id)}

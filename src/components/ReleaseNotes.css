@@ -2,14 +2,15 @@
 
 .release-notes {
   --rn-surface: #121211;
-  --rn-surface-subtle: rgba(255, 255, 255, 0.04);
+  --rn-surface-subtle: rgba(255, 255, 255, 0.035);
+  --rn-surface-highlight: rgba(255, 255, 255, 0.055);
   --rn-ink: #f5f5f2;
-  --rn-ink-secondary: rgba(245, 245, 242, 0.62);
+  --rn-ink-secondary: rgba(245, 245, 242, 0.64);
   --rn-ink-tertiary: rgba(245, 245, 242, 0.42);
   --rn-border: rgba(255, 255, 255, 0.1);
   --rn-border-strong: rgba(255, 255, 255, 0.24);
   --rn-chip-bg: rgba(255, 255, 255, 0.05);
-  --rn-pill-bg: rgba(22, 22, 20, 0.86);
+  --rn-pill-bg: rgba(22, 22, 20, 0.88);
   --rn-pill-border: rgba(255, 255, 255, 0.12);
   --rn-action-bg: #f5f5f2;
   --rn-action-ink: #111110;
@@ -22,12 +23,14 @@
   --rn-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   --rn-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* Fixed dimensions prevent any vertical/horizontal jump when fonts load */
   position: fixed;
   inset: 0;
   z-index: 1200;
   width: min(820px, calc(100% - 32px));
+  height: min(540px, calc(100vh - 48px));
   max-width: none;
-  max-height: min(640px, calc(100vh - 44px));
+  max-height: none;
   margin: auto;
   padding: 0;
   border: 0;
@@ -35,19 +38,20 @@
   overflow: visible;
   font-family: var(--rn-font-sans);
   -webkit-font-smoothing: antialiased;
-  animation: rn-dialog-in 360ms var(--rn-ease) both;
+  animation: rn-dialog-in 240ms var(--rn-ease) both;
 }
 
 [data-theme="light"] .release-notes {
   --rn-surface: #ffffff;
   --rn-surface-subtle: #faf9f5;
+  --rn-surface-highlight: rgba(17, 17, 17, 0.04);
   --rn-ink: #111111;
   --rn-ink-secondary: #6c6c68;
   --rn-ink-tertiary: #9e9e99;
   --rn-border: rgba(17, 17, 17, 0.09);
   --rn-border-strong: rgba(17, 17, 17, 0.22);
   --rn-chip-bg: #ffffff;
-  --rn-pill-bg: rgba(255, 255, 255, 0.88);
+  --rn-pill-bg: rgba(255, 255, 255, 0.9);
   --rn-pill-border: rgba(17, 17, 17, 0.09);
   --rn-action-bg: #111111;
   --rn-action-ink: #ffffff;
@@ -61,7 +65,7 @@
   background: var(--rn-backdrop);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  animation: rn-backdrop-in 260ms ease both;
+  animation: rn-backdrop-in 200ms ease both;
 }
 
 .release-notes-fallback-backdrop {
@@ -71,26 +75,21 @@
   background: rgba(8, 8, 9, 0.56);
 }
 
-[data-theme="light"] ~ .release-notes-fallback-backdrop,
-[data-theme="light"] .release-notes-fallback-backdrop {
-  background: rgba(246, 244, 238, 0.62);
-}
-
 .release-notes.is-closing {
-  animation: rn-dialog-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: rn-dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .release-notes.is-closing::backdrop,
 .release-notes-fallback-backdrop.is-closing {
-  animation: rn-backdrop-out 170ms ease forwards;
+  animation: rn-backdrop-out 150ms ease forwards;
 }
 
 .rn-shell {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 360px;
-  max-height: min(640px, calc(100vh - 44px));
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   border-radius: 24px;
   background: var(--rn-surface);
@@ -127,12 +126,13 @@
   transform: scale(1.06);
 }
 
-/* Two-column Dia layout: left timeline rail + right editorial stream */
+/* Two-column Dia layout: fixed left index rail + scrollable release notes */
 .rn-layout {
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-columns: 192px minmax(0, 1fr);
   flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
 }
 
 .rn-rail {
@@ -146,30 +146,10 @@
 }
 
 .rn-rail-year {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
   color: var(--rn-ink);
-  font: inherit;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  cursor: pointer;
-}
-
-.rn-rail-year svg {
-  width: 9px;
-  height: 9px;
-  color: var(--rn-ink-secondary);
-  transition: transform 240ms var(--rn-ease);
-}
-
-.rn-rail-year[aria-expanded="false"] svg {
-  transform: rotate(180deg);
 }
 
 .rn-rail-list {
@@ -178,16 +158,7 @@
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  max-height: 360px;
-  opacity: 1;
   scrollbar-width: none;
-  transition: max-height 280ms var(--rn-ease), opacity 220ms ease;
-}
-
-.rn-rail-list.is-collapsed {
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .rn-rail-list::-webkit-scrollbar {
@@ -205,7 +176,7 @@
   background: var(--rn-ink);
   opacity: 0;
   pointer-events: none;
-  transition: transform 320ms var(--rn-ease), opacity 180ms ease;
+  transition: transform 280ms var(--rn-ease), opacity 160ms ease;
   z-index: 1;
 }
 
@@ -226,7 +197,7 @@
   line-height: 1.3;
   text-align: left;
   cursor: pointer;
-  transition: color 180ms ease;
+  transition: color 160ms ease;
 }
 
 .rn-rail-item:hover {
@@ -245,7 +216,7 @@
   border-radius: 999px;
   background: currentColor;
   opacity: 0.4;
-  transition: opacity 180ms ease;
+  transition: opacity 160ms ease;
 }
 
 .rn-rail-item.is-active .rn-rail-dot {
@@ -281,8 +252,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-bottom: 34px;
-  animation: rn-fade-up 380ms var(--rn-ease) both;
+  margin-bottom: 32px;
 }
 
 .rn-meta-row {
@@ -309,11 +279,12 @@
   margin: 0 0 18px;
   max-width: 92%;
   font-family: var(--rn-font-serif);
-  font-size: clamp(36px, 5vw, 48px);
+  font-size: 44px;
   font-weight: 400;
-  line-height: 1.03;
+  line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--rn-ink);
+  text-wrap: balance;
 }
 
 /* Signature Dia Mac & Version Chips */
@@ -322,7 +293,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .rn-chip {
@@ -372,14 +343,14 @@
   color: var(--rn-ink);
 }
 
-/* Two-column editorial entry grid */
+/* Two-column editorial entry grid — shows ALL release notes at once */
 .rn-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px 36px;
+  gap: 28px 34px;
 }
 
 .rn-grid-single {
@@ -394,121 +365,14 @@
   margin: -10px;
   padding: 10px;
   border-radius: 12px;
+  border: 1px solid transparent;
   overflow-wrap: anywhere;
-  cursor: pointer;
-  transition: background-color 180ms ease;
-  animation: rn-fade-up 420ms var(--rn-ease) both;
-  animation-delay: calc(80ms + var(--rn-order, 0) * 50ms);
+  transition: background-color 200ms ease, border-color 200ms ease;
 }
 
-.rn-entry:hover {
-  background: var(--rn-surface-subtle);
-}
-
-/* Stage & spotlight view transitions */
-.rn-stage.is-entering,
-.rn-spotlight.is-entering {
-  animation: rn-view-swap 280ms var(--rn-ease) both;
-}
-
-.rn-spotlight {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 290px;
-}
-
-.rn-spotlight[hidden],
-.rn-stage[hidden] {
-  display: none;
-}
-
-.rn-spotlight-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: -4px 0 18px -4px;
-  padding: 4px 10px 4px 6px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--rn-ink-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color 160ms ease, background-color 160ms ease;
-}
-
-.rn-spotlight-back svg {
-  width: 11px;
-  height: 11px;
-}
-
-.rn-spotlight-back:hover {
-  color: var(--rn-ink);
-  background: var(--rn-surface-subtle);
-}
-
-.rn-spotlight-headline {
-  font-size: clamp(32px, 4.4vw, 44px);
-}
-
-.rn-spotlight-detail {
-  margin: 0 0 22px;
-  max-width: 500px;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.62;
-  color: var(--rn-ink-secondary);
-}
-
-.rn-spotlight-sig {
-  margin-top: 0;
-}
-
-.rn-spotlight-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 26px;
-}
-
-.rn-nav-btn {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--rn-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--rn-ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease, opacity 160ms ease;
-}
-
-.rn-nav-btn:hover:not(:disabled) {
-  border-color: var(--rn-border-strong);
-  background: var(--rn-surface-subtle);
-}
-
-.rn-nav-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-@keyframes rn-view-swap {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.rn-entry.is-highlighted {
+  background: var(--rn-surface-highlight);
+  border-color: var(--rn-border);
 }
 
 .rn-entry-title {
@@ -528,7 +392,7 @@
   color: var(--rn-ink-secondary);
 }
 
-/* Editorial signature line matching Dia's "Shipped by ..." */
+/* Editorial signature line */
 .rn-entry-sig {
   display: inline-flex;
   align-items: center;
@@ -560,7 +424,7 @@
   letter-spacing: 0.005em;
 }
 
-/* Floating bottom pill footer matching Dia's changelog switcher */
+/* Floating bottom pill footer */
 .rn-footer {
   position: absolute;
   left: 0;
@@ -638,25 +502,26 @@
   z-index: 1;
 }
 
+/* Opacity-only + tiny slide — no scale so the box never shifts or shrinks on open */
 @keyframes rn-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.982);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
 }
 
 @keyframes rn-dialog-out {
   from {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
   to {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: translateY(4px);
   }
 }
 
@@ -670,25 +535,13 @@
   to { opacity: 0; }
 }
 
-@keyframes rn-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @media (max-width: 680px) {
   .release-notes {
     width: calc(100% - 20px);
-    max-height: calc(100vh - 28px);
+    height: min(560px, calc(100vh - 28px));
   }
   .rn-shell {
     border-radius: 20px;
-    max-height: calc(100vh - 28px);
   }
   .rn-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -705,7 +558,7 @@
   }
   .rn-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 22px;
   }
 }
 

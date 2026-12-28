@@ -509,7 +509,7 @@ function TableBlock({ block, locked, onPatch, onCellSelect }: { block: Block; lo
 }
 
 export function Editor({
-  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", bulletStyle = "dot", onOpenNote, onCreateChild, onUnlockNote,
+  note, autoFocusTitle, onChange, notes, defaultNoteIcon = "apps", bulletStyle = "dot", onBulletStyle, onOpenNote, onCreateChild, onUnlockNote,
 }: {
   note: Note;
   onUnlockNote: () => void;
@@ -518,10 +518,12 @@ export function Editor({
   notes?: Note[];
   defaultNoteIcon?: string;
   bulletStyle?: BulletStyle;
+  onBulletStyle?: (style: BulletStyle) => void;
   onOpenNote?: (id: string) => void;
   onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
 }) {
   const locked = !!note.locked;
+  const [bulletPick, setBulletPick] = useState<{ x: number; y: number } | null>(null);
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(() => markdownToBlocks(note.body));
   const [slash, setSlash] = useState<{ id: string; q: string; idx: number } | null>(null);
@@ -1465,12 +1467,30 @@ export function Editor({
               const bulletChar = glyphs[lvl % 3];
               return (
                 <div class="b-list">
-                  <span
-                    class="b-marker"
-                    style={b.type === "bullet" ? { fontSize: "1.35em", lineHeight: 1.05 } : undefined}
-                  >
-                    {b.type === "bullet" ? bulletChar : `${num}.`}
-                  </span>
+                  {b.type === "bullet" && !locked && onBulletStyle ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      class="b-marker b-marker-btn"
+                      aria-label="Change bullet icon"
+                      title="Change bullet icon"
+                      style={{ fontSize: "1.35em", lineHeight: 1.05 }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                        setBulletPick((cur) => cur ? null : { x: rect.left, y: rect.bottom + 6 });
+                      }}
+                    >
+                      {bulletChar}
+                    </button>
+                  ) : (
+                    <span
+                      class="b-marker"
+                      style={b.type === "bullet" ? { fontSize: "1.35em", lineHeight: 1.05 } : undefined}
+                    >
+                      {b.type === "bullet" ? bulletChar : `${num}.`}
+                    </span>
+                  )}
                   <Rich
                     blockId={b.id} text={b.text} cls="flex-1" readOnly={locked}
                     regRef={(el) => { if (el) richRefs.current.set(b.id, el); else richRefs.current.delete(b.id); }}
@@ -1752,6 +1772,42 @@ export function Editor({
         if (last && last.type === "paragraph" && !last.text) focusBlock(last.id, "end");
         else insertAfter(last?.id ?? "", () => emptyBlock());
       }} />
+      {bulletPick && onBulletStyle && (
+        <>
+          <div class="bullet-pick-backdrop" onMouseDown={() => setBulletPick(null)} />
+          <div
+            class="bullet-pick-menu"
+            role="menu"
+            aria-label="Choose bullet icon"
+            onKeyDown={(e) => { if (e.key === "Escape") setBulletPick(null); }}
+            style={{
+              left: `${Math.min(Math.max(8, bulletPick.x - 8), window.innerWidth - 260)}px`,
+              top: `${Math.min(bulletPick.y, window.innerHeight - 48)}px`,
+            }}
+          >
+            {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
+              const active = bulletStyle === style;
+              return (
+                <button
+                  key={style}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  title={style[0].toUpperCase() + style.slice(1)}
+                  class={`bullet-pick-btn ${active ? "active" : ""}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onBulletStyle(style);
+                    setBulletPick(null);
+                  }}
+                >
+                  {BULLET_GLYPHS[style][0]}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

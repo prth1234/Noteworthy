@@ -1253,12 +1253,18 @@ export function useStore() {
 
   const unlockedNotes = activeNotes.filter((note) => !note.locked);
 
+  const setBulletStyle = useCallback((bulletStyle: BulletStyle) => {
+    setData((prev) => ({ ...prev, bulletStyle }));
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ ...stateRef.current, bulletStyle })); } catch { /* quota */ }
+  }, [setData]);
+
   return {
     lockAllNotes,
     canLockAllNotes: unlockedNotes.length > 0 && unlockedNotes.every((note) => !note.pendingRemote),
     notes: activeNotes,
     defaultNoteIcon: data.defaultNoteIcon ?? "apps",
     bulletStyle: data.bulletStyle ?? "dot",
+    setBulletStyle,
     trashedNotes,
     tags: data.tags,
     activeId: data.activeId,
