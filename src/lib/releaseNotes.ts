@@ -107,31 +107,37 @@ export function showReleaseNotes(edition: Edition) {
 
       <div class="rn-layout">
         <aside class="rn-rail" aria-label="Release index">
-          <div class="rn-rail-year">
+          <button type="button" class="rn-rail-year" aria-expanded="true">
             <span>${year}</span>
             <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 4.5 5 1l4 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <nav class="rn-rail-list"></nav>
+          </button>
+          <nav class="rn-rail-list">
+            <span class="rn-rail-indicator" aria-hidden="true"></span>
+          </nav>
         </aside>
 
         <div class="rn-main" tabindex="0" role="region" aria-label="Changes in this release">
-          <header class="rn-header">
-            <div class="rn-meta-row">
-              <span class="rn-edition-label">${editionName}</span>
-              <span class="rn-date"></span>
-            </div>
+          <div class="rn-stage" data-view="overview">
+            <header class="rn-header">
+              <div class="rn-meta-row">
+                <span class="rn-edition-label">${editionName}</span>
+                <span class="rn-date"></span>
+              </div>
 
-            <h2 id="release-notes-title" class="rn-headline"></h2>
+              <h2 id="release-notes-title" class="rn-headline"></h2>
 
-            <div class="rn-chips" aria-label="Release platform and version">
-              <span class="rn-chip rn-chip-platform">${platform === "Mac" ? APPLE_ICON_SVG : ""}<span class="rn-chip-label"></span></span>
-              <span class="rn-chip rn-chip-version"></span>
-            </div>
+              <div class="rn-chips" aria-label="Release platform and version">
+                <span class="rn-chip rn-chip-platform">${platform === "Mac" ? APPLE_ICON_SVG : ""}<span class="rn-chip-label"></span></span>
+                <span class="rn-chip rn-chip-version"></span>
+              </div>
 
-            <p class="rn-summary"></p>
-          </header>
+              <p class="rn-summary"></p>
+            </header>
 
-          <ul class="rn-grid"></ul>
+            <ul class="rn-grid"></ul>
+          </div>
+
+          <section class="rn-spotlight" hidden aria-live="polite"></section>
         </div>
       </div>
 
@@ -147,8 +153,12 @@ export function showReleaseNotes(edition: Edition) {
   const close = dialog.querySelector<HTMLButtonElement>(".rn-close")!;
   const done = dialog.querySelector<HTMLButtonElement>(".rn-done")!;
   const main = dialog.querySelector<HTMLElement>(".rn-main")!;
+  const stage = dialog.querySelector<HTMLElement>(".rn-stage")!;
+  const spotlight = dialog.querySelector<HTMLElement>(".rn-spotlight")!;
   const grid = dialog.querySelector<HTMLUListElement>(".rn-grid")!;
+  const yearToggle = dialog.querySelector<HTMLButtonElement>(".rn-rail-year")!;
   const railList = dialog.querySelector<HTMLElement>(".rn-rail-list")!;
+  const railIndicator = dialog.querySelector<HTMLElement>(".rn-rail-indicator")!;
 
   dialog.querySelector(".rn-date")!.textContent = monthYear;
   dialog.querySelector(".rn-headline")!.textContent = headline;
@@ -160,13 +170,147 @@ export function showReleaseNotes(edition: Edition) {
     grid.classList.add("rn-grid-single");
   }
 
-  // Build left rail items: Overview + numbered highlight jumps
+  let activeIndex = 0;
+
+  // Toggle collapsing the rail list when clicking the year header
+  yearToggle.addEventListener("click", () => {
+    const expanded = yearToggle.getAttribute("aria-expanded") === "true";
+    yearToggle.setAttribute("aria-expanded", String(!expanded));
+    railList.classList.toggle("is-collapsed", expanded);
+  });
+
+  // Build left rail items: Overview + interactive spotlight views
   const railButtons: HTMLButtonElement[] = [];
-  const createRailItem = (label: string, target: () => void, isActive = false) => {
+
+  const moveIndicator = (btn: HTMLButtonElement | undefined) => {
+    if (!btn) return;
+    const targetTop = btn.offsetTop + (btn.offsetHeight - 16) / 2;
+    railIndicator.style.transform = `translateY(${Math.max(0, targetTop)}px)`;
+    railIndicator.style.opacity = "1";
+  };
+
+  const renderSpotlight = (entryIndex: number) => {
+    const entry = entries[entryIndex];
+    if (!entry) return;
+    const num = String(entryIndex + 1).padStart(2, "0");
+    const total = String(entries.length).padStart(2, "0");
+    const hasPrev = entryIndex > 0;
+    const hasNext = entryIndex < entries.length - 1;
+
+    spotlight.innerHTML = "";
+
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "rn-spotlight-back";
+    backBtn.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Overview</span>`;
+    backBtn.addEventListener("click", () => selectView(0));
+
+    const meta = document.createElement("div");
+    meta.className = "rn-meta-row";
+    const edSpan = document.createElement("span");
+    edSpan.className = "rn-edition-label";
+    edSpan.textContent = `${num} / ${total}`;
+    const dateSpan = document.createElement("span");
+    dateSpan.textContent = monthYear;
+    meta.append(edSpan, dateSpan);
+
+    const h2 = document.createElement("h2");
+    h2.className = "rn-headline rn-spotlight-headline";
+    h2.textContent = entry.title;
+
+    const chips = document.createElement("div");
+    chips.className = "rn-chips";
+    chips.innerHTML = `
+      <span class="rn-chip rn-chip-platform">${platform === "Mac" ? APPLE_ICON_SVG : ""}<span>${platform}</span></span>
+      <span class="rn-chip rn-chip-version">v${version}</span>
+    `;
+
+    spotlight.append(backBtn, meta, h2, chips);
+
+    if (entry.detail) {
+      const detail = document.createElement("p");
+      detail.className = "rn-spotlight-detail";
+      detail.textContent = entry.detail;
+      spotlight.append(detail);
+    }
+
+    const sig = document.createElement("div");
+    sig.className = "rn-entry-sig rn-spotlight-sig";
+    const mark = document.createElement("span");
+    mark.className = "rn-sig-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = edition === "aer" ? "A" : "N";
+    const sigText = document.createElement("span");
+    sigText.className = "rn-sig-text";
+    sigText.append("Shipped in ");
+    const em = document.createElement("em");
+    em.textContent = editionName;
+    sigText.append(em);
+    sig.append(mark, sigText);
+    spotlight.append(sig);
+
+    if (entries.length > 1) {
+      const nav = document.createElement("div");
+      nav.className = "rn-spotlight-nav";
+
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "rn-nav-btn";
+      prevBtn.disabled = !hasPrev;
+      prevBtn.textContent = "← Previous";
+      prevBtn.addEventListener("click", () => {
+        if (hasPrev) selectView(entryIndex);
+      });
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "rn-nav-btn";
+      nextBtn.disabled = !hasNext;
+      nextBtn.textContent = "Next →";
+      nextBtn.addEventListener("click", () => {
+        if (hasNext) selectView(entryIndex + 2);
+      });
+
+      nav.append(prevBtn, nextBtn);
+      spotlight.append(nav);
+    }
+  };
+
+  const replayEnter = (el: HTMLElement) => {
+    el.classList.remove("is-entering");
+    void el.offsetWidth;
+    el.classList.add("is-entering");
+  };
+
+  const selectView = (index: number) => {
+    activeIndex = index;
+    railButtons.forEach((btn, idx) => {
+      const active = idx === index;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-current", active ? "true" : "false");
+    });
+    moveIndicator(railButtons[index]);
+    main.scrollTo({ top: 0, behavior: "smooth" });
+
+    if (index === 0) {
+      spotlight.hidden = true;
+      stage.hidden = false;
+      replayEnter(stage);
+    } else {
+      renderSpotlight(index - 1);
+      stage.hidden = true;
+      spotlight.hidden = false;
+      replayEnter(spotlight);
+    }
+  };
+
+  const createRailItem = (label: string, targetIndex: number, tooltip?: string) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "rn-rail-item";
-    if (isActive) btn.classList.add("is-active");
+    if (targetIndex === 0) btn.classList.add("is-active");
+    btn.setAttribute("aria-current", targetIndex === 0 ? "true" : "false");
+    if (tooltip) btn.title = tooltip;
     const dot = document.createElement("span");
     dot.className = "rn-rail-dot";
     dot.setAttribute("aria-hidden", "true");
@@ -174,29 +318,28 @@ export function showReleaseNotes(edition: Edition) {
     text.className = "rn-rail-text";
     text.textContent = label;
     btn.append(dot, text);
-    btn.addEventListener("click", target);
+    btn.addEventListener("click", () => selectView(targetIndex));
     railList.append(btn);
     railButtons.push(btn);
     return btn;
   };
 
-  const setActiveRail = (activeIndex: number) => {
-    railButtons.forEach((btn, idx) => {
-      btn.classList.toggle("is-active", idx === activeIndex);
-    });
-  };
+  createRailItem("Overview", 0, "Show all updates");
 
-  createRailItem("Overview", () => {
-    main.scrollTo({ top: 0, behavior: "smooth" });
-    setActiveRail(0);
-  }, true);
-
-  const entryEls: HTMLLIElement[] = [];
   entries.forEach(({ title, detail }, index) => {
     const row = document.createElement("li");
     row.className = "rn-entry";
     row.id = `rn-entry-${index}`;
     row.style.setProperty("--rn-order", String(Math.min(index, 7)));
+    row.setAttribute("role", "button");
+    row.tabIndex = 0;
+    row.addEventListener("click", () => selectView(index + 1));
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectView(index + 1);
+      }
+    });
 
     const heading = document.createElement("h3");
     heading.className = "rn-entry-title";
@@ -226,37 +369,21 @@ export function showReleaseNotes(edition: Edition) {
     row.append(sig);
 
     grid.append(row);
-    entryEls.push(row);
 
     const railLabel = String(index + 1).padStart(2, "0");
-    createRailItem(`${railLabel} · ${title}`, () => {
-      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      setActiveRail(index + 1);
-    });
+    createRailItem(`${railLabel} · ${title}`, index + 1, title);
   });
 
-  // Track active rail item smoothly as user scrolls
-  let rafId = 0;
-  main.addEventListener("scroll", () => {
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(() => {
-      if (main.scrollTop < 48) {
-        setActiveRail(0);
-        return;
-      }
-      const containerTop = main.getBoundingClientRect().top;
-      let closest = 0;
-      let bestDist = Infinity;
-      entryEls.forEach((el, idx) => {
-        const dist = Math.abs(el.getBoundingClientRect().top - containerTop - 40);
-        if (dist < bestDist) {
-          bestDist = dist;
-          closest = idx;
-        }
-      });
-      setActiveRail(closest + 1);
-    });
-  }, { passive: true });
+  // Keyboard arrow navigation between sidebar items
+  railList.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = (activeIndex + step + railButtons.length) % railButtons.length;
+      selectView(next);
+      railButtons[next]?.focus();
+    }
+  });
 
   const backdrop = document.createElement("div");
   const nativeDialog = typeof dialog.showModal === "function";
@@ -268,13 +395,13 @@ export function showReleaseNotes(edition: Edition) {
   document.body.append(dialog);
   if (nativeDialog) dialog.showModal();
   else dialog.setAttribute("open", "");
+  requestAnimationFrame(() => moveIndicator(railButtons[0]));
   done.focus({ preventScroll: true });
 
   let closing = false;
 
   function removeImmediate() {
     if (!dialog.isConnected) return;
-    if (rafId) cancelAnimationFrame(rafId);
     if (nativeDialog) dialog.close();
     dialog.remove();
     backdrop.remove();
