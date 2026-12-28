@@ -1,8 +1,57 @@
-import releaseBackground from "virtual:release-note-background";
-
 type Edition = "main" | "aer";
 type Entry = { title: string; detail?: string };
 type Release = { version: string; entries: Entry[] };
+
+const APPLE_ICON_SVG = `<svg viewBox="0 0 14 16" aria-hidden="true" class="rn-apple-icon"><path fill="currentColor" d="M11.63 8.47c-.02-1.93 1.58-2.86 1.65-2.9-.9-1.32-2.3-1.5-2.8-1.52-1.18-.12-2.32.7-2.92.7-.6 0-1.53-.69-2.52-.67-1.29.02-2.48.75-3.15 1.91-1.35 2.34-.34 5.8.96 7.7.64.93 1.4 1.97 2.4 1.93.97-.04 1.33-.62 2.5-.62 1.16 0 1.49.62 2.5.6 1.04-.02 1.7-.94 2.33-1.87.74-1.08 1.04-2.12 1.06-2.17-.02-.01-2.01-.77-2.01-3.09ZM9.71 2.79c.53-.64.89-1.53.79-2.42-.76.03-1.69.51-2.23 1.15-.48.56-.91 1.47-.8 2.34.85.07 1.71-.43 2.24-1.07Z"/></svg>`;
+
+const CLOSE_ICON_SVG = `<svg viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3.25 3.25l7.5 7.5M10.75 3.25l-7.5 7.5"/></svg>`;
+
+const EDITION_LABELS: Record<Edition, string> = {
+  main: "Noteworthy",
+  aer: "Aer",
+};
+
+const GOOGLE_FONTS_ID = "noto-rn-fonts";
+
+function ensureEditorialFonts() {
+  if (typeof document === "undefined" || document.getElementById(GOOGLE_FONTS_ID)) return;
+  const link = document.createElement("link");
+  link.id = GOOGLE_FONTS_ID;
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap";
+  document.head.appendChild(link);
+}
+
+function formatCurrentMonthYear(): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date());
+  } catch {
+    return "Latest Release";
+  }
+}
+
+function buildHeadline(entries: Entry[]): string {
+  if (entries.length === 1) return entries[0].title;
+  return "More polished, more effortless";
+}
+
+function buildSummary(edition: Edition, version: string, entries: Entry[]): string {
+  const name = EDITION_LABELS[edition];
+  const count = entries.length;
+  if (count === 1) {
+    return `${name} ${version} introduces a focused update designed to make writing feel lighter and calmer.`;
+  }
+  const noun = count === 2 ? "two focused updates" : `${count} focused updates`;
+  return `${name} ${version} brings ${noun} — cleaner interactions, sharper polish, and a steadier writing flow.`;
+}
+
+function detectPlatformLabel(): string {
+  if (typeof navigator === "undefined") return "Mac";
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS";
+  if (/Windows/i.test(ua)) return "Windows";
+  return "Mac";
+}
 
 export function notesForEdition(raw: string | undefined, edition: Edition): Release | null {
   if (!raw) return null;
@@ -36,52 +85,178 @@ export function showReleaseNotes(edition: Edition) {
     if (localStorage.getItem(key) === version) return;
   } catch { /* Keep session dismissal available when storage is disabled. */ }
 
+  ensureEditorialFonts();
+
   const previousFocus = document.activeElement;
+  const editionName = EDITION_LABELS[edition];
+  const monthYear = formatCurrentMonthYear();
+  const year = String(new Date().getFullYear());
+  const platform = detectPlatformLabel();
+  const headline = buildHeadline(entries);
+  const summary = buildSummary(edition, version, entries);
+
   const dialog = document.createElement("dialog");
   dialog.className = "release-notes";
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-labelledby", "release-notes-title");
+
   dialog.innerHTML = `
-    <div class="release-notes-card">
-      <header class="release-notes-hero">
-        <button type="button" class="release-notes-close" aria-label="Close release notes"></button>
-        <div class="release-notes-heading">
-          <span class="release-notes-version"></span>
-          <h2 id="release-notes-title">What’s <span class="release-notes-wavy">New</span></h2>
+    <div class="rn-shell">
+      <button type="button" class="rn-close" aria-label="Close release notes">${CLOSE_ICON_SVG}</button>
+
+      <div class="rn-layout">
+        <aside class="rn-rail" aria-label="Release index">
+          <div class="rn-rail-year">
+            <span>${year}</span>
+            <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 4.5 5 1l4 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <nav class="rn-rail-list"></nav>
+        </aside>
+
+        <div class="rn-main" tabindex="0" role="region" aria-label="Changes in this release">
+          <header class="rn-header">
+            <div class="rn-meta-row">
+              <span class="rn-edition-label">${editionName}</span>
+              <span class="rn-date"></span>
+            </div>
+
+            <h2 id="release-notes-title" class="rn-headline"></h2>
+
+            <div class="rn-chips" aria-label="Release platform and version">
+              <span class="rn-chip rn-chip-platform">${platform === "Mac" ? APPLE_ICON_SVG : ""}<span class="rn-chip-label"></span></span>
+              <span class="rn-chip rn-chip-version"></span>
+            </div>
+
+            <p class="rn-summary"></p>
+          </header>
+
+          <ul class="rn-grid"></ul>
         </div>
-        <svg class="release-notes-wave" viewBox="0 0 600 32" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 18 C 110 3, 215 28, 325 13 C 430 1, 520 26, 600 10 L 600 32 L 0 32 Z" fill="var(--rn-bg)" />
-        </svg>
-      </header>
-      <div class="release-notes-body" tabindex="0" role="region" aria-label="Changes in this release">
-        <ul></ul>
       </div>
-      <footer class="release-notes-footer">
-        <button type="button" class="release-notes-done">Got it</button>
+
+      <footer class="rn-footer">
+        <div class="rn-footer-pill">
+          <span class="rn-footer-caption">Release Notes</span>
+          <button type="button" class="rn-done">Got it</button>
+        </div>
       </footer>
     </div>
   `;
-  const close = dialog.querySelector<HTMLButtonElement>(".release-notes-close")!;
-  const done = dialog.querySelector<HTMLButtonElement>(".release-notes-done")!;
-  const body = dialog.querySelector<HTMLElement>(".release-notes-body")!;
-  const list = body.querySelector("ul")!;
-  const card = dialog.querySelector<HTMLElement>(".release-notes-card")!;
-  card.style.backgroundImage = `url("${releaseBackground}")`;
-  dialog.querySelector(".release-notes-version")!.textContent = `v${version}`;
+
+  const close = dialog.querySelector<HTMLButtonElement>(".rn-close")!;
+  const done = dialog.querySelector<HTMLButtonElement>(".rn-done")!;
+  const main = dialog.querySelector<HTMLElement>(".rn-main")!;
+  const grid = dialog.querySelector<HTMLUListElement>(".rn-grid")!;
+  const railList = dialog.querySelector<HTMLElement>(".rn-rail-list")!;
+
+  dialog.querySelector(".rn-date")!.textContent = monthYear;
+  dialog.querySelector(".rn-headline")!.textContent = headline;
+  dialog.querySelector(".rn-chip-label")!.textContent = platform;
+  dialog.querySelector(".rn-chip-version")!.textContent = `v${version}`;
+  dialog.querySelector(".rn-summary")!.textContent = summary;
+
+  if (entries.length === 1) {
+    grid.classList.add("rn-grid-single");
+  }
+
+  // Build left rail items: Overview + numbered highlight jumps
+  const railButtons: HTMLButtonElement[] = [];
+  const createRailItem = (label: string, target: () => void, isActive = false) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rn-rail-item";
+    if (isActive) btn.classList.add("is-active");
+    const dot = document.createElement("span");
+    dot.className = "rn-rail-dot";
+    dot.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.className = "rn-rail-text";
+    text.textContent = label;
+    btn.append(dot, text);
+    btn.addEventListener("click", target);
+    railList.append(btn);
+    railButtons.push(btn);
+    return btn;
+  };
+
+  const setActiveRail = (activeIndex: number) => {
+    railButtons.forEach((btn, idx) => {
+      btn.classList.toggle("is-active", idx === activeIndex);
+    });
+  };
+
+  createRailItem("Overview", () => {
+    main.scrollTo({ top: 0, behavior: "smooth" });
+    setActiveRail(0);
+  }, true);
+
+  const entryEls: HTMLLIElement[] = [];
   entries.forEach(({ title, detail }, index) => {
     const row = document.createElement("li");
-    row.style.setProperty("--release-order", String(Math.min(index, 5)));
+    row.className = "rn-entry";
+    row.id = `rn-entry-${index}`;
+    row.style.setProperty("--rn-order", String(Math.min(index, 7)));
+
     const heading = document.createElement("h3");
+    heading.className = "rn-entry-title";
     heading.textContent = title;
     row.append(heading);
+
     if (detail) {
       const description = document.createElement("p");
+      description.className = "rn-entry-detail";
       description.textContent = detail;
       row.append(description);
     }
-    list.append(row);
+
+    const sig = document.createElement("div");
+    sig.className = "rn-entry-sig";
+    const mark = document.createElement("span");
+    mark.className = "rn-sig-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = edition === "aer" ? "A" : "N";
+    const sigText = document.createElement("span");
+    sigText.className = "rn-sig-text";
+    sigText.append("Shipped in ");
+    const em = document.createElement("em");
+    em.textContent = editionName;
+    sigText.append(em);
+    sig.append(mark, sigText);
+    row.append(sig);
+
+    grid.append(row);
+    entryEls.push(row);
+
+    const railLabel = String(index + 1).padStart(2, "0");
+    createRailItem(`${railLabel} · ${title}`, () => {
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setActiveRail(index + 1);
+    });
   });
+
+  // Track active rail item smoothly as user scrolls
+  let rafId = 0;
+  main.addEventListener("scroll", () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      if (main.scrollTop < 48) {
+        setActiveRail(0);
+        return;
+      }
+      const containerTop = main.getBoundingClientRect().top;
+      let closest = 0;
+      let bestDist = Infinity;
+      entryEls.forEach((el, idx) => {
+        const dist = Math.abs(el.getBoundingClientRect().top - containerTop - 40);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = idx;
+        }
+      });
+      setActiveRail(closest + 1);
+    });
+  }, { passive: true });
 
   const backdrop = document.createElement("div");
   const nativeDialog = typeof dialog.showModal === "function";
@@ -95,18 +270,27 @@ export function showReleaseNotes(edition: Edition) {
   else dialog.setAttribute("open", "");
   done.focus({ preventScroll: true });
 
-  function remove() {
+  let closing = false;
+
+  function removeImmediate() {
     if (!dialog.isConnected) return;
+    if (rafId) cancelAnimationFrame(rafId);
     if (nativeDialog) dialog.close();
     dialog.remove();
     backdrop.remove();
-    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
   }
 
   function dismiss() {
+    if (closing || !dialog.isConnected) return;
+    closing = true;
     dismissedInSession.add(visit);
     try { localStorage.setItem(key, version); } catch { /* Session state still applies. */ }
-    remove();
+    dialog.classList.add("is-closing");
+    backdrop.classList.add("is-closing");
+    window.setTimeout(removeImmediate, 170);
   }
 
   close.addEventListener("click", dismiss);
@@ -119,12 +303,12 @@ export function showReleaseNotes(edition: Edition) {
       event.preventDefault();
       dismiss();
     } else if (event.key === "Tab" && !nativeDialog) {
-      const controls = [close, body, done];
+      const controls = [close, ...railButtons, main, done];
       const index = controls.findIndex((control) => control === document.activeElement);
       const step = event.shiftKey ? -1 : 1;
       event.preventDefault();
       controls[(index + step + controls.length) % controls.length].focus();
     }
   });
-  return remove;
+  return removeImmediate;
 }

@@ -26,9 +26,7 @@ test("shared root inputs rebuild both apps", () => {
     "src/lib/releaseNotes.ts",
     "src/lib/types.ts",
     "src/components/ReleaseNotes.css",
-    "src/assets/release-notes-bg/peach.jpg",
     "src-tauri/src/desktop.rs",
-    "scripts/release-background.mjs",
     "scripts/prepare-release-notes.mjs",
   ]) {
     assert.deepEqual(releaseScopeForFiles([file]), { noteworthy: true, aer: true }, file);
@@ -44,7 +42,6 @@ test("non-app changes do not schedule app builds", () => {
       "scripts/manage-runner.sh",
       "scripts/prepare-release-notes.test.mjs",
       "scripts/release-scope.test.mjs",
-      "scripts/release-background.test.mjs",
       "scripts/web-service-worker.js",
       ".githooks/prepare-commit-msg",
     ]),

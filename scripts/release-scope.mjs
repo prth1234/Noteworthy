@@ -15,10 +15,9 @@ const AER_SHARED_FILES = new Set([
   "src-tauri/src/desktop.rs",
   "src-tauri/icons/menu/LUCIDE-LICENSE.txt",
   "scripts/prepare-release-notes.mjs",
-  "scripts/release-background.mjs",
 ]);
 
-const AER_SHARED_PREFIXES = ["aer/", "src/assets/release-notes-bg/"];
+const AER_SHARED_PREFIXES = ["aer/"];
 
 // Release-workflow edits and build-planning edits are exercised by building both apps.
 const FORCE_BOTH_FILES = new Set([
@@ -38,7 +37,6 @@ const NON_APP_FILES = [
   /^scripts\/manage-runner\.sh$/,
   /^scripts\/prepare-release-notes\.test\.mjs$/,
   /^scripts\/release-scope\.test\.mjs$/,
-  /^scripts\/release-background\.test\.mjs$/,
   /^scripts\/web-service-worker\.js$/,
 ];
 

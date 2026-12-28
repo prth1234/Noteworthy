@@ -4,7 +4,6 @@ import path from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { releaseNoteBackgroundPlugin } from "./scripts/release-background.mjs";
 
 function offlineApp(): Plugin {
   return {
@@ -61,10 +60,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       react(),
-      releaseNoteBackgroundPlugin(
-        env.VITE_RELEASE_NOTES,
-        path.resolve(__dirname, "src/assets/release-notes-bg"),
-      ),
       ...(native ? [] : [offlineApp()]),
     ],
     resolve: {
