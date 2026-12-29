@@ -162,7 +162,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
             <button
               type="button"
               onClick={() => { onNew(""); onDismiss(); }}
-              className="flex items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
             >
               <Plus className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
               New note
@@ -171,7 +171,7 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
             <button
               type="button"
               onClick={() => { onNew(trimmed); onDismiss(); }}
-              className="flex min-w-0 items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border noto-border px-2.5 py-1 text-xs text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
             >
               <ComposeEditSquare className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
               <span className="max-w-[220px] truncate">New “{trimmed}”</span>
@@ -188,8 +188,8 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
               onDismiss();
             }}
             className={cn(
-              "mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
-              idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+              "mb-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors",
+              idx === 0 ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]",
             )}
           >
             {primaryActionNote ? (
@@ -221,8 +221,8 @@ export function SearchPanel({ notes, remote, noteIconDefault, iconPlacement, tag
               data-search-active={active ? "true" : undefined}
               onClick={() => { onOpen(note.id); onDismiss(); }}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
-                active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)] hover:bg-[var(--noto-hover)]",
+                "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
+                active ? "bg-[var(--noto-active)] text-[var(--noto-text)]" : "text-[var(--noto-text)]",
               )}
             >
               <NoteIcon id={tabIconId(note.icon, noteIconDefault, iconPlacement)} className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />

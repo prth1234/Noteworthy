@@ -13,7 +13,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Switch } from "@openai/apps-sdk-ui/components/Switch";
 import { Unlock } from "lucide-react";
 import { NoteIcon, resolveNoteIcon } from "@/lib/noteIcons";
-import { BULLET_GLYPHS, type Block, type BlockType, type BulletStyle, type Note, type Settings } from "@/lib/types";
+import { BULLET_GLYPHS, resolveBulletGlyphs, type Block, type BlockType, type BulletStyle, type Note, type Settings } from "@/lib/types";
 import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFencedCode, detectTable, emptyBlock, enhancePastedBlocks, extractHtmlTable, markdownShortcut, markdownToBlocks, renderInline, toggleWrap } from "@/lib/blocks";
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
@@ -831,10 +831,11 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   notes?: Note[];
   onOpenNote?: (id: string) => void;
   onCreateChild?: (parentId: string, title?: string, open?: boolean) => string;
-  onBulletStyle?: (style: BulletStyle) => void;
+  onBulletStyle?: (style: string) => void;
 }) {
   const locked = !!note.locked;
   const [bulletPick, setBulletPick] = useState<{ x: number; y: number } | null>(null);
+  const [bulletEmojiDraft, setBulletEmojiDraft] = useState("");
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<Block[]>(note.blocks);
   const [slash, setSlash] = useState<{ blockId: string; query: string } | null>(null);
@@ -2871,8 +2872,16 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   }
                 }
               }
-              const glyphs = BULLET_GLYPHS[settings.bulletStyle ?? "dot"] ?? BULLET_GLYPHS.dot;
+              const styleKey = settings.bulletStyle ?? "dot";
+              const glyphs = resolveBulletGlyphs(styleKey);
               const bulletChar = glyphs[lvl % 3];
+              const isSmallBullet = styleKey === "heart" || styleKey === "diamond";
+              const isCustomEmoji = !(styleKey in BULLET_GLYPHS);
+              const bulletSizeClass = isCustomEmoji
+                ? "text-[0.88em] leading-[1.45]"
+                : isSmallBullet
+                  ? "text-[0.9em] leading-[1.55]"
+                  : "text-[1.35em] leading-[1.05]";
               return (
                 <div className="flex gap-2">
                   {b.type === "bullet" && !locked && onBulletStyle ? (
@@ -2886,7 +2895,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                         const rect = e.currentTarget.getBoundingClientRect();
                         setBulletPick((cur) => cur ? null : { x: rect.left, y: rect.bottom + 6 });
                       }}
-                      className="w-5 shrink-0 select-none rounded text-right text-[1.35em] leading-[1.05] text-muted-foreground transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)] cursor-pointer"
+                      className={cn(
+                        "w-5 shrink-0 cursor-pointer select-none rounded text-right text-muted-foreground transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                        bulletSizeClass,
+                      )}
                     >
                       {bulletChar}
                     </button>
@@ -2894,7 +2906,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     <span
                       className={cn(
                         "w-5 shrink-0 select-none text-right text-muted-foreground",
-                        b.type === "bullet" ? "text-[1.35em] leading-[1.05]" : "mt-[1px]",
+                        b.type === "bullet" ? bulletSizeClass : "mt-[1px]",
                       )}
                     >
                       {b.type === "bullet" ? bulletChar : `${num}.`}
@@ -3230,12 +3242,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             onKeyDown={(e) => { if (e.key === "Escape") setBulletPick(null); }}
             className="fixed z-50 flex items-center gap-0.5 rounded-full border border-[var(--noto-border-strong)] bg-[var(--noto-elevated)] p-1 shadow-[var(--noto-shadow-menu)]"
             style={{
-              left: Math.min(Math.max(8, bulletPick.x - 8), window.innerWidth - 260),
+              left: Math.min(Math.max(8, bulletPick.x - 8), window.innerWidth - 340),
               top: Math.min(bulletPick.y, window.innerHeight - 48),
             }}
           >
             {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
               const active = (settings.bulletStyle ?? "dot") === style;
+              const isCompact = style === "heart" || style === "diamond";
               return (
                 <button
                   key={style}
@@ -3249,7 +3262,8 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     setBulletPick(null);
                   }}
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-full text-[14px] transition-colors cursor-pointer",
+                    "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors",
+                    isCompact ? "text-[10.5px]" : "text-[14px]",
                     active
                       ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
                       : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -3259,6 +3273,23 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                 </button>
               );
             })}
+            <input
+              value={bulletEmojiDraft}
+              onChange={(e) => setBulletEmojiDraft(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter" && bulletEmojiDraft.trim()) {
+                  onBulletStyle(Array.from(bulletEmojiDraft.trim())[0]);
+                  setBulletEmojiDraft("");
+                  setBulletPick(null);
+                } else if (e.key === "Escape") {
+                  setBulletPick(null);
+                }
+              }}
+              placeholder="😀"
+              aria-label="Custom bullet emoji"
+              className="ml-0.5 h-7 w-10 rounded-full bg-[var(--noto-hover)] text-center text-[13px] text-[var(--noto-text)] outline-none placeholder:opacity-60"
+            />
           </div>
         </>
       )}

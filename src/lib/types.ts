@@ -69,10 +69,11 @@ export type FavPosition = "top" | "bottom" | "keep";
 export type NoteSort = "created-desc" | "created-asc" | "updated-desc" | "title-asc";
 
 export type SmartUrlMode = "ask" | "plain" | "link" | "bookmark" | "off";
-export type BulletStyle = "dot" | "dash" | "star" | "diamond" | "arrow" | "square" | "heart";
+export type BulletStyle = "dot" | "ring" | "dash" | "star" | "diamond" | "arrow" | "square" | "heart";
 
 export const BULLET_GLYPHS: Record<BulletStyle, [string, string, string]> = {
   dot: ["•", "◦", "▪"],
+  ring: ["○", "◦", "·"],
   dash: ["–", "—", "·"],
   star: ["✦", "✧", "·"],
   diamond: ["◆", "◇", "·"],
@@ -80,6 +81,12 @@ export const BULLET_GLYPHS: Record<BulletStyle, [string, string, string]> = {
   square: ["▪", "▫", "·"],
   heart: ["♥", "♡", "·"],
 };
+
+export function resolveBulletGlyphs(style?: string): [string, string, string] {
+  if (!style) return BULLET_GLYPHS.dot;
+  if (style in BULLET_GLYPHS) return BULLET_GLYPHS[style as BulletStyle];
+  return [style, style, style];
+}
 
 export interface Settings {
   theme: string;
@@ -89,7 +96,7 @@ export interface Settings {
   lineHeight: number;
   editorWidth: "narrow" | "comfortable" | "wide";
   smartUrl: SmartUrlMode;
-  bulletStyle?: BulletStyle;
+  bulletStyle?: string;
   autoSave: boolean;
   spellcheck: boolean;
   showLineNumbers: boolean;

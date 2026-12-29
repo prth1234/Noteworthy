@@ -182,6 +182,7 @@ export function SettingsDialog(p: Props) {
   const desktop = isTauri();
   const [newTagName, setNewTagName] = useState("");
   const [customIconInput, setCustomIconInput] = useState("");
+  const [customBulletInput, setCustomBulletInput] = useState("");
   const [tagIconPickerId, setTagIconPickerId] = useState<string | null>(null);
   const [tagIconInput, setTagIconInput] = useState("");
   const [tagNoteQuery, setTagNoteQuery] = useState("");
@@ -210,7 +211,7 @@ export function SettingsDialog(p: Props) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (e.defaultPrevented || document.querySelector('[role="listbox"], [data-radix-popper-content-wrapper], [data-state="open"][role="dialog"]')) return;
+        if (e.defaultPrevented || document.querySelector('[data-option-id], [role="listbox"], [data-radix-popper-content-wrapper], [data-state="open"][role="dialog"]')) return;
         e.preventDefault();
         p.onClose();
         return;
@@ -412,10 +413,10 @@ export function SettingsDialog(p: Props) {
         <div
           ref={scrollRef}
           onScroll={() => {
-            if (document.querySelector('[role="listbox"], [data-radix-popper-content-wrapper]')) {
-              document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-              // Also click-outside fallback if the library dismisses on pointerdown.
-              document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+            const openPopup = document.querySelector<HTMLElement>('[data-option-id], [role="listbox"], [data-radix-popper-content-wrapper]');
+            if (openPopup) {
+              openPopup.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+              document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
             }
           }}
           className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-l-[14px] px-7 py-5"
@@ -953,10 +954,11 @@ export function SettingsDialog(p: Props) {
                   </div>
                 </Row>
 
-                <Row label="Bullet point icon" description="Marker used for bulleted lists across your notes.">
+                <Row label="Bullet point icon" description="Marker used for bulleted lists across your notes." stack>
                   <div className="flex flex-wrap items-center gap-1">
                     {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
                       const active = (s.bulletStyle ?? "dot") === style;
+                      const isCompact = style === "heart" || style === "diamond";
                       return (
                         <button
                           key={style}
@@ -966,7 +968,8 @@ export function SettingsDialog(p: Props) {
                           aria-pressed={active}
                           onClick={() => set({ bulletStyle: style })}
                           className={cn(
-                            "flex h-7 w-7 items-center justify-center rounded-full border text-[13px] transition-colors",
+                            "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                            isCompact ? "text-[10.5px]" : "text-[13px]",
                             active
                               ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
                               : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -976,6 +979,33 @@ export function SettingsDialog(p: Props) {
                         </button>
                       );
                     })}
+                    <input
+                      value={customBulletInput}
+                      onChange={(e) => setCustomBulletInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && customBulletInput.trim()) {
+                          set({ bulletStyle: Array.from(customBulletInput.trim())[0] });
+                          setCustomBulletInput("");
+                        }
+                      }}
+                      placeholder="Emoji…"
+                      aria-label="Custom bullet emoji"
+                      className="ml-1 h-7 w-20 rounded-full bg-[var(--noto-hover)] px-2.5 text-center text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+                    />
+                    {customBulletInput.trim() && (
+                      <Button
+                        color="secondary"
+                        variant="soft"
+                        size="xs"
+                        pill
+                        onClick={() => {
+                          set({ bulletStyle: Array.from(customBulletInput.trim())[0] });
+                          setCustomBulletInput("");
+                        }}
+                      >
+                        Set
+                      </Button>
+                    )}
                   </div>
                 </Row>
 
