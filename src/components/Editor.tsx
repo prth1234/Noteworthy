@@ -1945,25 +1945,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       s2?.addRange(r);
       return s2;
     };
-    if (bookmark && !isList && !(el.textContent ?? "").trim()) {
-      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
-      return;
-    }
     if (bookmark) {
       const initialLabel = domainOf(url) || url;
       ensureCaret();
       insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="cursor-pointer underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>\u200B`);
-      const selAfter = window.getSelection();
-      if (selAfter) {
-        const last = el.lastChild;
-        if (last) {
-          const r = document.createRange();
-          r.setStartAfter(last);
-          r.collapse(true);
-          selAfter.removeAllRanges();
-          selAfter.addRange(r);
-        }
-      }
       patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
       void unfurlUrl(url).then((meta) => {
         if (!meta?.title) return;
@@ -1972,8 +1957,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         const liveEl = richRefs.current.get(id);
         if (liveEl) {
           liveEl.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
-            if (a.getAttribute("href") === url && (a.textContent === initialLabel || a.textContent === url)) {
+            const mount = a.querySelector<HTMLElement>("i[data-ext-link-icon]");
+            const labelText = (a.textContent ?? "").slice(mount?.textContent?.length ?? 0).trim();
+            if (a.getAttribute("href") === url && (labelText === initialLabel || labelText === url)) {
+              const savedMount = mount;
               a.textContent = niceTitle;
+              if (savedMount) a.prepend(savedMount);
             }
           });
           patchBlock(id, { text: htmlToMarkdown(liveEl.innerHTML) });
@@ -2137,10 +2126,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     // so text can always be typed before/after and cursor navigation never breaks.
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
-    if (bookmark && !isList && !(block?.text ?? "").trim()) {
-      e.preventDefault();
-      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
-    } else if (bookmark) {
+    if (bookmark) {
       e.preventDefault();
       const initialLabel = domainOf(url) || url;
       const mdLink = `[${initialLabel}](${url})`;
