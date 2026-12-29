@@ -54,13 +54,13 @@ export function markdownShortcut(text: string): { type: BlockType; rest: string;
     return { type: "code", rest: "", extra: { language: lang } };
   }
   if (/^>\s/.test(text)) return { type: "quote", rest: text.replace(/^>\s/, "") };
-  const bareTodo = text.match(/^\[([ xX]?)\]\s(.*)$/);
+  const bareTodo = text.match(/^\[([ xX]?)\](?:\s(.*)|$)$/);
   if (bareTodo) {
-    return { type: "todo", rest: bareTodo[2], extra: { checked: bareTodo[1].toLowerCase() === "x" } };
+    return { type: "todo", rest: bareTodo[2] ?? "", extra: { checked: bareTodo[1].toLowerCase() === "x" } };
   }
-  if (/^-\s?\[[ xX]\]\s/.test(text)) {
-    const checked = /\[x\]/i.test(text.slice(0, 6));
-    return { type: "todo", rest: text.replace(/^-\s?\[[ xX]\]\s/, ""), extra: { checked } };
+  const todo = text.match(/^[-*]\s?\[([ xX])\](?:\s(.*)|$)$/);
+  if (todo) {
+    return { type: "todo", rest: todo[2] ?? "", extra: { checked: todo[1].toLowerCase() === "x" } };
   }
   if (/^-\s/.test(text) || /^\*\s/.test(text)) return { type: "bullet", rest: text.replace(/^[-*]\s/, "") };
   if (/^\d+\.\s/.test(text)) return { type: "numbered", rest: text.replace(/^\d+\.\s/, "") };

@@ -2157,7 +2157,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     title.trim() === "" &&
     blocks.every((x) => x.text.trim() === "" && !x.url && x.type !== "table" && x.type !== "divider");
   const ph = (b: Block): string | undefined =>
-    b.text === "" && ((isFresh && !focusedId && b.id === blocks[0]?.id) || hover === b.id || focusedId === b.id)
+    b.text === "" && ((isFresh && !focusedId && b.id === blocks[0]?.id) || focusedId === b.id)
       ? (PLACEHOLDER[b.type] ?? "")
       : undefined;
   const focusHandlers = (id: string) => ({

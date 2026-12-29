@@ -232,10 +232,10 @@ export function detectTable(text: string): TableData | null {
 export function markdownShortcut(line: string): { type: BlockType; rest: string; checked?: boolean } | null {
   const h = line.match(/^(#{1,4}) (.*)$/);
   if (h) return { type: `h${h[1].length}` as BlockType, rest: h[2] };
-  const bareTodo = line.match(/^\[([ xX]?)\] (.*)$/);
-  if (bareTodo) return { type: "todo", rest: bareTodo[2], checked: bareTodo[1].toLowerCase() === "x" };
-  const todo = line.match(/^[-*] \[([ xX])\] (.*)$/);
-  if (todo) return { type: "todo", rest: todo[2], checked: todo[1].toLowerCase() === "x" };
+  const bareTodo = line.match(/^\[([ xX]?)\](?: (.*)|$)$/);
+  if (bareTodo) return { type: "todo", rest: bareTodo[2] ?? "", checked: bareTodo[1].toLowerCase() === "x" };
+  const todo = line.match(/^[-*] \[([ xX])\](?: (.*)|$)$/);
+  if (todo) return { type: "todo", rest: todo[2] ?? "", checked: todo[1].toLowerCase() === "x" };
   const b = line.match(/^[-*] (.*)$/);
   if (b) return { type: "bullet", rest: b[1] };
   const n = line.match(/^\d+\. (.*)$/);

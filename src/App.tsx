@@ -1618,7 +1618,6 @@ export default function App() {
             shortcut: linkMenu.kind === "image" ? "⌫" : undefined,
             icon: <Trash className="h-3 w-3" />,
             danger: true,
-            sepBefore: linkMenu.kind === "image",
             run: () => {
               if (targetBlock.type === "bookmark" || targetBlock.type === "image") {
                 window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: targetBlock.id } }));
@@ -1632,10 +1631,10 @@ export default function App() {
         if (items.length === 0) return null;
         return (
           <div
-            className="fixed z-[100] min-w-[162px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter"
+            className="fixed z-[100] min-w-[144px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter"
             style={{
-              left: Math.min(linkMenu.x, window.innerWidth - 184),
-              top: Math.min(linkMenu.y, window.innerHeight - 200),
+              left: Math.min(linkMenu.x, window.innerWidth - 168),
+              top: Math.min(linkMenu.y, window.innerHeight - 160),
             }}
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
@@ -1649,7 +1648,7 @@ export default function App() {
                   type="button"
                   onClick={item.run}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--noto-hover)]",
+                    "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left leading-none transition-colors hover:bg-[var(--noto-hover)]",
                     item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
                   )}
                 >
