@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
   Check, ChevronLeft, ChevronRight, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
-  ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Pin, PinFilled, Plus,
+  ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Link, Pin, PinFilled, Plus,
   Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
@@ -1567,39 +1567,44 @@ export default function App() {
           })();
           setLinkMenu(null);
         };
-        const items: { label: string; icon: React.ReactNode; danger?: boolean; run: () => void }[] = linkMenu.kind === "image"
+        const items: { label: string; shortcut?: string; icon: React.ReactNode; danger?: boolean; sepBefore?: boolean; run: () => void }[] = linkMenu.kind === "image"
           ? [
               {
-                label: "Copy image", icon: <Copy className="h-4 w-4" />,
+                label: "Copy", shortcut: "C", icon: <Copy className="h-3 w-3" />,
                 run: () => copyImageToClipboard(linkMenu.url),
               },
               ...(/^https?:\/\//i.test(linkMenu.url) ? [
                 {
-                  label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
-                  run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
-                },
-                {
-                  label: "Copy image link", icon: <Copy className="h-4 w-4" />,
+                  label: "Copy image link", shortcut: "L", icon: <Link className="h-3 w-3" />,
                   run: () => void copyLinkText("Link", linkMenu.url),
+                },
+              ] : []),
+              ...(canRemove && targetBlock ? [
+                {
+                  label: "Duplicate", shortcut: "D", icon: <ComposeEditSquare className="h-3 w-3" />,
+                  run: () => {
+                    window.dispatchEvent(new CustomEvent("noto:duplicate-block", { detail: { blockId: targetBlock.id } }));
+                    setLinkMenu(null);
+                  },
                 },
               ] : []),
             ]
           : [
               {
-                label: "Open in browser", icon: <ExternalLink className="h-4 w-4" />,
+                label: "Open in browser", icon: <ExternalLink className="h-3 w-3" />,
                 run: () => { void openExternal(linkMenu.url); setLinkMenu(null); },
               },
               {
-                label: "Copy link", icon: <Copy className="h-4 w-4" />,
+                label: "Copy link", icon: <Copy className="h-3 w-3" />,
                 run: () => void copyLinkText("Link", linkMenu.url),
               },
               {
-                label: `Copy “${linkMenu.text.length > 28 ? `${linkMenu.text.slice(0, 28)}…` : linkMenu.text}”`,
-                icon: <Text className="h-4 w-4" />,
+                label: `Copy “${linkMenu.text.length > 24 ? `${linkMenu.text.slice(0, 24)}…` : linkMenu.text}”`,
+                icon: <Text className="h-3 w-3" />,
                 run: () => void copyLinkText("Text", linkMenu.text),
               },
               {
-                label: "Search with Google", icon: <Search className="h-4 w-4" />,
+                label: "Search with Google", icon: <Search className="h-3 w-3" />,
                 run: () => {
                   const q = linkMenu.text && linkMenu.text !== linkMenu.url ? linkMenu.text : linkMenu.url;
                   void openExternal(`https://www.google.com/search?q=${encodeURIComponent(q)}`);
@@ -1609,9 +1614,11 @@ export default function App() {
             ];
         if (canRemove && targetBlock) {
           items.push({
-            label: linkMenu.kind === "image" ? "Remove image" : "Remove link",
-            icon: <Trash className="h-4 w-4" />,
+            label: linkMenu.kind === "image" ? "Delete" : "Remove link",
+            shortcut: linkMenu.kind === "image" ? "⌫" : undefined,
+            icon: <Trash className="h-3 w-3" />,
             danger: true,
+            sepBefore: linkMenu.kind === "image",
             run: () => {
               if (targetBlock.type === "bookmark" || targetBlock.type === "image") {
                 window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: targetBlock.id } }));
@@ -1625,10 +1632,10 @@ export default function App() {
         if (items.length === 0) return null;
         return (
           <div
-            className="fixed z-[100] min-w-[220px] rounded-xl border noto-border noto-elevated p-1 text-[13px] shadow-2xl fade-enter"
+            className="fixed z-[100] min-w-[162px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter"
             style={{
-              left: Math.min(linkMenu.x, window.innerWidth - 240),
-              top: Math.min(linkMenu.y, window.innerHeight - 240),
+              left: Math.min(linkMenu.x, window.innerWidth - 184),
+              top: Math.min(linkMenu.y, window.innerHeight - 200),
             }}
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
@@ -1636,18 +1643,25 @@ export default function App() {
             aria-label={linkMenu.kind === "image" ? "Image actions" : "Link actions"}
           >
             {items.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.run}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--noto-hover)]",
-                  item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
-                )}
-              >
-                <span className={item.danger ? "text-[#ef6461]" : "text-[var(--noto-text-secondary)]"}>{item.icon}</span>
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              </button>
+              <div key={item.label}>
+                {item.sepBefore && <div className="my-[3px] h-px bg-[var(--noto-border)]" />}
+                <button
+                  type="button"
+                  onClick={item.run}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--noto-hover)]",
+                    item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
+                  )}
+                >
+                  <span className={cn("shrink-0", item.danger ? "text-[#ef6461]" : "text-[var(--noto-text-secondary)]")}>{item.icon}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.shortcut && (
+                    <span className={cn("text-[10px]", item.danger ? "opacity-70" : "text-[var(--noto-text-tertiary)]")}>
+                      {item.shortcut}
+                    </span>
+                  )}
+                </button>
+              </div>
             ))}
           </div>
         );

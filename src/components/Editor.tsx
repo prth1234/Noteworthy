@@ -1585,6 +1585,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       const id = (e as CustomEvent<{ blockId?: string }>).detail?.blockId;
       if (id) deleteBlock(id);
     };
+    const onDuplicateBlock = (e: Event) => {
+      if (locked) return;
+      const id = (e as CustomEvent<{ blockId?: string }>).detail?.blockId;
+      if (!id) return;
+      const cur = blocks.find((b) => b.id === id);
+      if (!cur) return;
+      insertAfter(cur.id, () => ({ ...emptyBlock(cur.type), text: cur.text, table: cur.table, url: cur.url }));
+    };
     const onUnlink = (e: Event) => {
       if (locked) return;
       const { blockId, url } = (e as CustomEvent<{ blockId?: string; url?: string }>).detail ?? {};
@@ -1600,12 +1608,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       patchBlock(blockId, { text: nextText });
     };
     window.addEventListener("noto:delete-block", onDeleteBlock);
+    window.addEventListener("noto:duplicate-block", onDuplicateBlock);
     window.addEventListener("noto:remove-inline-link", onUnlink);
     return () => {
       window.removeEventListener("noto:delete-block", onDeleteBlock);
+      window.removeEventListener("noto:duplicate-block", onDuplicateBlock);
       window.removeEventListener("noto:remove-inline-link", onUnlink);
     };
-  }, [blocks, deleteBlock, locked, patchBlock]);
+  }, [blocks, deleteBlock, insertAfter, locked, patchBlock]);
 
   /** Serialize a rich block and pick up "/" slash state. */
   const handleRichInput = useCallback((id: string) => {
@@ -1769,6 +1779,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         ...(isList && block.level ? { level: block.level } : {}),
       }));
     } else if (e.key === "Backspace") {
+      if (mod && !e.shiftKey && !e.altKey && el.querySelector('a[href^="http"]:not([data-note-link])')) {
+        e.preventDefault();
+        el.innerHTML = "";
+        patchBlock(id, { text: "" });
+        return;
+      }
       const off = caretTextOffset(el);
       const len = el.textContent?.length ?? 0;
       if (off === 0) {
@@ -1932,7 +1948,18 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (bookmark) {
       const initialLabel = domainOf(url) || url;
       ensureCaret();
-      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" class="underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>`);
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>\u200B`);
+      const selAfter = window.getSelection();
+      if (selAfter) {
+        const last = el.lastChild;
+        if (last) {
+          const r = document.createRange();
+          r.setStartAfter(last);
+          r.collapse(true);
+          selAfter.removeAllRanges();
+          selAfter.addRange(r);
+        }
+      }
       patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
       void unfurlUrl(url).then((meta) => {
         if (!meta?.title) return;

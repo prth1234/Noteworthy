@@ -72,6 +72,7 @@ export function RichText(p: Props) {
     el.querySelectorAll<HTMLAnchorElement>('a[href^="http"]:not([data-note-link])').forEach((link) => {
       const href = link.getAttribute("href");
       if (!href) return;
+      link.setAttribute("contenteditable", "false");
       let mount = link.querySelector<HTMLElement>("i[data-ext-link-icon]");
       if (!mount) {
         mount = document.createElement("i");

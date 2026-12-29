@@ -134,6 +134,7 @@ export function htmlToMarkdown(html: string): string {
   s = s.replace(/<(?!\/?(?:u|copy)\b)[^>]+>/g, () => "");
   s = kept.reduce((acc, k, i) => acc.split(`\uE000${i}\uE000`).join(k), s);
   s = decodeEntities(s);
+  s = s.replace(/\u200B/g, "");
   s = s.replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
   return s;
 }

@@ -156,8 +156,10 @@ export function showReleaseNotes(edition: Edition) {
   dialog.querySelector(".rn-chip-version")!.textContent = `v${version}`;
   dialog.querySelector(".rn-summary")!.textContent = summary;
 
+  const layout = dialog.querySelector<HTMLElement>(".rn-layout")!;
   if (entries.length === 1) {
     grid.classList.add("rn-grid-single");
+    layout.classList.add("rn-layout-single");
   }
 
   const railButtons: HTMLButtonElement[] = [];

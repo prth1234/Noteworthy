@@ -135,6 +135,18 @@
   height: 100%;
 }
 
+.rn-layout.rn-layout-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rn-layout.rn-layout-single .rn-rail {
+  display: none;
+}
+
+.rn-layout.rn-layout-single .rn-main {
+  padding-inline: clamp(32px, 6vw, 56px);
+}
+
 .rn-rail {
   display: flex;
   flex-direction: column;
