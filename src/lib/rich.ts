@@ -81,7 +81,9 @@ export function normalizeStyleSpans(s: string): string {
 }
 
 export function stripNoteLinkIcons(html: string): string {
-  return html.replace(/<i\b[^>]*\bdata-note-link-icon=""[^>]*>[\s\S]*?<\/i>/gi, "");
+  return html
+    .replace(/<i\b[^>]*\bdata-note-link-icon=""[^>]*>[\s\S]*?<\/i>/gi, "")
+    .replace(/<i\b[^>]*\bdata-ext-link-icon=""[^>]*>[\s\S]*?<\/i>/gi, "");
 }
 
 export function htmlToMarkdown(html: string): string {

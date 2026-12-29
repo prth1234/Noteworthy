@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
-  Tag as TagIcon, Trash,
+  Tag as TagIcon, Trash, XCircleCrossedClose,
 } from "@openai/apps-sdk-ui/components/Icon";
 import { Avatar, AvatarGroup } from "@openai/apps-sdk-ui/components/Avatar";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
@@ -593,32 +593,48 @@ export function Sidebar(p: Props) {
                               <span className="flex-1">Add / edit notes</span>
                             </span>
                           </Menu.SubTrigger>
-                          <Menu.SubContent minWidth={264}>
+                          <Menu.SubContent minWidth={248}>
                             <div
-                              className="flex w-[256px] flex-col gap-2 p-1.5"
+                              className="flex w-[240px] flex-col gap-1.5 p-1"
                               onKeyDown={(e) => e.stopPropagation()}
                             >
-                              <div className="flex items-center justify-between px-1">
-                                <span className="truncate text-[12px] font-medium text-[var(--noto-text)]">
-                                  {t.name}
-                                </span>
-                                <span className="shrink-0 font-mono text-[10.5px] text-[var(--noto-text-tertiary)]">
-                                  {assignedCount} selected
+                              <div className="flex h-7 items-center gap-1.5 rounded-lg bg-[var(--noto-hover)] px-2.5">
+                                <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-tertiary)]" />
+                                <input
+                                  autoFocus
+                                  value={tagNoteQuery}
+                                  onChange={(e) => setTagNoteQuery(e.target.value)}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  placeholder="Search"
+                                  aria-label="Search notes"
+                                  autoComplete="off"
+                                  autoCorrect="off"
+                                  autoCapitalize="off"
+                                  spellCheck={false}
+                                  className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+                                />
+                                {tagNoteQuery && (
+                                  <button
+                                    type="button"
+                                    aria-label="Clear search"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setTagNoteQuery("");
+                                    }}
+                                    className="flex shrink-0 cursor-pointer items-center justify-center text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+                                  >
+                                    <XCircleCrossedClose className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between px-2 pt-0.5 text-[11px] font-medium text-[var(--noto-text-tertiary)]">
+                                <span className="truncate">{t.name}</span>
+                                <span className="shrink-0 font-mono text-[10.5px] tabular-nums">
+                                  {assignedCount}
                                 </span>
                               </div>
-                              <Input
-                                size="sm"
-                                variant="soft"
-                                value={tagNoteQuery}
-                                onChange={(e) => setTagNoteQuery(e.target.value)}
-                                onKeyDown={(e) => e.stopPropagation()}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                placeholder="Search notes..."
-                                aria-label="Search notes"
-                                startAdornment={<Search className="h-3.5 w-3.5 text-[var(--noto-text-tertiary)]" />}
-                                autoFocus
-                              />
-                              <div className="max-h-[260px] space-y-0.5 overflow-y-auto pr-0.5">
+                              <div className="max-h-[260px] space-y-px overflow-y-auto">
                                 {filteredNotes.length === 0 ? (
                                   <div className="px-2 py-4 text-center text-[12px] text-[var(--noto-text-tertiary)]">
                                     No matching notes
@@ -634,21 +650,14 @@ export function Sidebar(p: Props) {
                                         aria-checked={has}
                                         onClick={() => p.onToggleNoteTag(n.id, t.id)}
                                         className={cn(
-                                          "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors",
+                                          "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-[var(--noto-hover)]",
                                           has
-                                            ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
-                                            : "text-[var(--noto-text)]/85 hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                            ? "font-medium text-[var(--noto-text)]"
+                                            : "font-normal text-[var(--noto-text)]/80 hover:text-[var(--noto-text)]",
                                         )}
                                       >
-                                        <span
-                                          className={cn(
-                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
-                                            has
-                                              ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-canvas)]"
-                                              : "border-[var(--noto-border-strong)] bg-transparent",
-                                          )}
-                                        >
-                                          {has && <Check className="h-3 w-3" />}
+                                        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+                                          {has && <Check className="h-3.5 w-3.5 text-[var(--noto-text)]" />}
                                         </span>
                                         <span className="min-w-0 flex-1 truncate">
                                           {n.title.trim() || "Untitled"}

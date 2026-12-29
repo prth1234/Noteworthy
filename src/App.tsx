@@ -1661,6 +1661,7 @@ export default function App() {
         position="bottom-center"
         duration={2400}
         toastOptions={{
+          unstyled: true,
           className: "noto-toast",
         }}
       />

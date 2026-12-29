@@ -1735,6 +1735,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     };
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
+      const off = caretTextOffset(el);
       const text = commitMd();
       if (text === "" && block.type !== "paragraph" && block.type !== "code") {
         if ((block.level ?? 0) > 0) {
@@ -1746,6 +1747,23 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         return;
       }
       const isList = block.type === "numbered" || block.type === "bullet" || block.type === "todo";
+      if (off === 0 && text !== "") {
+        // Caret is at the very start of a non-empty line: insert an empty line ABOVE
+        // so the current line (or bookmark) moves down with every Enter press.
+        const nb = {
+          ...emptyBlock(isList ? block.type : "paragraph"),
+          ...(isList && block.level ? { level: block.level } : {}),
+        };
+        setBlocks((prev) => {
+          const i = prev.findIndex((b) => b.id === id);
+          if (i < 0) return prev;
+          const next = [...prev.slice(0, i), nb, ...prev.slice(i)];
+          push(title, next);
+          return next;
+        });
+        focusBlock(id, "start");
+        return;
+      }
       insertAfter(id, () => ({
         ...emptyBlock(isList ? block.type : "paragraph"),
         ...(isList && block.level ? { level: block.level } : {}),
@@ -2119,7 +2137,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     title.trim() === "" &&
     blocks.every((x) => x.text.trim() === "" && !x.url && x.type !== "table" && x.type !== "divider");
   const ph = (b: Block): string | undefined =>
-    b.text === "" && (isFresh || hover === b.id || focusedId === b.id)
+    b.text === "" && ((isFresh && !focusedId && b.id === blocks[0]?.id) || hover === b.id || focusedId === b.id)
       ? (PLACEHOLDER[b.type] ?? "")
       : undefined;
   const focusHandlers = (id: string) => ({

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NoteIcon } from "@/lib/noteIcons";
+import { LetterTile } from "./LinkPreview";
 import { stripNoteLinkIcons } from "@/lib/rich";
 import { renderInline } from "@/lib/blocks";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ export function RichText(p: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const initializedFor = useRef<string | null>(null);
   const html = renderInline(p.text);
-  const [icons, setIcons] = useState<{ mount: HTMLElement; icon: string }[]>([]);
+  const [icons, setIcons] = useState<{ mount: HTMLElement; icon?: string; url?: string }[]>([]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -68,6 +69,22 @@ export function RichText(p: Props) {
       }
       nextIcons.push({ mount, icon: target.icon });
     });
+    el.querySelectorAll<HTMLAnchorElement>('a[href^="http"]:not([data-note-link])').forEach((link) => {
+      const href = link.getAttribute("href");
+      if (!href) return;
+      let mount = link.querySelector<HTMLElement>("i[data-ext-link-icon]");
+      if (!mount) {
+        mount = document.createElement("i");
+        mount.setAttribute("data-ext-link-icon", "");
+        mount.setAttribute("contenteditable", "false");
+        mount.setAttribute("aria-hidden", "true");
+        mount.style.display = "inline-flex";
+        mount.style.verticalAlign = "-2px";
+        mount.style.marginRight = "5px";
+        link.prepend(mount);
+      }
+      nextIcons.push({ mount, url: href });
+    });
     setIcons(nextIcons);
   }, [p.blockId, html, p.resolveNoteLink]);
 
@@ -93,8 +110,10 @@ export function RichText(p: Props) {
         onBlur={p.onBlur}
         onClick={p.onClickLink}
       />
-      {icons.map(({ mount, icon }) => createPortal(
-        <NoteIcon id={icon} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />,
+      {icons.map(({ mount, icon, url }) => createPortal(
+        url
+          ? <LetterTile url={url} className="size-3.5 shrink-0 rounded-sm" />
+          : <NoteIcon id={icon!} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />,
         mount,
       ))}
     </>
