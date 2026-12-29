@@ -209,7 +209,12 @@ export function SettingsDialog(p: Props) {
       i: "About",
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); p.onClose(); return; }
+      if (e.key === "Escape") {
+        if (e.defaultPrevented || document.querySelector('[role="listbox"], [data-radix-popper-content-wrapper], [data-state="open"][role="dialog"]')) return;
+        e.preventDefault();
+        p.onClose();
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
@@ -404,7 +409,17 @@ export function SettingsDialog(p: Props) {
 
         {/* Content pane with quiet top-right close button */}
         <SettingsSearchCtx.Provider value={section.toLowerCase().includes(q) ? "" : q}>
-        <div ref={scrollRef} className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-l-[14px] px-7 py-5">
+        <div
+          ref={scrollRef}
+          onScroll={() => {
+            if (document.querySelector('[role="listbox"], [data-radix-popper-content-wrapper]')) {
+              document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+              // Also click-outside fallback if the library dismisses on pointerdown.
+              document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+            }
+          }}
+          className="noto-canvas relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-l-[14px] px-7 py-5"
+        >
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[18px] font-semibold tracking-tight text-[var(--noto-text)]">{section}</h2>
             <Button color="secondary" variant="ghost" size="xs" pill uniform onClick={p.onClose} aria-label="Close settings">
