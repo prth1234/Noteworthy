@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
+  AllProductsExplore, Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
   Pin, PinFilled, Plus, Search, SettingsCog,
   Tag as TagIcon, Trash, XCircleCrossedClose,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -326,6 +326,10 @@ export function Sidebar(p: Props) {
     );
 
   const linkLabelClass = "underline-offset-[3px] decoration-[var(--noto-border-strong)] group-hover:underline group-hover:decoration-[var(--noto-text)]";
+  const sidebarIconBtn =
+    "flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]";
+  const sidebarPillBtn =
+    "cursor-pointer rounded-full px-1.5 py-0.5 text-[11px] transition-colors hover:bg-[var(--noto-active)]";
 
   return (
     <div className={cn("relative flex h-full w-full flex-col overflow-hidden select-none", p.translucent ? "bg-transparent" : "noto-sidebar")}>
@@ -377,7 +381,7 @@ export function Sidebar(p: Props) {
             <span className="text-[11.5px] font-medium text-[var(--noto-text-tertiary)]">
               Tags
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <Tooltip content={tip("New tag", shortcutKeys("new-tag").replace(/([⌘⌥⇧⌃])\s+/g, "$1"))} side="top" compact>
                 <button
                   type="button"
@@ -387,7 +391,7 @@ export function Sidebar(p: Props) {
                     requestAnimationFrame(() => newTagInputRef.current?.focus());
                   }}
                   aria-label="New tag"
-                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+                  className={sidebarIconBtn}
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -402,16 +406,11 @@ export function Sidebar(p: Props) {
                     type="button"
                     onClick={() => p.onTagDisplay?.((p.tagDisplay ?? "avatars") === "avatars" ? "list" : "avatars")}
                     aria-label={(p.tagDisplay ?? "avatars") === "avatars" ? "Show tags as list" : "Show tags as avatars"}
-                    className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:text-[var(--noto-text)]"
+                    className={sidebarIconBtn}
                   >
                     {(p.tagDisplay ?? "avatars") === "avatars"
-                      ? <LayoutList className="h-3 w-3" />
-                      : (
-                        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="9" cy="12" r="5" />
-                          <circle cx="15" cy="12" r="5" />
-                        </svg>
-                      )}
+                      ? <LayoutList className="h-3.5 w-3.5" />
+                      : <AllProductsExplore className="h-3.5 w-3.5" />}
                   </button>
                 </Tooltip>
               )}
@@ -763,12 +762,12 @@ export function Sidebar(p: Props) {
                 : "Recents"}
         </span>
         {section === "trash" ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {p.trashedNotes.length > 0 && (
               <button
                 type="button"
                 onClick={() => { p.onEmptyTrash(); p.onPreviewTrashed?.(null); setSection("all"); }}
-                className="text-[11px] text-red-400 hover:text-red-300"
+                className={cn(sidebarPillBtn, "text-red-400 hover:text-red-300")}
               >
                 Empty
               </button>
@@ -776,28 +775,33 @@ export function Sidebar(p: Props) {
             <button
               type="button"
               onClick={() => { p.onPreviewTrashed?.(null); setSection("all"); }}
-              className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
+              className={cn(sidebarPillBtn, "text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]")}
             >
               Done
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <div className="flex items-center gap-0.5">
               <Menu>
-                <Menu.Trigger>
-                  <button
-                    type="button"
-                    aria-label={section === "all" ? "Filter Recents" : "Filter notes"}
-                    title={(section === "all" ? recentsFilter : tagFilter) === "top" ? "Top-level notes" : (section === "all" ? recentsFilter : tagFilter) === "child" ? "Child notes" : "All notes"}
-                    className={cn(
-                      "flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                      (section === "all" ? recentsFilter !== "top" : tagFilter !== "all") && "text-[var(--noto-text)]",
-                    )}
-                  >
-                    <ListFilter className="h-3 w-3" />
-                  </button>
-                </Menu.Trigger>
+                <Tooltip
+                  content={`Filter: ${(section === "all" ? recentsFilter : tagFilter) === "top" ? "Top-level notes" : (section === "all" ? recentsFilter : tagFilter) === "child" ? "Child notes" : "All notes"}`}
+                  side="top"
+                  compact
+                >
+                  <Menu.Trigger>
+                    <button
+                      type="button"
+                      aria-label={section === "all" ? "Filter Recents" : "Filter notes"}
+                      className={cn(
+                        sidebarIconBtn,
+                        (section === "all" ? recentsFilter !== "top" : tagFilter !== "all") && "text-[var(--noto-text)]",
+                      )}
+                    >
+                      <ListFilter className="h-3 w-3" />
+                    </button>
+                  </Menu.Trigger>
+                </Tooltip>
                 <Menu.Content align="end" minWidth={168}>
                   {(
                     [
@@ -822,16 +826,17 @@ export function Sidebar(p: Props) {
                 </Menu.Content>
               </Menu>
               <Menu>
-                <Menu.Trigger>
-                  <button
-                    type="button"
-                    aria-label={section === "all" ? "Sort Recents" : "Sort notes"}
-                    title={section === "all" ? "Sort Recents" : "Sort notes"}
-                    className="flex h-4 w-4 items-center justify-center rounded text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-                  >
-                    <ArrowDownAZ className="h-3 w-3" />
-                  </button>
-                </Menu.Trigger>
+                <Tooltip content={section === "all" ? "Sort Recents" : "Sort notes"} side="top" compact>
+                  <Menu.Trigger>
+                    <button
+                      type="button"
+                      aria-label={section === "all" ? "Sort Recents" : "Sort notes"}
+                      className={sidebarIconBtn}
+                    >
+                      <ArrowDownAZ className="h-3 w-3" />
+                    </button>
+                  </Menu.Trigger>
+                </Tooltip>
                 <Menu.Content align="end" minWidth={184}>
                   {(
                     [
@@ -852,13 +857,15 @@ export function Sidebar(p: Props) {
               </Menu>
             </div>
             {section !== "all" && (
-              <button
-                type="button"
-                onClick={() => setSection("all")}
-                className="text-[11px] text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]"
-              >
-                All
-              </button>
+              <Tooltip content="Show all notes" side="top" compact>
+                <button
+                  type="button"
+                  onClick={() => setSection("all")}
+                  className={cn(sidebarPillBtn, "text-[var(--noto-text-secondary)] hover:text-[var(--noto-text)]")}
+                >
+                  All
+                </button>
+              </Tooltip>
             )}
           </div>
         )}
