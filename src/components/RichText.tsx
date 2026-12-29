@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NoteIcon } from "@/lib/noteIcons";
+import { domainOf } from "@/lib/urls";
 import { LetterTile } from "./LinkPreview";
 import { stripNoteLinkIcons } from "@/lib/rich";
 import { renderInline } from "@/lib/blocks";
@@ -73,6 +74,7 @@ export function RichText(p: Props) {
       const href = link.getAttribute("href");
       if (!href) return;
       link.setAttribute("contenteditable", "false");
+      link.style.cursor = "pointer";
       let mount = link.querySelector<HTMLElement>("i[data-ext-link-icon]");
       if (!mount) {
         mount = document.createElement("i");
@@ -80,8 +82,11 @@ export function RichText(p: Props) {
         mount.setAttribute("contenteditable", "false");
         mount.setAttribute("aria-hidden", "true");
         mount.style.display = "inline-flex";
+        mount.style.alignItems = "center";
+        mount.style.gap = "6px";
         mount.style.verticalAlign = "-2px";
-        mount.style.marginRight = "5px";
+        mount.style.marginRight = "6px";
+        mount.style.textDecoration = "none";
         link.prepend(mount);
       }
       nextIcons.push({ mount, url: href });
@@ -113,7 +118,14 @@ export function RichText(p: Props) {
       />
       {icons.map(({ mount, icon, url }) => createPortal(
         url
-          ? <LetterTile url={url} className="size-3.5 shrink-0 rounded-sm" />
+          ? (
+            <span className="inline-flex items-center gap-1.5 no-underline">
+              <LetterTile url={url} className="size-4 shrink-0 rounded-sm" />
+              <span className="text-[13px] font-normal text-[var(--noto-text-secondary)] no-underline">
+                {domainOf(url)}
+              </span>
+            </span>
+          )
           : <NoteIcon id={icon!} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />,
         mount,
       ))}

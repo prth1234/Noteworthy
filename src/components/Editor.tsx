@@ -1945,10 +1945,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       s2?.addRange(r);
       return s2;
     };
+    if (bookmark && !isList && !(el.textContent ?? "").trim()) {
+      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
+      return;
+    }
     if (bookmark) {
       const initialLabel = domainOf(url) || url;
       ensureCaret();
-      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>\u200B`);
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="cursor-pointer underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>\u200B`);
       const selAfter = window.getSelection();
       if (selAfter) {
         const last = el.lastChild;
@@ -2133,7 +2137,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     // so text can always be typed before/after and cursor navigation never breaks.
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
-    if (bookmark) {
+    if (bookmark && !isList && !(block?.text ?? "").trim()) {
+      e.preventDefault();
+      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
+    } else if (bookmark) {
       e.preventDefault();
       const initialLabel = domainOf(url) || url;
       const mdLink = `[${initialLabel}](${url})`;
