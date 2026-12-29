@@ -10,7 +10,7 @@ import { Input } from "@openai/apps-sdk-ui/components/Input";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
-import { ArrowDownAZ, LayoutList, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock } from "lucide-react";
+import { ArrowDownAZ, LayoutList, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock, X } from "lucide-react";
 import { NOTE_ICONS, NoteIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { shortcutKeys } from "@/lib/shortcuts";
@@ -438,7 +438,7 @@ export function Sidebar(p: Props) {
             </div>
           )}
           {(p.tagDisplay ?? "avatars") === "avatars" ? (
-            <div className="px-2.5 pb-1">
+            <div className="flex items-center gap-1.5 px-2.5 pb-1">
               <AvatarGroup
                 stack="end"
                 size={24}
@@ -477,6 +477,18 @@ export function Sidebar(p: Props) {
                   );
                 })}
               </AvatarGroup>
+              {section.startsWith("tag:") && (
+                <Tooltip content="Clear tag filter" side="top" compact>
+                  <button
+                    type="button"
+                    onClick={() => setSection("all")}
+                    aria-label="Clear tag filter"
+                    className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Tooltip>
+              )}
             </div>
           ) : (
           <div className="space-y-0.5">
