@@ -25,7 +25,7 @@ import { FormatMenu } from "./FormatMenu";
 import { FindInNoteBar } from "./FindInNoteBar";
 import { isBareUrl } from "@/lib/urls";
 import { SLASH_ITEMS, filterSlash, type SlashItem } from "@/lib/slash";
-import { decorateUrlPaste, domainOf } from "@/lib/urls";
+import { decorateUrlPaste, domainOf, flipSiteTitle, unfurlUrl } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 
 export const LANGUAGES = [
@@ -1351,9 +1351,22 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   }, [focusBlock, push, title]);
 
   const moveFocus = useCallback((id: string, dir: 1 | -1) => {
-    const i = blocks.findIndex((b) => b.id === id);
-    const n = blocks[i + dir];
-    if (n) { focusBlock(n.id); return true; }
+    const start = blocks.findIndex((b) => b.id === id);
+    if (start < 0) return false;
+    for (let j = start + dir; j >= 0 && j < blocks.length; j += dir) {
+      const cand = blocks[j];
+      if (cand.type === "bookmark" || cand.type === "image" || cand.type === "divider" || cand.type === "table") {
+        continue;
+      }
+      focusBlock(cand.id, dir === -1 ? "end" : "start");
+      return true;
+    }
+    if (dir === -1 && titleRef.current) {
+      titleRef.current.focus();
+      const len = titleRef.current.value.length;
+      try { titleRef.current.setSelectionRange(len, len); } catch { /* noop */ }
+      return true;
+    }
     return false;
   }, [blocks, focusBlock]);
 
@@ -1882,10 +1895,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     }
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
-    if (bookmark && !isList) {
-      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
-      return;
-    }
     // Resolve the editable with a DOM fallback (ref maps can lag remounts),
     // then guarantee a caret inside it — paste must never silently drop.
     const el = richRefs.current.get(id) ?? document.querySelector(`[data-rich-block="${CSS.escape(id)}"]`);
@@ -1902,11 +1911,37 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       s2?.addRange(r);
       return s2;
     };
-    if (bookmark && isList) {
+    if (bookmark) {
+      const initialLabel = domainOf(url) || url;
       ensureCaret();
-      insertHtmlAtCaret(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" class="underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>`);
       patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
-      if (settings.smartUrl === "ask") setSuggestUrl({ blockId: id, url });
+      void unfurlUrl(url).then((meta) => {
+        if (!meta?.title) return;
+        const niceTitle = flipSiteTitle(meta.title, meta.site || domainOf(url), url).replace(/[\[\]]/g, "");
+        if (!niceTitle) return;
+        const liveEl = richRefs.current.get(id);
+        if (liveEl) {
+          liveEl.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
+            if (a.getAttribute("href") === url && (a.textContent === initialLabel || a.textContent === url)) {
+              a.textContent = niceTitle;
+            }
+          });
+          patchBlock(id, { text: htmlToMarkdown(liveEl.innerHTML) });
+        } else {
+          setBlocks((prev) => {
+            const next = prev.map((b) => {
+              if (b.id !== id) return b;
+              const target = `[${initialLabel}](${url})`;
+              if (!b.text.includes(target)) return b;
+              return { ...b, text: b.text.replace(target, `[${niceTitle}](${url})`) };
+            });
+            snapRef.current = { title: snapRef.current.title, blocks: next };
+            push(snapRef.current.title, next);
+            return next;
+          });
+        }
+      });
       return;
     }
     if (suggest) setSuggestUrl({ blockId: id, url });
@@ -2049,17 +2084,29 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       }
       return;
     }
-    // Bare URL: convert to bookmark — but NEVER destroy a list item.
-    // Lists keep their marker and hold the URL as link text instead.
+    // Bare URL: keep as inline bookmark link inside paragraphs, to-dos, and lists
+    // so text can always be typed before/after and cursor navigation never breaks.
     const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
-    if (bookmark && !isList) {
+    if (bookmark) {
       e.preventDefault();
-      morphBlock(id, "bookmark", { seed: { text: domainOf(url), url }, focus: "start" });
-    } else if (bookmark && isList) {
-      e.preventDefault();
-      patchBlock(id, { text: url });
-      if (settings.smartUrl === "ask") setSuggestUrl({ blockId: id, url });
+      const initialLabel = domainOf(url) || url;
+      const mdLink = `[${initialLabel}](${url})`;
+      patchBlock(id, { text: block && block.text.trim() ? `${block.text} ${mdLink}` : mdLink });
+      void unfurlUrl(url).then((meta) => {
+        if (!meta?.title) return;
+        const niceTitle = flipSiteTitle(meta.title, meta.site || domainOf(url), url).replace(/[\[\]]/g, "");
+        if (!niceTitle) return;
+        setBlocks((prev) => {
+          const next = prev.map((b) => {
+            if (b.id !== id || !b.text.includes(mdLink)) return b;
+            return { ...b, text: b.text.replace(mdLink, `[${niceTitle}](${url})`) };
+          });
+          snapRef.current = { title: snapRef.current.title, blocks: next };
+          push(snapRef.current.title, next);
+          return next;
+        });
+      });
     } else if (suggest) {
       setSuggestUrl({ blockId: id, url });
     }
@@ -2898,19 +2945,35 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             )}
             {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
             {b.type === "bookmark" && (
-              <BookmarkPill
-                block={b}
-                fallbackIcon={settings.linkIcon}
-                onPatch={(p) => patchBlock(b.id, p)}
-                onInsertAfter={locked ? undefined : () => {
-                  const next = blocks[idx + 1];
-                  if (next && next.type === "paragraph" && !next.text.trim()) {
-                    focusBlock(next.id, "start");
-                  } else {
-                    insertAfter(b.id, () => emptyBlock());
-                  }
-                }}
-              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <BookmarkPill
+                  block={b}
+                  fallbackIcon={settings.linkIcon}
+                  onPatch={(p) => patchBlock(b.id, p)}
+                  onInsertAfter={locked ? undefined : () => {
+                    const next = blocks[idx + 1];
+                    if (next && next.type === "paragraph" && !next.text.trim()) {
+                      focusBlock(next.id, "start");
+                    } else {
+                      insertAfter(b.id, () => emptyBlock());
+                    }
+                  }}
+                />
+                {!locked && (
+                  <span
+                    aria-hidden="true"
+                    className="min-h-[1.5em] min-w-[24px] flex-1 cursor-text"
+                    onClick={() => {
+                      const next = blocks[idx + 1];
+                      if (next && next.type === "paragraph" && !next.text.trim()) {
+                        focusBlock(next.id, "start");
+                      } else {
+                        insertAfter(b.id, () => emptyBlock());
+                      }
+                    }}
+                  />
+                )}
+              </div>
             )}
             {b.type === "image" && (
               b.url ? (

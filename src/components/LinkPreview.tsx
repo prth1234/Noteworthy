@@ -89,6 +89,8 @@ export function BookmarkPill({
   onInsertAfter?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [draftUrl, setDraftUrl] = useState("");
+  const [draftTitle, setDraftTitle] = useState("");
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
@@ -124,29 +126,73 @@ export function BookmarkPill({
     mainTitle.toLowerCase() !== `www.${dom.toLowerCase()}` &&
     !mainTitle.toLowerCase().startsWith(`${siteLabel.toLowerCase()} `);
 
+  const startEditing = () => {
+    setDraftUrl(url);
+    setDraftTitle(block.text || title);
+    setEditing(true);
+  };
+
+  const commitEditing = () => {
+    const nextUrl = draftUrl.trim();
+    const nextTitle = draftTitle.trim();
+    const patch: Partial<Block> = {};
+    if (nextUrl !== url) {
+      patch.url = nextUrl;
+      savedFor.current = "";
+    }
+    if (nextTitle !== (block.text || "")) {
+      patch.text = nextTitle;
+    }
+    if (Object.keys(patch).length > 0) onPatch(patch);
+    setEditing(false);
+  };
+
   if (editing) {
     return (
-      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border noto-border px-3 py-1.5">
-        <Link className="h-4 w-4 shrink-0 text-[var(--noto-text-secondary)]" />
-        <input
-          autoFocus
-          value={url}
-          onChange={(e) => onPatch({ url: e.target.value })}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Enter" || e.key === "Escape") (e.target as HTMLInputElement).blur();
-          }}
-          placeholder="https://…"
-          className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--noto-text)] outline-none"
-        />
+      <div
+        className="flex w-full max-w-[460px] flex-col gap-1.5 rounded-lg border noto-border bg-[var(--noto-elevated,transparent)] px-3 py-2"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commitEditing();
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commitEditing();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            setEditing(false);
+          }
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <Link className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+          <input
+            autoFocus
+            value={draftUrl}
+            onChange={(e) => setDraftUrl(e.target.value)}
+            placeholder="https://…"
+            aria-label="Bookmark link URL"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+          />
+        </div>
+        <div className="flex items-center gap-2 border-t noto-border pt-1.5">
+          <EditPencil className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-tertiary)]" />
+          <input
+            value={draftTitle}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            placeholder="Display name (optional)"
+            aria-label="Bookmark display name"
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--noto-text-secondary)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+          />
+        </div>
       </div>
     );
   }
 
   return (
     <div
-      className={cn("group/bm flex items-center gap-1.5 py-0", onInsertAfter && "cursor-text")}
+      className={cn("group/bm inline-flex max-w-full flex-wrap items-center gap-1.5 py-0 align-middle", onInsertAfter && "cursor-text")}
       onClick={(e) => {
         if (onInsertAfter && e.target === e.currentTarget) onInsertAfter();
       }}
@@ -177,7 +223,7 @@ export function BookmarkPill({
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/bm:opacity-100">
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={startEditing}
           aria-label="Edit link"
           title="Edit link"
           className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
@@ -201,16 +247,6 @@ export function BookmarkPill({
           {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
         </button>
       </div>
-      {onInsertAfter && (
-        <span
-          aria-hidden="true"
-          className="min-w-[20px] flex-1 self-stretch cursor-text"
-          onClick={(e) => {
-            e.stopPropagation();
-            onInsertAfter();
-          }}
-        />
-      )}
     </div>
   );
 }
