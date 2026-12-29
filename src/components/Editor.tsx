@@ -1948,7 +1948,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (bookmark) {
       const initialLabel = domainOf(url) || url;
       ensureCaret();
-      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="cursor-pointer underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>\u200B`);
+      insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="cursor-pointer underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>&nbsp;`);
       patchBlock(id, { text: htmlToMarkdown(el.innerHTML) });
       void unfurlUrl(url).then((meta) => {
         if (!meta?.title) return;
@@ -1957,13 +1957,13 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         const liveEl = richRefs.current.get(id);
         if (liveEl) {
           liveEl.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
+            if (a.getAttribute("href") !== url) return;
             const mount = a.querySelector<HTMLElement>("i[data-ext-link-icon]");
-            const labelText = (a.textContent ?? "").slice(mount?.textContent?.length ?? 0).trim();
-            if (a.getAttribute("href") === url && (labelText === initialLabel || labelText === url)) {
-              const savedMount = mount;
-              a.textContent = niceTitle;
-              if (savedMount) a.prepend(savedMount);
-            }
+            // Remove only non-mount text nodes so the portal icon stays untouched.
+            Array.from(a.childNodes).forEach((node) => {
+              if (node !== mount) node.remove();
+            });
+            a.appendChild(document.createTextNode(niceTitle));
           });
           patchBlock(id, { text: htmlToMarkdown(liveEl.innerHTML) });
         } else {

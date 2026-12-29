@@ -36,7 +36,7 @@ export function RichText(p: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const initializedFor = useRef<string | null>(null);
   const html = renderInline(p.text);
-  const [icons, setIcons] = useState<{ mount: HTMLElement; icon?: string; url?: string }[]>([]);
+  const [icons, setIcons] = useState<{ mount: HTMLElement; icon?: string; url?: string; showDomain?: boolean }[]>([]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -76,6 +76,13 @@ export function RichText(p: Props) {
       link.setAttribute("contenteditable", "false");
       link.style.cursor = "pointer";
       let mount = link.querySelector<HTMLElement>("i[data-ext-link-icon]");
+      const rawLabel = Array.from(link.childNodes)
+        .filter((n) => n !== mount)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .trim();
+      const dom = domainOf(href);
+      const showDomain = !!dom && rawLabel.toLowerCase() !== dom.toLowerCase() && rawLabel.toLowerCase() !== `www.${dom.toLowerCase()}`;
       if (!mount) {
         mount = document.createElement("i");
         mount.setAttribute("data-ext-link-icon", "");
@@ -89,7 +96,11 @@ export function RichText(p: Props) {
         mount.style.textDecoration = "none";
         link.prepend(mount);
       }
-      nextIcons.push({ mount, url: href });
+      // Guarantee a real text node after every atomic link so WKWebView can place a visible caret on the same line.
+      if (!link.nextSibling || (link.nextSibling.nodeType !== Node.TEXT_NODE)) {
+        link.after(document.createTextNode("\u00A0"));
+      }
+      nextIcons.push({ mount, url: href, showDomain });
     });
     setIcons(nextIcons);
   }, [p.blockId, html, p.resolveNoteLink]);
@@ -116,14 +127,16 @@ export function RichText(p: Props) {
         onBlur={p.onBlur}
         onClick={p.onClickLink}
       />
-      {icons.map(({ mount, icon, url }) => createPortal(
+      {icons.map(({ mount, icon, url, showDomain }) => createPortal(
         url
           ? (
             <span className="inline-flex items-center gap-1.5 no-underline">
               <LetterTile url={url} className="size-4 shrink-0 rounded-sm" />
-              <span className="text-[13px] font-normal text-[var(--noto-text-secondary)] no-underline">
-                {domainOf(url)}
-              </span>
+              {showDomain && (
+                <span className="text-[13px] font-normal text-[var(--noto-text-secondary)] no-underline">
+                  {domainOf(url)}
+                </span>
+              )}
             </span>
           )
           : <NoteIcon id={icon!} className="size-3.5 shrink-0 text-[var(--noto-text-secondary)]" />,
