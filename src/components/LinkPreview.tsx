@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowTopRightSm, Check, Copy, EditPencil, Link, Trash } from "@openai/apps-sdk-ui/components/Icon";
+import { ArrowTopRightSm, Check, Copy, EditPencil, Link, MarkerQuote, Trash } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import {
   PiArrowUpRight,
@@ -85,7 +85,7 @@ const ACTION_ICON_BTN =
   "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]";
 
 const ACTION_DANGER_BTN =
-  "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[#ef6461]";
+  "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#ef6461] transition-colors hover:bg-[rgba(239,100,97,0.12)] hover:text-[#ef6461]";
 
 /**
  * Full-width Bookmark Card block: preview image on the left (when available),
@@ -287,7 +287,7 @@ export function BookmarkCard({
               aria-label="Turn into link"
               className={ACTION_ICON_BTN}
             >
-              <Link className="h-3.5 w-3.5" />
+              <MarkerQuote className="h-3.5 w-3.5" />
             </button>
           )}
           {onDelete && (
@@ -458,7 +458,7 @@ export function MentionPopover({
               aria-label="Turn into bookmark"
               className={ACTION_ICON_BTN}
             >
-              <PiBookmarkSimple className="h-3.5 w-3.5" />
+              <MarkerQuote className="h-3.5 w-3.5" />
             </button>
           )}
           {onRemoveLink && (

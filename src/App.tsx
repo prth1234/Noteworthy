@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, Lock, RotateCcw, Unlock } from "lucide-react";
 import {
-  Check, ChevronLeft, ChevronRight, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
+  Check, ChevronLeft, ChevronRight, ClipboardCopy, ComposeEditSquare, Copy, DotsHorizontal, DownloadSimple,
   ExpandLg, ExternalLink, Grid, Heart, HeartFilled, Link, Pin, PinFilled, Plus,
   Search, SettingsCog, Sidebar as SidebarIcon, Text, Trash,
 } from "@openai/apps-sdk-ui/components/Icon";
@@ -1566,10 +1566,10 @@ export default function App() {
           })();
           setLinkMenu(null);
         };
-        const items: { label: string; shortcut?: string; icon: React.ReactNode; danger?: boolean; sepBefore?: boolean; run: () => void }[] = linkMenu.kind === "image"
+        const items: ContextMenuItem[] = linkMenu.kind === "image"
           ? [
               {
-                label: "Copy", shortcut: "C", icon: <Copy className="h-3 w-3" />,
+                label: "Copy", shortcut: "C", icon: <ClipboardCopy className="h-3 w-3" />,
                 run: () => copyImageToClipboard(linkMenu.url),
               },
               ...(/^https?:\/\//i.test(linkMenu.url) ? [
@@ -1578,15 +1578,15 @@ export default function App() {
                   run: () => void copyLinkText("Link", linkMenu.url),
                 },
               ] : []),
-              ...(canMutate && resolvedBlockId ? [
-                {
-                  label: "Duplicate", shortcut: "D", icon: <ComposeEditSquare className="h-3 w-3" />,
-                  run: () => {
-                    window.dispatchEvent(new CustomEvent("noto:duplicate-block", { detail: { blockId: resolvedBlockId } }));
-                    setLinkMenu(null);
-                  },
+              {
+                label: "Duplicate", shortcut: "D", icon: <Copy className="h-3 w-3" />,
+                disabled: !(canMutate && resolvedBlockId),
+                run: () => {
+                  if (!resolvedBlockId) return;
+                  window.dispatchEvent(new CustomEvent("noto:duplicate-block", { detail: { blockId: resolvedBlockId } }));
+                  setLinkMenu(null);
                 },
-              ] : []),
+              },
             ]
           : [
               {
@@ -1611,22 +1611,22 @@ export default function App() {
                 },
               },
             ];
-        if (canMutate && resolvedBlockId) {
-          items.push({
-            label: linkMenu.kind === "image" ? "Delete" : "Remove link",
-            shortcut: linkMenu.kind === "image" ? "⌫" : undefined,
-            icon: <Trash className="h-3 w-3" />,
-            danger: true,
-            run: () => {
-              if (linkMenu.kind === "image" || targetBlock?.type === "bookmark" || targetBlock?.type === "image") {
-                window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: resolvedBlockId } }));
-              } else {
-                window.dispatchEvent(new CustomEvent("noto:remove-inline-link", { detail: { blockId: resolvedBlockId, url: linkMenu.url } }));
-              }
-              setLinkMenu(null);
-            },
-          });
-        }
+        items.push({
+          label: linkMenu.kind === "image" ? "Delete" : "Remove link",
+          shortcut: linkMenu.kind === "image" ? "⌫" : undefined,
+          icon: <Trash className="h-3 w-3" />,
+          danger: true,
+          disabled: !(canMutate && resolvedBlockId),
+          run: () => {
+            if (!resolvedBlockId || !canMutate) return;
+            if (linkMenu.kind === "image" || targetBlock?.type === "bookmark" || targetBlock?.type === "image") {
+              window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: resolvedBlockId } }));
+            } else {
+              window.dispatchEvent(new CustomEvent("noto:remove-inline-link", { detail: { blockId: resolvedBlockId, url: linkMenu.url } }));
+            }
+            setLinkMenu(null);
+          },
+        });
         if (items.length === 0) return null;
         return (
           <LinkContextMenu
@@ -1659,6 +1659,7 @@ type ContextMenuItem = {
   shortcut?: string;
   icon: React.ReactNode;
   danger?: boolean;
+  disabled?: boolean;
   sepBefore?: boolean;
   run: () => void;
 };
@@ -1674,7 +1675,7 @@ function LinkContextMenu({ x, y, kind, items }: {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
       const target = items.find((item) => {
-        if (!item.shortcut) return false;
+        if (item.disabled || !item.shortcut) return false;
         if (item.shortcut === "⌫") return key === "backspace" || key === "delete";
         return item.shortcut.toLowerCase() === key;
       });
@@ -1704,9 +1705,14 @@ function LinkContextMenu({ x, y, kind, items }: {
           {item.sepBefore && <div className="my-[3px] h-px bg-[var(--noto-border)]" />}
           <button
             type="button"
+            disabled={item.disabled}
+            title={item.disabled ? "Unlock note to edit" : undefined}
             onClick={item.run}
             className={cn(
-              "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left leading-none transition-colors hover:bg-[var(--noto-hover)]",
+              "flex w-full items-center gap-2 rounded-[6px] px-2 py-[5px] text-left leading-none transition-colors",
+              item.disabled
+                ? "cursor-default opacity-40"
+                : "cursor-pointer hover:bg-[var(--noto-hover)]",
               item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
             )}
           >
