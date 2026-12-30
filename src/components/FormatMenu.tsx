@@ -33,7 +33,7 @@ interface Props {
 }
 
 const BTN =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[12px] leading-none font-medium text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]";
+  "flex h-6 min-w-6 items-center justify-center rounded-md px-1 text-[11.5px] font-medium text-[var(--noto-text)] transition-colors hover:bg-[var(--noto-hover)]";
 
 export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: Props) {
   const [colorsOpen, setColorsOpen] = useState(false);
@@ -52,7 +52,7 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: 
   if (onUnlock) {
     return (
       <div {...frame} aria-label="Locked text selection">
-        <button type="button" className={`${BTN} !w-auto gap-1.5 px-2`} onClick={onUnlock}>
+        <button type="button" className={`${BTN} gap-1.5 px-2`} onClick={onUnlock}>
           <Unlock aria-hidden="true" className="h-3 w-3 shrink-0" />
           Unlock to edit
         </button>
@@ -67,7 +67,7 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: 
           <Menu.Trigger>
             <button
               type="button"
-              className="flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+              className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
             >
               <span>{TYPE_LABEL[blockType] ?? "Text"}</span>
               <ChevronRight className="h-2.5 w-2.5 rotate-90 text-[var(--noto-text-secondary)]" />
@@ -97,16 +97,16 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: 
           <span className="line-through">S</span>
         </button>
         <button type="button" className={BTN} title="Inline code (⌘E)" onClick={() => onAction("code")}>
-          <Code className="h-3.5 w-3.5" />
+          <Code className="h-3 w-3" />
         </button>
         <button type="button" className={BTN} title="Make copyable" onClick={() => onAction("copy")}>
-          <Copy className="h-3.5 w-3.5" />
+          <Copy className="h-3 w-3" />
         </button>
         <button type="button" className={BTN} title="Color" onClick={() => setColorsOpen((v) => !v)}>
           <span className="underline decoration-2 underline-offset-2">A</span>
         </button>
         <button type="button" className={BTN} title="Clear formatting" onClick={() => onAction("clear")}>
-          <span className="text-[11px] text-[var(--noto-text-secondary)]">Tx</span>
+          <span className="text-[10.5px] text-[var(--noto-text-secondary)]">Tx</span>
         </button>
       </div>
 

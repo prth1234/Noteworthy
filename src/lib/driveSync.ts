@@ -43,7 +43,7 @@ export interface DriveIndexEntry {
 export interface DriveIndex {
   rev: number;
   notes: DriveIndexEntry[];
-  tags?: { id: string; name: string; icon?: string; color?: string }[];
+  tags?: { id: string; name: string; icon?: string }[];
 }
 
 export interface DriveNotePayload extends DriveIndexEntry {

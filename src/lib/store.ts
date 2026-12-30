@@ -828,7 +828,7 @@ export function useStore() {
             else mergedNotes.push(local);
           }
           const nextTags = index.tags && !syncQueueRef.current.has("__index__")
-            ? index.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot", color: t.color }))
+            ? index.tags.map((t) => ({ id: t.id, name: t.name, icon: t.icon ?? "dot" }))
             : p.tags;
           const nextActive = activeNoteAfterRefresh(p, mergedNotes);
           return {

@@ -19,8 +19,7 @@ import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUr
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon, normalizeCustomIcon } from "@/lib/noteIcons";
-import { TAG_COLORS, tagAvatarColor } from "@/lib/tags";
-import { Avatar } from "@openai/apps-sdk-ui/components/Avatar";
+import { TAG_COLORS } from "@/lib/tags";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
 import { useAppVersion } from "@/lib/appVersion";
@@ -537,7 +536,7 @@ export function SettingsDialog(p: Props) {
                               aria-pressed={active}
                               onClick={() => set({ appTitleColor: c.value })}
                               className="flex h-5 w-5 items-center justify-center rounded-full"
-                              
+                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
                             >
                               {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
                             </button>
@@ -1317,15 +1316,8 @@ export function SettingsDialog(p: Props) {
                                         Apply
                                       </Button>
                                     </div>
-
-                                  </div>
-                                </Menu.SubContent>
-                              </Menu.Sub>
-                              {p.onSetTagColor && (
-                                <Menu.Sub>
-                                  <Menu.SubTrigger>Avatar color</Menu.SubTrigger>
-                                  <Menu.SubContent minWidth={200}>
-                                      <div className="flex items-center gap-1.5 p-2">
+                                    {p.onSetTagColor && (
+                                      <div className="flex items-center gap-1.5 border-t border-[var(--noto-border)] pt-1.5">
                                         {TAG_COLORS.map((c) => {
                                           const active = (t.color ?? "") === c.value;
                                           return (
@@ -1337,16 +1329,17 @@ export function SettingsDialog(p: Props) {
                                               aria-pressed={active}
                                               onClick={() => p.onSetTagColor?.(t.id, c.value)}
                                               className="flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                                              
+                                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
                                             >
-                                              <Avatar size={20} color={tagAvatarColor(c.value)} variant="soft" name={active ? "✓" : ""} />
+                                              {active && <Check className={cn("h-2.5 w-2.5", c.checkClass)} />}
                                             </button>
                                           );
                                         })}
                                       </div>
-                                  </Menu.SubContent>
-                                </Menu.Sub>
-                              )}
+                                    )}
+                                  </div>
+                                </Menu.SubContent>
+                              </Menu.Sub>
                             </Menu.Content>
                           </Menu>
                           <Button

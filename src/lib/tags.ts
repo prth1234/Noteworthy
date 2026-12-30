@@ -5,23 +5,14 @@ import { uid } from "./utils";
 
 export const TAG_COLORS: { value: string; label: string; checkClass: string }[] = [
   { value: "", label: "Default", checkClass: "text-[var(--noto-canvas)]" },
+  { value: "#94a3b8", label: "Slate", checkClass: "text-[#111111]" },
   { value: "#60a5fa", label: "Blue", checkClass: "text-white" },
   { value: "#34d399", label: "Emerald", checkClass: "text-[#111111]" },
+  { value: "#fbbf24", label: "Amber", checkClass: "text-[#111111]" },
   { value: "#f87171", label: "Coral", checkClass: "text-white" },
   { value: "#c084fc", label: "Violet", checkClass: "text-white" },
+  { value: "#f472b6", label: "Rose", checkClass: "text-white" },
 ];
-
-/** Map saved accents to the SDK's supported semantic avatar colors. */
-export function tagAvatarColor(color?: string): "secondary" | "info" | "success" | "danger" | "discovery" | "primary" {
-  switch (color) {
-    case "#60a5fa": return "info";
-    case "#34d399": return "success";
-    case "#f87171": case "#f472b6": return "danger";
-    case "#c084fc": return "discovery";
-    case "#fbbf24": return "primary";
-    default: return "secondary";
-  }
-}
 
 export function normalizeTagName(name: string): string {
   return name.trim().replace(/\s+/g, " ").slice(0, 40);

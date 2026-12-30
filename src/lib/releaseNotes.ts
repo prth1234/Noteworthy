@@ -157,8 +157,8 @@ export function showReleaseNotes(edition: Edition) {
   dialog.querySelector(".rn-summary")!.textContent = summary;
 
   const layout = dialog.querySelector<HTMLElement>(".rn-layout")!;
-  if (entries.length <= 2) {
-    grid.classList.toggle("rn-grid-single", entries.length === 1);
+  if (entries.length === 1) {
+    grid.classList.add("rn-grid-single");
     layout.classList.add("rn-layout-single");
   }
 
@@ -184,10 +184,8 @@ export function showReleaseNotes(edition: Edition) {
       btn.setAttribute("aria-current", active ? "true" : "false");
     });
     entryEls.forEach((el, idx) => {
-      el.hidden = entries.length > 2 && activeIndex > 0 && idx !== activeIndex - 1;
+      el.classList.toggle("is-highlighted", activeIndex > 0 && idx === activeIndex - 1);
     });
-    grid.classList.toggle("rn-grid-single", entries.length === 1 || (entries.length > 2 && activeIndex > 0));
-    main.scrollTop = 0;
     moveIndicator(railButtons[activeIndex], instant);
   };
 
@@ -207,7 +205,11 @@ export function showReleaseNotes(edition: Edition) {
     btn.append(dot, text);
     btn.addEventListener("click", () => {
       setActive(targetIndex);
-
+      if (targetIndex === 0) {
+        main.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        entryEls[targetIndex - 1]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     });
     railList.append(btn);
     railButtons.push(btn);
@@ -220,6 +222,7 @@ export function showReleaseNotes(edition: Edition) {
     const row = document.createElement("li");
     row.className = "rn-entry";
     row.id = `rn-entry-${index}`;
+    row.addEventListener("click", () => setActive(index + 1));
 
     const heading = document.createElement("h3");
     heading.className = "rn-entry-title";
@@ -255,7 +258,29 @@ export function showReleaseNotes(edition: Edition) {
     createRailItem(`${railLabel} · ${title}`, index + 1, title);
   });
 
+  // Track which entry is in view while scrolling
   let rafId = 0;
+  main.addEventListener("scroll", () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      if (main.scrollTop < 48) {
+        setActive(0);
+        return;
+      }
+      const containerTop = main.getBoundingClientRect().top;
+      let closest = 0;
+      let bestDist = Infinity;
+      entryEls.forEach((el, idx) => {
+        const dist = Math.abs(el.getBoundingClientRect().top - containerTop - 48);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = idx;
+        }
+      });
+      setActive(closest + 1);
+    });
+  }, { passive: true });
+
   const backdrop = document.createElement("div");
   const nativeDialog = typeof dialog.showModal === "function";
   if (!nativeDialog) {
