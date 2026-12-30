@@ -2994,8 +2994,24 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               );
             })()}
             {b.type === "todo" && (
-              <div className="flex items-start gap-2.5">
-                <Checkbox checked={!!b.checked} disabled={locked} onCheckedChange={(c) => patchBlock(b.id, { checked: c === true })} className="mt-[3px]" />
+              <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={!!b.checked}
+                  aria-label={b.checked ? "Mark todo incomplete" : "Mark todo complete"}
+                  disabled={locked}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => patchBlock(b.id, { checked: !b.checked })}
+                  className={cn(
+                    "mt-[0.28em] flex h-[15px] w-[15px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border transition-colors disabled:cursor-default disabled:opacity-60",
+                    b.checked
+                      ? "border-[var(--noto-text)] bg-[var(--noto-text)] text-[var(--noto-bg)]"
+                      : "border-[var(--noto-border-strong)] bg-transparent hover:border-[var(--noto-text-secondary)]",
+                  )}
+                >
+                  {b.checked && <Check className="h-[10px] w-[10px]" />}
+                </button>
                 <RichText
                   blockId={b.id} text={b.text} hint={ph(b)} spellcheck={settings.spellcheck}
                   readOnly={locked}
