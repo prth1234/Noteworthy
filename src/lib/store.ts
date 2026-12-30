@@ -1437,7 +1437,15 @@ export function useStore() {
 
   const setTagColor = useCallback((id: string, color: string) => {
     const next = color.trim() || undefined;
-    patch((p) => ({ ...p, tags: p.tags.map((t) => (t.id === id ? { ...t, color: next } : t)) }));
+    patch((p) => ({ ...p, tags: p.tags.map((t) => (t.id === id ? { ...t, color: next, customColor: undefined } : t)) }));
+    markDirty(["__index__"], "index");
+  }, [patch, markDirty]);
+
+  const updateTag = useCallback((id: string, changes: Partial<Omit<Tag, "id">>) => {
+    patch((p) => ({
+      ...p,
+      tags: p.tags.map((t) => (t.id === id ? { ...t, ...changes } : t)),
+    }));
     markDirty(["__index__"], "index");
   }, [patch, markDirty]);
 
@@ -1593,7 +1601,7 @@ export function useStore() {
     query, setQuery, patch, setPersisted,
     createNote, createChildNote, updateBlocks, undoNote, duplicateNote, removeNote, restoreNote, purgeNote, emptyTrash, saveNote, flushAutoSave,
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
-    addTag, renameTag, setTagIcon, setTagColor, moveTag, deleteTag, toggleNoteTag,
+    addTag, renameTag, setTagIcon, setTagColor, updateTag, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
     auth, authLoaded, driveLoaded, syncStatus, syncError, lastSyncedAt, hydratingId, updatingNoteIds, dataDir,
     signInGoogle, signOutGoogle, syncDriveNow, chooseDataDir, resetDataDir,

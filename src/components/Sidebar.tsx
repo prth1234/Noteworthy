@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AllProductsExplore, Check, ComposeEditSquare, ConnectApps, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
-  Pin, PinFilled, Plus, Search, SettingsCog,
+  AllProductsExplore, Check, ComposeEditSquare, Copy, DotsHorizontal, ExpandLg, Heart, HeartFilled,
+  Pin, PinFilled, Plus, Search, SettingsCog, SubscriptionPlan,
   Tag as TagIcon, Trash, XCircleCrossedClose,
 } from "@openai/apps-sdk-ui/components/Icon";
-import { Avatar, AvatarGroup } from "@openai/apps-sdk-ui/components/Avatar";
+import { AvatarGroup } from "@openai/apps-sdk-ui/components/Avatar";
+import { TagAvatar, TagAvatarCustomizer } from "@/components/TagAvatar";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import { Input } from "@openai/apps-sdk-ui/components/Input";
 import { Menu } from "@openai/apps-sdk-ui/components/Menu";
@@ -70,6 +71,7 @@ interface Props {
   onRenameTag?: (id: string, name: string) => boolean;
   onSetTagIcon?: (id: string, icon: string) => void;
   onSetTagColor?: (id: string, color: string) => void;
+  onUpdateTag?: (id: string, changes: Partial<Omit<Tag, "id">>) => void;
   onDeleteTag?: (id: string) => void;
   onToggleNoteTag: (noteId: string, tagId: string) => void;
   onCheckUpdates?: () => void;
@@ -483,9 +485,6 @@ export function Sidebar(p: Props) {
                   const assignedCount = p.notes.reduce((acc, n) => acc + ((n.tags ?? []).includes(t.id) ? 1 : 0), 0);
                   const shortcut = idx < 9 ? `${isMac ? "⌃" : "Alt+"}${idx + 1}` : undefined;
                   const label = assignedCount > 0 ? `${t.name} · ${assignedCount}` : t.name;
-                  const TagGlyph = (props: { className?: string }) => (
-                    <NoteIcon id={t.icon} className={cn("h-3.5 w-3.5", props.className)} />
-                  );
                   return (
                     <Tooltip
                       key={t.id}
@@ -493,78 +492,45 @@ export function Sidebar(p: Props) {
                       side="top"
                       compact
                     >
-                      <span
-                        className="inline-flex"
-                        style={t.color ? ({ "--tag-color": t.color, "--tag-bg": active ? `color-mix(in srgb, ${t.color} 18%, var(--noto-sidebar))` : "var(--noto-sidebar)" } as React.CSSProperties) : undefined}
+                      <TagAvatar
+                        tag={t}
+                        size={24}
+                        active={active}
+                        onClick={() => setSection(active ? "all" : key)}
                         onContextMenu={(e) => {
-                          if (!p.onSetTagColor) return;
+                          if (!p.onUpdateTag && !p.onSetTagColor) return;
                           e.preventDefault();
                           e.stopPropagation();
                           setAvatarColorMenu({ id: t.id, x: e.clientX, y: e.clientY });
                         }}
-                      >
-                        <Avatar
-                          size={24}
-                          color="secondary"
-                          variant="soft"
-                          Icon={TagGlyph}
-                          onClick={() => setSection(active ? "all" : key)}
-                          className={cn(
-                            "cursor-pointer",
-                            t.color
-                              ? cn(
-                                  "!text-[var(--tag-color)] !border-[var(--tag-color)] !bg-[var(--tag-bg)]",
-                                  active ? "!border-[1.5px]" : "!border opacity-90 hover:opacity-100",
-                                )
-                              : cn(
-                                  "!bg-[var(--noto-sidebar)] !border-current",
-                                  active
-                                    ? "!border-[1.5px] !text-[var(--noto-text)]"
-                                    : "!border !text-[var(--noto-text)]/55 hover:!text-[var(--noto-text)]/85",
-                                ),
-                          )}
-                        />
-                      </span>
+                      />
                     </Tooltip>
                   );
                 })}
               </AvatarGroup>
-              {avatarColorMenu && p.onSetTagColor && (() => {
+              {avatarColorMenu && (p.onUpdateTag || p.onSetTagColor) && (() => {
                 const target = p.tags.find((t) => t.id === avatarColorMenu.id);
                 if (!target) return null;
                 return (
                   <div
                     role="menu"
-                    aria-label={`${target.name} color`}
+                    aria-label={`${target.name} style`}
                     onPointerDown={(e) => e.stopPropagation()}
-                    style={{ left: avatarColorMenu.x, top: avatarColorMenu.y }}
-                    className="fixed z-50 flex flex-col gap-1.5 rounded-xl border border-[var(--noto-border-strong)] bg-[var(--noto-elevated)] p-2 shadow-lg"
+                    style={{
+                      left: Math.min(avatarColorMenu.x, window.innerWidth - 268),
+                      top: Math.min(avatarColorMenu.y, window.innerHeight - 360),
+                    }}
+                    className="fixed z-50 rounded-xl border border-[var(--noto-border-strong)] bg-[var(--noto-elevated)] shadow-2xl"
                   >
-                    <span className="px-0.5 text-[11px] font-medium text-[var(--noto-text-secondary)] truncate max-w-[160px]">
-                      {target.name} color
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {TAG_COLORS.map((c) => {
-                        const isSelected = (target.color ?? "") === c.value;
-                        return (
-                          <button
-                            key={c.label}
-                            type="button"
-                            title={c.label}
-                            aria-label={`Tag color: ${c.label}`}
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              p.onSetTagColor?.(target.id, c.value);
-                              setAvatarColorMenu(null);
-                            }}
-                            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                            style={{ backgroundColor: c.value || "var(--noto-text)" }}
-                          >
-                            {isSelected && <Check className={cn("h-3 w-3", c.checkClass)} />}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <TagAvatarCustomizer
+                      tag={target}
+                      onUpdate={(changes) => {
+                        if (p.onUpdateTag) p.onUpdateTag(target.id, changes);
+                        else if (changes.customColor) p.onSetTagColor?.(target.id, changes.customColor);
+                        else if (changes.icon) p.onSetTagIcon?.(target.id, changes.icon);
+                      }}
+                      onDone={() => setAvatarColorMenu(null)}
+                    />
                   </div>
                 );
               })()}
@@ -617,7 +583,11 @@ export function Sidebar(p: Props) {
                   }}
                   className={cn(navBtn(active), "group cursor-pointer pr-1.5")}
                 >
-                  <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                  {(t.customColor || (t.color && t.color !== "default") || (t.avatarStyle && t.avatarStyle !== "icon")) ? (
+                    <TagAvatar tag={t} size={18} />
+                  ) : (
+                    <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                  )}
                   {isEditingTag ? (
                     <input
                       autoFocus
@@ -779,100 +749,23 @@ export function Sidebar(p: Props) {
                             </span>
                           </Menu.Item>
                         )}
-                        {p.onSetTagIcon && (
+                        {(p.onUpdateTag || p.onSetTagIcon) && (
                           <Menu.Sub>
                             <Menu.SubTrigger>
                               <span className="flex w-full items-center gap-2 text-[11.5px]">
-                                <NoteIcon id={t.icon} className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                                <span className="flex-1">Icon</span>
+                                <TagAvatar tag={t} size={16} />
+                                <span className="flex-1">Icon &amp; color</span>
                               </span>
                             </Menu.SubTrigger>
-                            <Menu.SubContent minWidth={232}>
-                              <div
-                                className="flex w-[224px] flex-col gap-1.5 p-1.5"
-                                onKeyDown={(e) => e.stopPropagation()}
-                              >
-                                <div className="grid grid-cols-5 gap-0.5">
-                                  {NOTE_ICONS.map((opt) => {
-                                    const selected = t.icon === opt.id;
-                                    return (
-                                      <button
-                                        key={opt.id}
-                                        type="button"
-                                        title={opt.label}
-                                        aria-label={opt.label}
-                                        onClick={() => {
-                                          p.onSetTagIcon?.(t.id, opt.id);
-                                          setOpenTagPickerId(null);
-                                          setTagIconInput("");
-                                        }}
-                                        className={cn(
-                                          "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
-                                          selected
-                                            ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
-                                            : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                                        )}
-                                      >
-                                        <NoteIcon id={opt.id} className="h-3.5 w-3.5" />
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <input
-                                    value={tagIconInput}
-                                    onChange={(e) => setTagIconInput(e.target.value)}
-                                    onPointerDown={(e) => e.stopPropagation()}
-                                    onKeyDown={(e) => {
-                                      e.stopPropagation();
-                                      if (e.key === "Enter" && tagIconInput.trim()) {
-                                        p.onSetTagIcon?.(t.id, normalizeCustomIcon(tagIconInput));
-                                        setOpenTagPickerId(null);
-                                        setTagIconInput("");
-                                      }
-                                    }}
-                                    placeholder="Emoji, symbol, or URL…"
-                                    aria-label="Custom tag icon"
-                                    className="h-7 min-w-0 flex-1 rounded-md bg-[var(--noto-hover)] px-2 text-[11px] text-[var(--noto-text)] outline-none ring-1 ring-transparent transition-colors placeholder:text-[11px] placeholder:text-[var(--noto-text-tertiary)] focus:ring-[var(--noto-border-strong)]"
-                                  />
-                                  <Button
-                                    color="secondary"
-                                    variant="soft"
-                                    size="xs"
-                                    pill={false}
-                                    disabled={!tagIconInput.trim()}
-                                    onClick={() => {
-                                      if (!tagIconInput.trim()) return;
-                                      p.onSetTagIcon?.(t.id, normalizeCustomIcon(tagIconInput));
-                                      setOpenTagPickerId(null);
-                                      setTagIconInput("");
-                                    }}
-                                  >
-                                    Apply
-                                  </Button>
-                                </div>
-                                {p.onSetTagColor && (
-                                  <div className="flex items-center gap-1.5 border-t border-[var(--noto-border)] pt-1.5">
-                                    {TAG_COLORS.map((c) => {
-                                      const active = (t.color ?? "") === c.value;
-                                      return (
-                                        <button
-                                          key={c.label}
-                                          type="button"
-                                          title={c.label}
-                                          aria-label={`Tag color: ${c.label}`}
-                                          aria-pressed={active}
-                                          onClick={() => p.onSetTagColor?.(t.id, c.value)}
-                                          className="flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                                          style={{ backgroundColor: c.value || "var(--noto-text)" }}
-                                        >
-                                          {active && <Check className={cn("h-2.5 w-2.5", c.checkClass)} />}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
+                            <Menu.SubContent minWidth={252}>
+                              <TagAvatarCustomizer
+                                tag={t}
+                                onUpdate={(changes) => {
+                                  if (p.onUpdateTag) p.onUpdateTag(t.id, changes);
+                                  else if (changes.icon) p.onSetTagIcon?.(t.id, changes.icon);
+                                }}
+                                onDone={() => setOpenTagPickerId(null)}
+                              />
                             </Menu.SubContent>
                           </Menu.Sub>
                         )}
@@ -1433,7 +1326,7 @@ export function Sidebar(p: Props) {
           {p.onCheckUpdates && p.updateAvailable && (
             <Tooltip content="Update available" side="top" compact>
               <Button color="secondary" variant="ghost" size="sm" uniform onClick={p.onCheckUpdates} aria-label="Update available" className="relative">
-                <ConnectApps className="h-4 w-4" />
+                <SubscriptionPlan className="h-4 w-4" />
                 <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </Button>
             </Tooltip>

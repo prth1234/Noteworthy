@@ -19,7 +19,7 @@ import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUr
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon, normalizeCustomIcon } from "@/lib/noteIcons";
-import { TAG_COLORS } from "@/lib/tags";
+import { TagAvatar, TagAvatarCustomizer } from "@/components/TagAvatar";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
 import { useAppVersion } from "@/lib/appVersion";
@@ -44,6 +44,7 @@ interface Props {
   onRenameTag: (id: string, name: string) => boolean;
   onSetTagIcon: (id: string, icon: string) => void;
   onSetTagColor?: (id: string, color: string) => void;
+  onUpdateTag?: (id: string, changes: Partial<Omit<Tag, "id">>) => void;
   onMoveTag: (id: string, dir: 1 | -1) => void;
   onDeleteTag: (id: string) => () => void;
   onToggleNoteTag?: (noteId: string, tagId: string) => void;
@@ -1119,7 +1120,7 @@ export function SettingsDialog(p: Props) {
                     <div className="divide-y divide-[var(--noto-border)]">
                       {p.tags.map((t, i) => (
                         <div key={t.id} className="flex items-center gap-2 py-1.5">
-                          <NoteIcon id={t.icon} className="h-3.5 w-3.5 shrink-0 text-[var(--noto-text-secondary)]" />
+                          <TagAvatar tag={t} size={22} />
                           <input
                             value={nameDrafts[t.id] ?? t.name}
                             onChange={(e) => setNameDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
@@ -1248,96 +1249,22 @@ export function SettingsDialog(p: Props) {
                               <Menu.Sub>
                                 <Menu.SubTrigger>
                                   <span className="flex w-full items-center gap-2 text-[11.5px]">
-                                    <NoteIcon id={t.icon} className="h-3 w-3 shrink-0 text-[var(--noto-text)]/80" />
-                                    <span className="flex-1">Icon</span>
+                                    <TagAvatar tag={t} size={16} />
+                                    <span className="flex-1">Icon &amp; color</span>
                                   </span>
                                 </Menu.SubTrigger>
-                                <Menu.SubContent minWidth={232}>
-                                  <div
-                                    className="flex w-[224px] flex-col gap-1.5 p-1.5"
-                                    onKeyDown={(e) => e.stopPropagation()}
-                                  >
-                                    <div className="flex flex-wrap gap-0.5">
-                                      {NOTE_ICONS.map((o) => (
-                                        <button
-                                          key={o.id}
-                                          type="button"
-                                          title={o.label}
-                                          onClick={() => {
-                                            p.onSetTagIcon(t.id, o.id);
-                                            setTagIconPickerId(null);
-                                            setTagIconInput("");
-                                          }}
-                                          className={cn(
-                                            "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border transition-colors",
-                                            t.icon === o.id
-                                              ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
-                                              : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                                          )}
-                                        >
-                                          <NoteIcon id={o.id} className="h-3.5 w-3.5" />
-                                        </button>
-                                      ))}
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                      <input
-                                        value={tagIconInput}
-                                        onChange={(e) => setTagIconInput(e.target.value)}
-                                        onPointerDown={(e) => e.stopPropagation()}
-                                        onKeyDown={(e) => {
-                                          e.stopPropagation();
-                                          if (e.key === "Enter" && tagIconInput.trim()) {
-                                            const raw = tagIconInput.trim();
-                                            const val = normalizeCustomIcon(raw);
-                                            p.onSetTagIcon(t.id, val);
-                                            setTagIconPickerId(null);
-                                            setTagIconInput("");
-                                          }
-                                        }}
-                                        placeholder="Emoji, symbol, or URL…"
-                                        aria-label="Custom tag icon"
-                                        className="h-7 min-w-0 flex-1 rounded-md bg-[var(--noto-hover)] px-2 text-[11px] text-[var(--noto-text)] outline-none ring-1 ring-transparent transition-colors placeholder:text-[11px] placeholder:text-[var(--noto-text-tertiary)] focus:ring-[var(--noto-border-strong)]"
-                                      />
-                                      <Button
-                                        color="secondary"
-                                        variant="soft"
-                                        size="xs"
-                                        pill={false}
-                                        disabled={!tagIconInput.trim()}
-                                        onClick={() => {
-                                          const raw = tagIconInput.trim();
-                                          if (!raw) return;
-                                          const val = normalizeCustomIcon(raw);
-                                          p.onSetTagIcon(t.id, val);
-                                          setTagIconPickerId(null);
-                                          setTagIconInput("");
-                                        }}
-                                      >
-                                        Apply
-                                      </Button>
-                                    </div>
-                                    {p.onSetTagColor && (
-                                      <div className="flex items-center gap-1.5 border-t border-[var(--noto-border)] pt-1.5">
-                                        {TAG_COLORS.map((c) => {
-                                          const active = (t.color ?? "") === c.value;
-                                          return (
-                                            <button
-                                              key={c.label}
-                                              type="button"
-                                              title={c.label}
-                                              aria-label={`Tag color: ${c.label}`}
-                                              aria-pressed={active}
-                                              onClick={() => p.onSetTagColor?.(t.id, c.value)}
-                                              className="flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
-                                            >
-                                              {active && <Check className={cn("h-2.5 w-2.5", c.checkClass)} />}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
+                                <Menu.SubContent minWidth={252}>
+                                  <TagAvatarCustomizer
+                                    tag={t}
+                                    onUpdate={(changes) => {
+                                      if (p.onUpdateTag) p.onUpdateTag(t.id, changes);
+                                      else if (changes.icon) p.onSetTagIcon(t.id, changes.icon);
+                                    }}
+                                    onDone={() => {
+                                      setTagIconPickerId(null);
+                                      setTagIconInput("");
+                                    }}
+                                  />
                                 </Menu.SubContent>
                               </Menu.Sub>
                             </Menu.Content>

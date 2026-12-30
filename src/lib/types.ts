@@ -57,14 +57,27 @@ export interface Note {
 
 export interface Folder { id: string; name: string }
 
+export type TagAvatarColor = "default" | "primary" | "secondary" | "success" | "info" | "discovery" | "danger";
+export type TagAvatarVariant = "soft" | "solid";
+export type TagAvatarStyle = "icon" | "initial" | "color";
+export type TagAvatarShape = "circle" | "rounded";
+
 /** User-created organization tag (icon or emoji + name). Order = array order. */
 export interface Tag {
   id: string;
   name: string;
   /** Registry icon id or raw custom emoji. */
   icon: string;
-  /** Optional accent color hex for avatar mode (unset = default monochrome). */
-  color?: string;
+  /** OpenAI SDK UI Avatar semantic color ("default" = quiet monochrome outline; legacy hex strings also supported). */
+  color?: TagAvatarColor | string;
+  /** OpenAI SDK UI Avatar variant ("soft" or "solid"). */
+  variant?: TagAvatarVariant;
+  /** Avatar content mode: icon (default), initial monogram, or pure color fill. */
+  avatarStyle?: TagAvatarStyle;
+  /** Avatar shape: "circle" (default) or "rounded" squircle. */
+  avatarShape?: TagAvatarShape;
+  /** Optional custom hex accent color override (e.g. "#0000FF"). */
+  customColor?: string;
 }
 
 export type FavPosition = "top" | "bottom" | "keep";
