@@ -313,6 +313,13 @@ b, strong { font-weight: 700; }
 .rich:empty::before { content: attr(data-ph); color: var(--text-3); pointer-events: none; }
 .rich code { background: var(--bg-active); border-radius: 4px; padding: 1px 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em; }
 .rich a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 2px; cursor: pointer; }
+.rich a[data-delete-armed="true"] {
+  background-color: var(--sel);
+  border-radius: var(--sel-r, 8px);
+  box-shadow: 0 0 0 2px var(--sel);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 
 .b-h1 { font-size: 1.85em; font-weight: 700; letter-spacing: -0.025em; line-height: 1.25; padding-top: 12px; }
 .b-h2 { font-size: 1.45em; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; padding-top: 10px; }

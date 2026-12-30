@@ -11,6 +11,51 @@ import { preserveEditorSelection, readEditorSelection } from "../../src/lib/edit
 import { BULLET_GLYPHS, type BulletStyle } from "../../src/lib/types";
 import { noteLinkIcon } from "./lib/noteLinkIcon";
 
+const INLINE_BOOKMARK_SELECTOR = 'a[href^="http"]:not([data-note-link])';
+
+/**
+ * If the collapsed caret sits at the end of an inline bookmark (inside the
+ * link label or immediately after it, allowing only non-breaking/zero-width
+ * spacing), return that link so Backspace can arm it for two-step deletion.
+ */
+function inlineBookmarkAtCaretEnd(el: HTMLElement): HTMLAnchorElement | null {
+  const s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !s.isCollapsed) return null;
+  const caret = s.getRangeAt(0);
+  if (!el.contains(caret.startContainer)) return null;
+  let match: HTMLAnchorElement | null = null;
+  el.querySelectorAll<HTMLAnchorElement>(INLINE_BOOKMARK_SELECTOR).forEach((link) => {
+    if (link.contains(caret.startContainer)) {
+      const tail = document.createRange();
+      try {
+        tail.setStart(caret.startContainer, caret.startOffset);
+        tail.setEnd(link, link.childNodes.length);
+      } catch {
+        return;
+      }
+      if (/^[\u00A0\u200B]*$/.test(tail.toString())) match = link;
+      return;
+    }
+    const after = document.createRange();
+    try {
+      after.setStartAfter(link);
+      after.collapse(true);
+    } catch {
+      return;
+    }
+    if (caret.compareBoundaryPoints(Range.START_TO_START, after) < 0) return;
+    const gap = document.createRange();
+    try {
+      gap.setStartAfter(link);
+      gap.setEnd(caret.startContainer, caret.startOffset);
+    } catch {
+      return;
+    }
+    if (/^[\u00A0\u200B]*$/.test(gap.toString())) match = link;
+  });
+  return match;
+}
+
 function PageIcon({ id, fallback }: { id?: string | null; fallback: string }) {
   const icon = noteLinkIcon(id, fallback);
   if (icon.image) return <img class="page-icon" src={icon.image} alt="" loading="lazy" decoding="async" />;
@@ -554,6 +599,38 @@ export function Editor({
     restore?.();
   }, [locked]);
   const dragRef = useRef<{ anchor: number; crossed: boolean } | null>(null);
+  // Inline bookmark awaiting confirmation from a second Backspace.
+  const armedLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const clearArmedLink = useCallback(() => {
+    const link = armedLinkRef.current;
+    if (link) link.removeAttribute("data-delete-armed");
+    armedLinkRef.current = null;
+  }, []);
+  const armLinkForDeletion = useCallback((link: HTMLAnchorElement) => {
+    clearArmedLink();
+    link.setAttribute("data-delete-armed", "true");
+    armedLinkRef.current = link;
+    // Normalize a caret inside the link label to sit right after the bookmark,
+    // so typing adds text after it instead of editing the link.
+    const s = window.getSelection();
+    if (s) {
+      const r = document.createRange();
+      r.setStartAfter(link);
+      r.collapse(true);
+      s.removeAllRanges();
+      s.addRange(r);
+    }
+  }, [clearArmedLink]);
+  useEffect(() => {
+    const dismiss = () => clearArmedLink();
+    document.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("blur", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("blur", dismiss);
+      clearArmedLink();
+    };
+  }, [clearArmedLink]);
 
   useEffect(() => {
     if (!autoFocusTitle) return;
@@ -714,6 +791,7 @@ export function Editor({
   }, []);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }) => {
+    clearArmedLink();
     pendingAfterComposeRef.current = false;
     const activeEl = document.activeElement as HTMLElement | null;
     if (activeEl && activeEl !== titleRef.current) activeEl.blur();
@@ -727,7 +805,7 @@ export function Editor({
     if (target && target.type !== "table" && target.type !== "bookmark" && target.type !== "image" && target.type !== "divider") {
       requestAnimationFrame(() => focusBlock(target.id, "end"));
     }
-  }, [onChange]);
+  }, [onChange, clearArmedLink]);
 
   const undoNoteEdit = useCallback(() => {
     const nid = noteIdRef.current;
@@ -804,6 +882,27 @@ export function Editor({
   const patchBlock = useCallback((id: string, p: Partial<Block>) => {
     commit(title, blocks.map((b) => (b.id === id ? { ...b, ...p } : b)));
   }, [blocks, commit, title]);
+
+  const deleteInlineBookmark = useCallback((el: HTMLDivElement, link: HTMLAnchorElement) => {
+    clearArmedLink();
+    const parent = link.parentNode;
+    if (!parent) return;
+    const index = Array.from(parent.childNodes).indexOf(link);
+    link.remove();
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      const at = parent.childNodes[Math.min(index, parent.childNodes.length)];
+      if (at && at.nodeType === Node.TEXT_NODE) range.setStart(at, 0);
+      else range.setStart(parent, Math.min(index, parent.childNodes.length));
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    // Let the rich field notify itself so its cached text stays in sync with
+    // the DOM and undo can repaint the restored bookmark.
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  }, [clearArmedLink]);
 
   const insertAfter = useCallback((id: string, make: () => Block) => {
     const nb = make();
@@ -1032,6 +1131,7 @@ export function Editor({
   };
 
   const handlePaste = (id: string, e: ClipboardEvent) => {
+    clearArmedLink();
     const dt = e.clipboardData;
     if (!dt) return;
     // Direct image paste (screenshots / copied images)
@@ -1311,6 +1411,7 @@ export function Editor({
         const isSel = !!blockRange && idx >= blockRange.s && idx <= blockRange.e;
         const selCls = isSel ? `selected ${idx === blockRange.s ? "sel-first" : ""} ${idx === blockRange.e ? "sel-last" : ""}` : "";
         const handleInput = () => {
+          clearArmedLink();
           const el = richRefs.current.get(b.id);
           if (!el) return;
           const md = htmlToInline(el.innerHTML);
@@ -1335,6 +1436,19 @@ export function Editor({
         };
 
         const handleKey = (e: KeyboardEvent) => {
+          const mod = e.metaKey || e.ctrlKey;
+          const plainBackspace = e.key === "Backspace" && !mod && !e.altKey;
+          if (armedLinkRef.current) {
+            const armed = armedLinkRef.current;
+            const host = richRefs.current.get(b.id);
+            const stillAtLink = !!host && armed.isConnected && host.contains(armed) && inlineBookmarkAtCaretEnd(host) === armed;
+            if (plainBackspace && host && stillAtLink) {
+              e.preventDefault();
+              deleteInlineBookmark(host, armed);
+              return;
+            }
+            if (!["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) clearArmedLink();
+          }
           if (slash?.id === b.id) {
             if (e.key === "ArrowDown") { e.preventDefault(); setSlash((s) => s ? { ...s, idx: Math.min(slashItems.length - 1, s.idx + 1) } : null); return; }
             if (e.key === "ArrowUp") { e.preventDefault(); setSlash((s) => s ? { ...s, idx: Math.max(0, s.idx - 1) } : null); return; }
@@ -1358,7 +1472,6 @@ export function Editor({
             }
             if (e.key === "Escape") { e.preventDefault(); setLinkPick(null); return; }
           }
-          const mod = e.metaKey || e.ctrlKey;
           if (mod && e.altKey && e.code === "KeyT") { e.preventDefault(); patchBlock(b.id, { type: "todo", checked: b.checked ?? false }); focusBlock(b.id, "end"); return; }
           if (mod && e.key === "Enter" && b.type === "todo") { e.preventDefault(); patchBlock(b.id, { checked: !b.checked }); return; }
           if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); execFmt("bold"); return; }
@@ -1391,6 +1504,14 @@ export function Editor({
             }));
           } else if (e.key === "Backspace") {
             const el = richRefs.current.get(b.id);
+            if (el && !mod && !e.altKey) {
+              const link = inlineBookmarkAtCaretEnd(el);
+              if (link) {
+                e.preventDefault();
+                armLinkForDeletion(link);
+                return;
+              }
+            }
             const cur = el ? htmlToInline(el.innerHTML) : b.text;
             if (cur === "") {
               e.preventDefault();
