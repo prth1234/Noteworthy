@@ -1565,13 +1565,12 @@ export function SettingsDialog(p: Props) {
                     }
                   >
                     {p.updater.status === "available" ? (
-                      <div key="available" className="noto-update-stage">
+                      <div key="available" className="inline-flex items-center justify-end">
                         <Button
                           color="primary"
                           variant="solid"
                           size="xs"
                           pill={false}
-                          className="transition-all duration-200 ease-out active:scale-[0.97]"
                           onClick={() => { void p.updater?.installNow(); }}
                         >
                           Install v{p.updater.version} & relaunch
@@ -1585,7 +1584,7 @@ export function SettingsDialog(p: Props) {
                         showPercent
                       />
                     ) : (
-                      <div key="check" className="noto-update-stage gap-2">
+                      <div key="check" className="inline-flex items-center justify-end gap-2">
                         {p.updater.status === "checking" && (
                           <Loader className="h-3.5 w-3.5 animate-spin text-[var(--noto-text-secondary)]" />
                         )}
@@ -1594,7 +1593,6 @@ export function SettingsDialog(p: Props) {
                           variant="soft"
                           size="xs"
                           pill={false}
-                          className="transition-all duration-200 ease-out active:scale-[0.97]"
                           disabled={p.updater.status === "checking"}
                           onClick={() => { void p.updater?.checkNow(false); }}
                         >
