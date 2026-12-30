@@ -77,6 +77,41 @@ function caretTextOffset(el: HTMLElement): number | null {
   return r.toString().length;
 }
 
+const INLINE_BOOKMARK_SELECTOR = 'a[href^="http"]:not([data-note-link])';
+
+/**
+ * If the collapsed caret sits immediately after an atomic inline bookmark
+ * (allowing only the non-breaking placeholder text RichText inserts after
+ * links), return that link so Backspace can arm it for two-step deletion.
+ */
+function inlineBookmarkBeforeCaret(el: HTMLElement): HTMLAnchorElement | null {
+  const s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !s.isCollapsed) return null;
+  const caret = s.getRangeAt(0);
+  if (!el.contains(caret.startContainer)) return null;
+  let match: HTMLAnchorElement | null = null;
+  el.querySelectorAll<HTMLAnchorElement>(INLINE_BOOKMARK_SELECTOR).forEach((link) => {
+    if (link.contains(caret.startContainer)) return;
+    const after = document.createRange();
+    try {
+      after.setStartAfter(link);
+      after.collapse(true);
+    } catch {
+      return;
+    }
+    if (caret.compareBoundaryPoints(Range.START_TO_START, after) < 0) return;
+    const gap = document.createRange();
+    try {
+      gap.setStartAfter(link);
+      gap.setEnd(caret.startContainer, caret.startOffset);
+    } catch {
+      return;
+    }
+    if (/^[\u00A0\u200B]*$/.test(gap.toString())) match = link;
+  });
+  return match;
+}
+
 function insertHtmlAtCaret(html: string) {
   const s = window.getSelection();
   if (!s || s.rangeCount === 0) return;
@@ -934,6 +969,28 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   // Consumes the keystroke already in flight when a / pick is confirmed,
   // so it can't ALSO trigger block creation via a stale handler closure.
   const slashGuard = useRef(false);
+  // Inline bookmark awaiting confirmation from a second Backspace.
+  const armedLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const clearArmedLink = useCallback(() => {
+    const link = armedLinkRef.current;
+    if (link) link.removeAttribute("data-delete-armed");
+    armedLinkRef.current = null;
+  }, []);
+  const armLinkForDeletion = useCallback((link: HTMLAnchorElement) => {
+    clearArmedLink();
+    link.setAttribute("data-delete-armed", "true");
+    armedLinkRef.current = link;
+  }, [clearArmedLink]);
+  useEffect(() => {
+    const dismiss = () => clearArmedLink();
+    document.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("blur", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("blur", dismiss);
+      clearArmedLink();
+    };
+  }, [clearArmedLink]);
 
   type FindMatch =
     | { kind: "text"; blockId: string; start: number; end: number }
@@ -1081,9 +1138,10 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     setBlockMenuFor(null);
     setFocusedId(null);
     setSel(null);
+    clearArmedLink();
     refs.current.clear();
     richRefs.current.clear();
-  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [note.id, clearArmedLink]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!autoFocusTitle) return;
@@ -1253,6 +1311,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   }, [locked, push, recordHistory]);
 
   const applySnapshot = useCallback((snap: { title: string; blocks: Block[] }, activeBlockId: string | null) => {
+    clearArmedLink();
     if (pushTimer.current) {
       clearTimeout(pushTimer.current);
       pushTimer.current = null;
@@ -1272,7 +1331,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (target && target.type !== "table" && target.type !== "bookmark" && target.type !== "image" && target.type !== "divider") {
       requestAnimationFrame(() => focusBlock(target.id, "end"));
     }
-  }, [onChange]);
+  }, [onChange, clearArmedLink]);
 
   const undoNoteEdit = useCallback(() => {
     const nid = noteIdRef.current;
@@ -1665,6 +1724,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const handleRichInput = useCallback((id: string) => {
     const el = richRefs.current.get(id);
     if (!el) return;
+    clearArmedLink();
     if ((el.textContent ?? "") === "") el.innerHTML = "";
     autoLinkAtCaret(el);
     const md = htmlToMarkdown(el.innerHTML);
@@ -1683,7 +1743,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       setLinkPicker(null);
     }
     patchBlock(id, { text: md });
-  }, [patchBlock, slash, linkPicker]);
+  }, [clearArmedLink, patchBlock, slash, linkPicker]);
 
   const insertNoteLink = useCallback((blockId: string, target: { id: string; title: string }, flushNow = false) => {
     const cur = snapRef.current.blocks.find((b) => b.id === blockId);
@@ -1721,11 +1781,48 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     if (noteId) onOpenNote?.(noteId);
   }, [onOpenNote]);
 
+  const deleteInlineBookmark = useCallback((blockId: string, el: HTMLDivElement, link: HTMLAnchorElement) => {
+    clearArmedLink();
+    const parent = link.parentNode;
+    if (!parent) return;
+    const index = Array.from(parent.childNodes).indexOf(link);
+    const next = link.nextSibling;
+    link.remove();
+    // Drop the non-breaking placeholder RichText inserts after links.
+    if (next && next.nodeType === Node.TEXT_NODE) {
+      const text = next.textContent ?? "";
+      if (text.startsWith("\u00A0")) next.textContent = text.slice(1);
+    }
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      const at = parent.childNodes[Math.min(index, parent.childNodes.length)];
+      if (at && at.nodeType === Node.TEXT_NODE) range.setStart(at, 0);
+      else range.setStart(parent, Math.min(index, parent.childNodes.length));
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    patchBlock(blockId, { text: htmlToMarkdown(el.innerHTML) });
+  }, [clearArmedLink, patchBlock]);
+
   const handleRichKey = useCallback((id: string, e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = richRefs.current.get(id);
     if (!el) return;
     const block = blocks.find((b) => b.id === id);
     if (!block) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const plainBackspace = e.key === "Backspace" && !mod && !e.altKey;
+    if (armedLinkRef.current) {
+      const armed = armedLinkRef.current;
+      const stillAtLink = armed.isConnected && el.contains(armed) && inlineBookmarkBeforeCaret(el) === armed;
+      if (plainBackspace && stillAtLink) {
+        e.preventDefault();
+        deleteInlineBookmark(id, el, armed);
+        return;
+      }
+      if (!["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) clearArmedLink();
+    }
     if (slashGuard.current) {
       slashGuard.current = false;
       e.preventDefault();
@@ -1739,7 +1836,6 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       setSel(null);
       return;
     }
-    const mod = e.metaKey || e.ctrlKey;
     if (blockSel) return;
     // ⌘A selects across all blocks of the page.
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
@@ -1829,6 +1925,14 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         patchBlock(id, { text: "" });
         return;
       }
+      if (!mod && !e.altKey) {
+        const link = inlineBookmarkBeforeCaret(el);
+        if (link) {
+          e.preventDefault();
+          armLinkForDeletion(link);
+          return;
+        }
+      }
       const off = caretTextOffset(el);
       const len = el.textContent?.length ?? 0;
       if (off === 0) {
@@ -1906,7 +2010,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       e.preventDefault();
       patchBlock(id, { checked: !block.checked });
     }
-  }, [applyInline, blocks, blockSel, commit, deleteBlock, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, setSelectAll, slash, title, turnInto]);
+  }, [applyInline, armLinkForDeletion, blocks, blockSel, clearArmedLink, commit, deleteBlock, deleteInlineBookmark, focusBlock, insertAfter, morphBlock, moveFocus, patchBlock, richLink, sel, setSelectAll, slash, title, turnInto]);
 
   const handleRichPaste = useCallback((id: string, e: React.ClipboardEvent<HTMLDivElement>) => {
     const dt = e.clipboardData;

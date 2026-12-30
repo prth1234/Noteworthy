@@ -120,6 +120,14 @@
     background: var(--noto-selection);
   }
 
+  [data-rich-block] a[data-delete-armed="true"] {
+    background-color: var(--noto-selection);
+    border-radius: var(--noto-selection-radius, 8px);
+    box-shadow: 0 0 0 2px var(--noto-selection);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
   ::highlight(noto-find) {
     background-color: rgba(255, 227, 46, 0.28);
     color: inherit;
