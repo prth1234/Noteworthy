@@ -19,6 +19,7 @@ import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUr
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon, normalizeCustomIcon } from "@/lib/noteIcons";
+import { TAG_COLORS } from "@/lib/tags";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
 import { useAppVersion } from "@/lib/appVersion";
@@ -42,6 +43,7 @@ interface Props {
   onAddTag: (name: string) => string | null;
   onRenameTag: (id: string, name: string) => boolean;
   onSetTagIcon: (id: string, icon: string) => void;
+  onSetTagColor?: (id: string, color: string) => void;
   onMoveTag: (id: string, dir: 1 | -1) => void;
   onDeleteTag: (id: string) => () => void;
   onToggleNoteTag?: (noteId: string, tagId: string) => void;
@@ -829,7 +831,7 @@ export function SettingsDialog(p: Props) {
                       <NoteIcon id={s.noteIcon} className="h-3.5 w-3.5" />
                     </span>
                     <div className="flex-1">
-                      <Input
+                      <input
                         value={customIconInput}
                         onChange={(e) => setCustomIconInput(e.target.value)}
                         onKeyDown={(e) => {
@@ -841,7 +843,8 @@ export function SettingsDialog(p: Props) {
                           }
                         }}
                         placeholder="Custom emoji, symbol (✦, ⌘), or image URL…"
-                        size="sm"
+                        aria-label="Custom default note icon"
+                        className="h-7 w-full min-w-0 rounded-md bg-[var(--noto-hover)] px-2.5 text-[11.5px] text-[var(--noto-text)] outline-none ring-1 ring-transparent transition-colors placeholder:text-[11.5px] placeholder:text-[var(--noto-text-tertiary)] focus:ring-[var(--noto-border-strong)]"
                       />
                     </div>
                     <Button
@@ -987,7 +990,7 @@ export function SettingsDialog(p: Props) {
                       }}
                       placeholder="Emoji…"
                       aria-label="Custom bullet emoji"
-                      className="ml-1 h-7 w-20 rounded-full bg-[var(--noto-hover)] px-2.5 text-center text-[12px] text-[var(--noto-text)] outline-none placeholder:text-[var(--noto-text-tertiary)]"
+                      className="ml-1 h-7 w-20 rounded-full bg-[var(--noto-hover)] px-2.5 text-center text-[11px] text-[var(--noto-text)] outline-none placeholder:text-[11px] placeholder:text-[var(--noto-text-tertiary)]"
                     />
                     {customBulletInput.trim() && (
                       <Button
@@ -1231,9 +1234,9 @@ export function SettingsDialog(p: Props) {
                                     <span className="flex-1">Icon</span>
                                   </span>
                                 </Menu.SubTrigger>
-                                <Menu.SubContent minWidth={216}>
+                                <Menu.SubContent minWidth={232}>
                                   <div
-                                    className="flex w-[208px] flex-col gap-1.5 p-1.5"
+                                    className="flex w-[224px] flex-col gap-1.5 p-1.5"
                                     onKeyDown={(e) => e.stopPropagation()}
                                   >
                                     <div className="flex flex-wrap gap-0.5">
@@ -1259,31 +1262,28 @@ export function SettingsDialog(p: Props) {
                                       ))}
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                      <div className="flex-1">
-                                        <Input
-                                          size="sm"
-                                          variant="soft"
-                                          value={tagIconInput}
-                                          onChange={(e) => setTagIconInput(e.target.value)}
-                                          onPointerDown={(e) => e.stopPropagation()}
-                                          onKeyDown={(e) => {
-                                            e.stopPropagation();
-                                            if (e.key === "Enter" && tagIconInput.trim()) {
-                                              const raw = tagIconInput.trim();
-                                              const val = normalizeCustomIcon(raw);
-                                              p.onSetTagIcon(t.id, val);
-                                              setTagIconPickerId(null);
-                                              setTagIconInput("");
-                                            }
-                                          }}
-                                          placeholder="Emoji, symbol, or URL…"
-                                          aria-label="Custom tag icon"
-                                        />
-                                      </div>
+                                      <input
+                                        value={tagIconInput}
+                                        onChange={(e) => setTagIconInput(e.target.value)}
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onKeyDown={(e) => {
+                                          e.stopPropagation();
+                                          if (e.key === "Enter" && tagIconInput.trim()) {
+                                            const raw = tagIconInput.trim();
+                                            const val = normalizeCustomIcon(raw);
+                                            p.onSetTagIcon(t.id, val);
+                                            setTagIconPickerId(null);
+                                            setTagIconInput("");
+                                          }
+                                        }}
+                                        placeholder="Emoji, symbol, or URL…"
+                                        aria-label="Custom tag icon"
+                                        className="h-7 min-w-0 flex-1 rounded-md bg-[var(--noto-hover)] px-2 text-[11px] text-[var(--noto-text)] outline-none ring-1 ring-transparent transition-colors placeholder:text-[11px] placeholder:text-[var(--noto-text-tertiary)] focus:ring-[var(--noto-border-strong)]"
+                                      />
                                       <Button
                                         color="secondary"
                                         variant="soft"
-                                        size="sm"
+                                        size="xs"
                                         pill={false}
                                         disabled={!tagIconInput.trim()}
                                         onClick={() => {
@@ -1298,6 +1298,27 @@ export function SettingsDialog(p: Props) {
                                         Apply
                                       </Button>
                                     </div>
+                                    {p.onSetTagColor && (
+                                      <div className="flex items-center gap-1.5 border-t border-[var(--noto-border)] pt-1.5">
+                                        {TAG_COLORS.map((c) => {
+                                          const active = (t.color ?? "") === c.value;
+                                          return (
+                                            <button
+                                              key={c.label}
+                                              type="button"
+                                              title={c.label}
+                                              aria-label={`Tag color: ${c.label}`}
+                                              aria-pressed={active}
+                                              onClick={() => p.onSetTagColor?.(t.id, c.value)}
+                                              className="flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
+                                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
+                                            >
+                                              {active && <Check className={cn("h-2.5 w-2.5", c.checkClass)} />}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
                                 </Menu.SubContent>
                               </Menu.Sub>

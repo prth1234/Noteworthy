@@ -217,17 +217,17 @@ html.quick[data-theme="dark"] .noto-search-translucent {
 }
 
 .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 14%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
-  backdrop-filter: blur(28px) saturate(180%) brightness(1.04);
-  box-shadow: inset -1px 0 0 rgb(0 0 0 / 6%);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 22%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(160%) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(160%) brightness(1.04);
+  box-shadow: inset -1px 0 0 rgb(0 0 0 / 7%);
 }
 
 [data-theme="dark"] .noto-sidebar-translucent {
-  background-color: color-mix(in srgb, var(--noto-sidebar) 8%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(85%);
-  backdrop-filter: blur(24px) saturate(85%);
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / 6%);
+  background-color: color-mix(in srgb, var(--noto-sidebar) 18%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 8%);
 }
 
 @layer components {

@@ -73,14 +73,21 @@ export function RichText(p: Props) {
     el.querySelectorAll<HTMLAnchorElement>('a[href^="http"]:not([data-note-link])').forEach((link) => {
       const href = link.getAttribute("href");
       if (!href) return;
-      link.setAttribute("contenteditable", "false");
-      link.style.cursor = "pointer";
       let mount = link.querySelector<HTMLElement>("i[data-ext-link-icon]");
       const rawLabel = Array.from(link.childNodes)
         .filter((n) => n !== mount)
         .map((n) => n.textContent ?? "")
         .join("")
         .trim();
+      const isPlainUrl = !rawLabel || rawLabel === href || /^https?:\/\/\S+$/i.test(rawLabel);
+      if (isPlainUrl) {
+        mount?.remove();
+        link.removeAttribute("contenteditable");
+        link.style.cursor = "pointer";
+        return;
+      }
+      link.setAttribute("contenteditable", "false");
+      link.style.cursor = "pointer";
       const dom = domainOf(href);
       const showDomain = !!dom && rawLabel.toLowerCase() !== dom.toLowerCase() && rawLabel.toLowerCase() !== `www.${dom.toLowerCase()}`;
       if (!mount) {

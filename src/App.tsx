@@ -1048,6 +1048,7 @@ export default function App() {
             newTagSeq={newTagSeq}
             onRenameTag={store.renameTag}
             onSetTagIcon={store.setTagIcon}
+            onSetTagColor={store.setTagColor}
             onDeleteTag={(id) => {
               const name = store.tags.find((t) => t.id === id)?.name ?? "tag";
               const undo = store.deleteTag(id);
@@ -1489,6 +1490,7 @@ export default function App() {
           onAddTag={store.addTag}
           onRenameTag={store.renameTag}
           onSetTagIcon={store.setTagIcon}
+          onSetTagColor={store.setTagColor}
           onMoveTag={store.moveTag}
           onDeleteTag={(id) => {
             const undo = store.deleteTag(id);

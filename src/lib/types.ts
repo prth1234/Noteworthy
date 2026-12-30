@@ -63,6 +63,8 @@ export interface Tag {
   name: string;
   /** Registry icon id or raw custom emoji. */
   icon: string;
+  /** Optional accent color hex for avatar mode (unset = default monochrome). */
+  color?: string;
 }
 
 export type FavPosition = "top" | "bottom" | "keep";

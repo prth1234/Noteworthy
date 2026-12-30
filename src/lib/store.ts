@@ -1435,6 +1435,12 @@ export function useStore() {
     markDirty(["__index__"], "index");
   }, [patch, markDirty]);
 
+  const setTagColor = useCallback((id: string, color: string) => {
+    const next = color.trim() || undefined;
+    patch((p) => ({ ...p, tags: p.tags.map((t) => (t.id === id ? { ...t, color: next } : t)) }));
+    markDirty(["__index__"], "index");
+  }, [patch, markDirty]);
+
   const moveTag = useCallback((id: string, dir: 1 | -1) => {
     patch((p) => {
       const i = p.tags.findIndex((t) => t.id === id);
@@ -1587,7 +1593,7 @@ export function useStore() {
     query, setQuery, patch, setPersisted,
     createNote, createChildNote, updateBlocks, undoNote, duplicateNote, removeNote, restoreNote, purgeNote, emptyTrash, saveNote, flushAutoSave,
     toggleFavorite, togglePin, toggleLock, setNoteIcon, setNoteWide, setSettings,
-    addTag, renameTag, setTagIcon, moveTag, deleteTag, toggleNoteTag,
+    addTag, renameTag, setTagIcon, setTagColor, moveTag, deleteTag, toggleNoteTag,
     refreshNotes, refreshSeq,
     auth, authLoaded, driveLoaded, syncStatus, syncError, lastSyncedAt, hydratingId, updatingNoteIds, dataDir,
     signInGoogle, signOutGoogle, syncDriveNow, chooseDataDir, resetDataDir,

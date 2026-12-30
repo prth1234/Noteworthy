@@ -3,6 +3,17 @@ import { uid } from "./utils";
 
 /** Pure tag helpers — UI-agnostic, fully unit-tested. */
 
+export const TAG_COLORS: { value: string; label: string; checkClass: string }[] = [
+  { value: "", label: "Default", checkClass: "text-[var(--noto-canvas)]" },
+  { value: "#94a3b8", label: "Slate", checkClass: "text-[#111111]" },
+  { value: "#60a5fa", label: "Blue", checkClass: "text-white" },
+  { value: "#34d399", label: "Emerald", checkClass: "text-[#111111]" },
+  { value: "#fbbf24", label: "Amber", checkClass: "text-[#111111]" },
+  { value: "#f87171", label: "Coral", checkClass: "text-white" },
+  { value: "#c084fc", label: "Violet", checkClass: "text-white" },
+  { value: "#f472b6", label: "Rose", checkClass: "text-white" },
+];
+
 export function normalizeTagName(name: string): string {
   return name.trim().replace(/\s+/g, " ").slice(0, 40);
 }

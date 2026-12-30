@@ -22,7 +22,7 @@
         "hiddenTitle": true,
         "transparent": true,
         "windowEffects": {
-          "effects": ["sidebar"],
+          "effects": ["hudWindow"],
           "state": "active"
         }
       },

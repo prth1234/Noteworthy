@@ -3259,7 +3259,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   const label = domainOf(u) || u;
                   const md = `[${label}](${u})`;
                   const curText = b.text;
-                  const nextText = curText.includes(u) ? curText.replace(u, md) : (curText.trim() ? `${curText} ${md}` : md);
+                  const fullLink = `[${u}](${u})`;
+                  const nextText = curText.includes(fullLink)
+                    ? curText.replace(fullLink, md)
+                    : curText.includes(u)
+                      ? curText.replace(u, md)
+                      : (curText.trim() ? `${curText} ${md}` : md);
                   patchBlock(b.id, { text: nextText });
                   const el = richRefs.current.get(b.id);
                   if (el) el.innerHTML = renderInline(nextText);
@@ -3267,7 +3272,29 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                     if (!meta?.title) return;
                     const nice = flipSiteTitle(meta.title, meta.site || label, u).replace(/[\[\]]/g, "");
                     if (!nice) return;
-                    patchBlock(b.id, { text: nextText.replace(md, `[${nice}](${u})`) });
+                    const liveEl = richRefs.current.get(b.id);
+                    if (liveEl) {
+                      liveEl.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => {
+                        if (a.getAttribute("href") !== u) return;
+                        const mount = a.querySelector<HTMLElement>("i[data-ext-link-icon]");
+                        Array.from(a.childNodes).forEach((node) => {
+                          if (node !== mount) node.remove();
+                        });
+                        a.appendChild(document.createTextNode(nice));
+                      });
+                      patchBlock(b.id, { text: htmlToMarkdown(liveEl.innerHTML) });
+                    } else {
+                      setBlocks((prev) => {
+                        const updated = prev.map((blk) => {
+                          if (blk.id !== b.id) return blk;
+                          if (!blk.text.includes(md)) return blk;
+                          return { ...blk, text: blk.text.replace(md, `[${nice}](${u})`) };
+                        });
+                        snapRef.current = { title: snapRef.current.title, blocks: updated };
+                        push(snapRef.current.title, updated);
+                        return updated;
+                      });
+                    }
                   });
                   setSuggestUrl(null);
                 }}>
