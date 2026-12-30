@@ -502,7 +502,7 @@ export function Sidebar(p: Props) {
                     aria-label="Clear tag filter"
                     className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                   >
-                    <X className="h-3 w-3" />
+                    <XCircleCrossedClose className="h-3.5 w-3.5" />
                   </button>
                 </Tooltip>
               )}
