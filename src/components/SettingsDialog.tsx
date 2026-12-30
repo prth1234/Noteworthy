@@ -18,7 +18,7 @@ import type { UpdaterState } from "@/lib/updater";
 import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUrlMode, type Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
-import { NOTE_ICONS, NoteIcon } from "@/lib/noteIcons";
+import { NOTE_ICONS, NoteIcon, normalizeCustomIcon } from "@/lib/noteIcons";
 import { LINK_ICONS, LinkFallbackIcon } from "./LinkPreview";
 import { desktopShortcutIds, SHORTCUTS, shortcutKeys } from "@/lib/shortcuts";
 import { useAppVersion } from "@/lib/appVersion";
@@ -835,9 +835,7 @@ export function SettingsDialog(p: Props) {
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && customIconInput.trim()) {
                             const raw = customIconInput.trim();
-                            const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
-                              ? raw
-                              : `custom:${raw.slice(0, 3)}`;
+                            const val = normalizeCustomIcon(raw);
                             set({ noteIcon: val });
                             setCustomIconInput("");
                           }
@@ -855,9 +853,7 @@ export function SettingsDialog(p: Props) {
                       onClick={() => {
                         const raw = customIconInput.trim();
                         if (!raw) return;
-                        const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
-                          ? raw
-                          : `custom:${raw.slice(0, 3)}`;
+                        const val = normalizeCustomIcon(raw);
                         set({ noteIcon: val });
                         setCustomIconInput("");
                       }}
@@ -1274,9 +1270,7 @@ export function SettingsDialog(p: Props) {
                                             e.stopPropagation();
                                             if (e.key === "Enter" && tagIconInput.trim()) {
                                               const raw = tagIconInput.trim();
-                                              const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
-                                                ? raw
-                                                : `custom:${raw.slice(0, 3)}`;
+                                              const val = normalizeCustomIcon(raw);
                                               p.onSetTagIcon(t.id, val);
                                               setTagIconPickerId(null);
                                               setTagIconInput("");
@@ -1295,9 +1289,7 @@ export function SettingsDialog(p: Props) {
                                         onClick={() => {
                                           const raw = tagIconInput.trim();
                                           if (!raw) return;
-                                          const val = /^https?:\/\/|^data:image\//i.test(raw) || /\p{Extended_Pictographic}/u.test(raw)
-                                            ? raw
-                                            : `custom:${raw.slice(0, 3)}`;
+                                          const val = normalizeCustomIcon(raw);
                                           p.onSetTagIcon(t.id, val);
                                           setTagIconPickerId(null);
                                           setTagIconInput("");

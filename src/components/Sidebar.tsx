@@ -11,7 +11,7 @@ import { Menu } from "@openai/apps-sdk-ui/components/Menu";
 import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { ArrowDownAZ, LayoutList, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock, X } from "lucide-react";
-import { NOTE_ICONS, NoteIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
+import { NOTE_ICONS, NoteIcon, normalizeCustomIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
 import { applyClusters } from "@/lib/tags";
 import { shortcutKeys } from "@/lib/shortcuts";
 import { TRASH_TTL_MS } from "@/lib/store";
@@ -108,7 +108,9 @@ export function Sidebar(p: Props) {
   const [modHeld, setModHeld] = useState(false);
   const [ctrlHeld, setCtrlHeld] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [noteIconInput, setNoteIconInput] = useState("");
   const [openTagPickerId, setOpenTagPickerId] = useState<string | null>(null);
+  const [tagIconInput, setTagIconInput] = useState("");
   const [tagNoteQuery, setTagNoteQuery] = useState("");
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editingTagName, setEditingTagName] = useState("");
@@ -495,7 +497,7 @@ export function Sidebar(p: Props) {
                 })}
               </AvatarGroup>
               {section.startsWith("tag:") && (
-                <Tooltip content="Clear tag filter" side="top" compact>
+                <Tooltip content={tip("Clear tag filter", isMac ? "⌃~" : "Alt+~")} side="top" compact>
                   <button
                     type="button"
                     onClick={() => setSection("all")}
@@ -587,10 +589,14 @@ export function Sidebar(p: Props) {
                   >
                     <Menu
                       forceOpen={pickerOpen}
-                      onOpen={() => setOpenTagPickerId(t.id)}
+                      onOpen={() => {
+                        setOpenTagPickerId(t.id);
+                        setTagIconInput("");
+                      }}
                       onClose={() => {
                         setOpenTagPickerId((cur) => (cur === t.id ? null : cur));
                         setTagNoteQuery("");
+                        setTagIconInput("");
                       }}
                     >
                       <Menu.Trigger>
@@ -709,31 +715,73 @@ export function Sidebar(p: Props) {
                                 <span className="flex-1">Icon</span>
                               </span>
                             </Menu.SubTrigger>
-                            <Menu.SubContent minWidth={136}>
-                              <div className="grid grid-cols-5 gap-0.5 p-0.5">
-                                {NOTE_ICONS.map((opt) => {
-                                  const selected = t.icon === opt.id;
-                                  return (
-                                    <button
-                                      key={opt.id}
-                                      type="button"
-                                      title={opt.label}
-                                      aria-label={opt.label}
-                                      onClick={() => {
-                                        p.onSetTagIcon?.(t.id, opt.id);
-                                        setOpenTagPickerId(null);
+                            <Menu.SubContent minWidth={216}>
+                              <div
+                                className="flex w-[208px] flex-col gap-1.5 p-1.5"
+                                onKeyDown={(e) => e.stopPropagation()}
+                              >
+                                <div className="grid grid-cols-5 gap-0.5">
+                                  {NOTE_ICONS.map((opt) => {
+                                    const selected = t.icon === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        title={opt.label}
+                                        aria-label={opt.label}
+                                        onClick={() => {
+                                          p.onSetTagIcon?.(t.id, opt.id);
+                                          setOpenTagPickerId(null);
+                                          setTagIconInput("");
+                                        }}
+                                        className={cn(
+                                          "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
+                                          selected
+                                            ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
+                                            : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
+                                        )}
+                                      >
+                                        <NoteIcon id={opt.id} className="h-3.5 w-3.5" />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex-1">
+                                    <Input
+                                      size="sm"
+                                      variant="soft"
+                                      value={tagIconInput}
+                                      onChange={(e) => setTagIconInput(e.target.value)}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      onKeyDown={(e) => {
+                                        e.stopPropagation();
+                                        if (e.key === "Enter" && tagIconInput.trim()) {
+                                          p.onSetTagIcon?.(t.id, normalizeCustomIcon(tagIconInput));
+                                          setOpenTagPickerId(null);
+                                          setTagIconInput("");
+                                        }
                                       }}
-                                      className={cn(
-                                        "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
-                                        selected
-                                          ? "bg-[var(--noto-active)] text-[var(--noto-text)] ring-1 ring-[var(--noto-border-strong)]"
-                                          : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-                                      )}
-                                    >
-                                      <NoteIcon id={opt.id} className="h-3.5 w-3.5" />
-                                    </button>
-                                  );
-                                })}
+                                      placeholder="Emoji, symbol, or URL…"
+                                      aria-label="Custom tag icon"
+                                    />
+                                  </div>
+                                  <Button
+                                    color="secondary"
+                                    variant="soft"
+                                    size="sm"
+                                    pill={false}
+                                    disabled={!tagIconInput.trim()}
+                                    onClick={() => {
+                                      if (!tagIconInput.trim()) return;
+                                      p.onSetTagIcon?.(t.id, normalizeCustomIcon(tagIconInput));
+                                      setOpenTagPickerId(null);
+                                      setTagIconInput("");
+                                    }}
+                                  >
+                                    Apply
+                                  </Button>
+                                </div>
                               </div>
                             </Menu.SubContent>
                           </Menu.Sub>
@@ -1079,8 +1127,14 @@ export function Sidebar(p: Props) {
                   >
                     <Menu
                       forceOpen={openMenuId === n.id}
-                      onOpen={() => setOpenMenuId(n.id)}
-                      onClose={() => setOpenMenuId((cur) => (cur === n.id ? null : cur))}
+                      onOpen={() => {
+                        setOpenMenuId(n.id);
+                        setNoteIconInput("");
+                      }}
+                      onClose={() => {
+                        setOpenMenuId((cur) => (cur === n.id ? null : cur));
+                        setNoteIconInput("");
+                      }}
                     >
                       <Menu.Trigger>
                         <button
@@ -1146,8 +1200,11 @@ export function Sidebar(p: Props) {
                               <span>Icon</span>
                             </span>
                           </Menu.SubTrigger>
-                          <Menu.SubContent minWidth={136}>
-                            <div className="p-0.5">
+                          <Menu.SubContent minWidth={216}>
+                            <div
+                              className="flex w-[208px] flex-col gap-1.5 p-1.5"
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
                               <div className="grid grid-cols-5 gap-0.5">
                                 {NOTE_ICONS.map((opt) => {
                                   const selected = (n.icon ?? p.noteIconDefault) === opt.id;
@@ -1160,6 +1217,7 @@ export function Sidebar(p: Props) {
                                       onClick={() => {
                                         p.onSetIcon(n.id, opt.id);
                                         setOpenMenuId(null);
+                                        setNoteIconInput("");
                                       }}
                                       className={cn(
                                         "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-colors",
@@ -1173,14 +1231,51 @@ export function Sidebar(p: Props) {
                                   );
                                 })}
                               </div>
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex-1">
+                                  <Input
+                                    size="sm"
+                                    variant="soft"
+                                    value={noteIconInput}
+                                    onChange={(e) => setNoteIconInput(e.target.value)}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onKeyDown={(e) => {
+                                      e.stopPropagation();
+                                      if (e.key === "Enter" && noteIconInput.trim()) {
+                                        p.onSetIcon(n.id, normalizeCustomIcon(noteIconInput));
+                                        setOpenMenuId(null);
+                                        setNoteIconInput("");
+                                      }
+                                    }}
+                                    placeholder="Emoji, symbol, or URL…"
+                                    aria-label="Custom note icon"
+                                  />
+                                </div>
+                                <Button
+                                  color="secondary"
+                                  variant="soft"
+                                  size="sm"
+                                  pill={false}
+                                  disabled={!noteIconInput.trim()}
+                                  onClick={() => {
+                                    if (!noteIconInput.trim()) return;
+                                    p.onSetIcon(n.id, normalizeCustomIcon(noteIconInput));
+                                    setOpenMenuId(null);
+                                    setNoteIconInput("");
+                                  }}
+                                >
+                                  Apply
+                                </Button>
+                              </div>
                               {n.icon && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     p.onSetIcon(n.id, null);
                                     setOpenMenuId(null);
+                                    setNoteIconInput("");
                                   }}
-                                  className="mt-1 flex w-full cursor-pointer items-center justify-center rounded border border-[var(--noto-border)] py-0.5 text-[10.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                                  className="flex w-full cursor-pointer items-center justify-center rounded border border-[var(--noto-border)] py-0.5 text-[10.5px] text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
                                 >
                                   Reset to default
                                 </button>

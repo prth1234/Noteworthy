@@ -74,6 +74,12 @@ export function isCustomEmoji(id: string): boolean {
   return !isKnown(id) && (EMOJI_RE.test(id) || id.startsWith("custom:") || isCustomImage(id));
 }
 
+/** Normalize a user-entered icon: keep emoji/URLs as-is, otherwise store a short custom glyph. */
+export function normalizeCustomIcon(raw: string): string {
+  const value = raw.trim();
+  return isCustomImage(value) || EMOJI_RE.test(value) ? value : `custom:${value.slice(0, 3)}`;
+}
+
 function Glyph({ opt, className }: { opt: IconOption; className?: string }) {
   if (opt.emoji) {
     return (
