@@ -3048,14 +3048,18 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
               const glyphs = resolveBulletGlyphs(styleKey);
               const bulletChar = glyphs[lvl % 3];
               const isSmallBullet = styleKey === "heart" || styleKey === "diamond";
+              const isRingBullet = styleKey === "ring";
               const isCustomEmoji = !(styleKey in BULLET_GLYPHS);
               const bulletSizeClass = isCustomEmoji
                 ? "text-[0.88em] leading-[1.45]"
-                : isSmallBullet
-                  ? "text-[0.9em] leading-[1.55]"
-                  : "text-[1.35em] leading-[1.05]";
+                : isRingBullet
+                  ? "text-[0.78em] leading-[1.8]"
+                  : isSmallBullet
+                    ? "text-[0.9em] leading-[1.55]"
+                    : "text-[1.35em] leading-[1.05]";
+              const listGapPx = settings.bulletGap ?? 12;
               return (
-                <div className="flex gap-2">
+                <div className="flex" style={{ gap: `${listGapPx}px` }}>
                   {b.type === "bullet" && !locked && onBulletStyle ? (
                     <button
                       type="button"
@@ -3522,7 +3526,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           >
             {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
               const active = (settings.bulletStyle ?? "dot") === style;
-              const isCompact = style === "heart" || style === "diamond";
+              const isCompact = style === "heart" || style === "diamond" || style === "ring";
               return (
                 <button
                   key={style}
@@ -3537,7 +3541,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   }}
                   className={cn(
                     "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors",
-                    isCompact ? "text-[10.5px]" : "text-[14px]",
+                    isCompact ? (style === "ring" ? "text-[10px]" : "text-[10.5px]") : "text-[14px]",
                     active
                       ? "bg-[var(--noto-active)] text-[var(--noto-text)]"
                       : "text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",

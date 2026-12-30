@@ -108,6 +108,8 @@ export interface Settings {
   editorWidth: "narrow" | "comfortable" | "wide";
   smartUrl: SmartUrlMode;
   bulletStyle?: string;
+  /** Gap in px between bullet marker and text (default 12). */
+  bulletGap?: number;
   autoSave: boolean;
   spellcheck: boolean;
   showLineNumbers: boolean;
@@ -160,6 +162,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editorWidth: "comfortable",
   smartUrl: "mention",
   bulletStyle: "dot",
+  bulletGap: 12,
   autoSave: true,
   spellcheck: true,
   showLineNumbers: false,

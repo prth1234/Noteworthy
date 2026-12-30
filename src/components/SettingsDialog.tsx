@@ -958,7 +958,7 @@ export function SettingsDialog(p: Props) {
                   <div className="flex flex-wrap items-center gap-1">
                     {(Object.keys(BULLET_GLYPHS) as BulletStyle[]).map((style) => {
                       const active = (s.bulletStyle ?? "dot") === style;
-                      const isCompact = style === "heart" || style === "diamond";
+                      const isCompact = style === "heart" || style === "diamond" || style === "ring";
                       return (
                         <button
                           key={style}
@@ -969,7 +969,7 @@ export function SettingsDialog(p: Props) {
                           onClick={() => set({ bulletStyle: style })}
                           className={cn(
                             "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition-colors",
-                            isCompact ? "text-[10.5px]" : "text-[13px]",
+                            isCompact ? (style === "ring" ? "text-[10px]" : "text-[10.5px]") : "text-[13px]",
                             active
                               ? "border-[var(--noto-border-strong)] bg-[var(--noto-active)] text-[var(--noto-text)]"
                               : "border-transparent text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
@@ -1006,6 +1006,24 @@ export function SettingsDialog(p: Props) {
                         Set
                       </Button>
                     )}
+                  </div>
+                </Row>
+
+                <Row label="Bullet spacing" description="Gap between the bullet marker and list text.">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 text-right font-mono text-[11.5px] tabular-nums text-[var(--noto-text-secondary)]">
+                      {s.bulletGap ?? 12}px
+                    </span>
+                    <div className="w-[140px]">
+                      <Slider
+                        min={4}
+                        max={24}
+                        step={2}
+                        value={s.bulletGap ?? 12}
+                        onChange={(v) => set({ bulletGap: v })}
+                        aria-label="Bullet spacing"
+                      />
+                    </div>
                   </div>
                 </Row>
 
