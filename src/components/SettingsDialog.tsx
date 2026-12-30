@@ -1111,6 +1111,7 @@ export function SettingsDialog(p: Props) {
                             maxLength={40}
                             className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--noto-text)] outline-none"
                           />
+                          <div className="flex shrink-0 items-center gap-0.5">
                           <Button color="secondary" variant="ghost" size="2xs" pill={false} uniform disabled={i === 0} onClick={() => p.onMoveTag(t.id, -1)} aria-label="Move up">
                             <ArrowUp className="h-3 w-3" />
                           </Button>
@@ -1324,6 +1325,7 @@ export function SettingsDialog(p: Props) {
                           >
                             <Trash className="h-3 w-3" />
                           </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
