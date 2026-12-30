@@ -35,10 +35,6 @@ on:
           - local
           - cloud
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: write
   actions: read
@@ -714,9 +710,58 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: ${{ github.workflow }}-publish-${{ github.ref }}
+      cancel-in-progress: false
 
     steps:
+      - name: Skip if a newer release is already published
+        id: guard
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          PUBLISHED_DIR="$RUNNER_TEMP/published-release"
+          rm -rf "$PUBLISHED_DIR"
+          mkdir -p "$PUBLISHED_DIR"
+          if ! gh release download latest --pattern 'latest*.json' --dir "$PUBLISHED_DIR" 2>/dev/null; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node - "$PUBLISHED_DIR" "$CURRENT_VERSION" "$GITHUB_OUTPUT" <<'NODE'
+          const fs = require("fs");
+          const path = require("path");
+          const [dir, currentVersion, outFile] = process.argv.slice(2);
+          const parseVer = (v) => String(v || "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+          const isGreater = (a, b) => {
+            const pa = parseVer(a), pb = parseVer(b);
+            for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+              const diff = (pa[i] || 0) - (pb[i] || 0);
+              if (diff !== 0) return diff > 0;
+            }
+            return false;
+          };
+          let newer = null;
+          for (const file of fs.readdirSync(dir).filter((n) => /^latest(?:-aer)?\.json$/.test(n))) {
+            try {
+              const data = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+              if (data.version && isGreater(data.version, currentVersion)) {
+                newer = data.version;
+                break;
+              }
+            } catch { /* ignore unreadable manifest */ }
+          }
+          if (newer) {
+            console.log(`Skipping publish: version ${newer} is already published (this run is ${currentVersion}).`);
+            fs.appendFileSync(outFile, "should_publish=false\n");
+          } else {
+            fs.appendFileSync(outFile, "should_publish=true\n");
+          }
+          NODE
+
       - name: Download DMGs
+        if: startsWith(github.ref, 'refs/tags/') || steps.guard.outputs.should_publish == 'true'
         uses: actions/download-artifact@v4
         with:
           path: dmgs
@@ -730,7 +775,7 @@ jobs:
           body: ${{ needs.prepare.outputs.body }}
 
       - name: Update 'latest' GitHub Release (main)
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: "!startsWith(github.ref, 'refs/tags/') && steps.guard.outputs.should_publish == 'true'"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -745,11 +790,15 @@ jobs:
           RUNNER: ${{ needs.prepare.outputs.runner }}
           REASON: ${{ needs.prepare.outputs.runner_reason }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          SHOULD_PUBLISH: ${{ steps.guard.outputs.should_publish }}
         run: |
           TOTAL_SEC=$(( $(date +%s) - STARTED_AT ))
           {
             echo "### Release Pipeline Summary"
             echo "- **Version:** \`${VERSION}\`"
             echo "- **Build runner:** \`${RUNNER}\` (${REASON})"
+            if [ "${SHOULD_PUBLISH}" = "false" ]; then
+              echo "- **Publish status:** Skipped (a newer version is already published)"
+            fi
             echo "- **Total end-to-end duration:** ${TOTAL_SEC}s"
           } >> "$GITHUB_STEP_SUMMARY"
