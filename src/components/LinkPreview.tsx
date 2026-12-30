@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowTopRightSm, Check, Copy, EditPencil, Link } from "@openai/apps-sdk-ui/components/Icon";
+import { ArrowTopRightSm, Check, Copy, EditPencil, Link, Trash } from "@openai/apps-sdk-ui/components/Icon";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 import {
   PiArrowUpRight,
@@ -81,18 +81,25 @@ export function useUnfurl(url: string | undefined): Unfurled | null {
   return data;
 }
 
+const ACTION_ICON_BTN =
+  "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]";
+
+const ACTION_DANGER_BTN =
+  "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[#ef6461]";
+
 /**
  * Full-width Bookmark Card block: preview image on the left (when available),
  * favicon + bold title + muted description + URL on the right.
  */
 export function BookmarkCard({
-  block, fallbackIcon, locked, onPatch, onConvertToMention,
+  block, fallbackIcon, locked, onPatch, onConvertToMention, onDelete,
 }: {
   block: Block;
   fallbackIcon?: string;
   locked?: boolean;
   onPatch: (p: Partial<Block>) => void;
   onConvertToMention?: () => void;
+  onDelete?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draftUrl, setDraftUrl] = useState("");
@@ -235,29 +242,9 @@ export function BookmarkCard({
       </div>
       {!locked && (
         <div
-          className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded-full border noto-border bg-[var(--noto-elevated)]/95 p-0.5 opacity-0 shadow-sm backdrop-blur-md transition-opacity group-hover/bmc:opacity-100"
+          className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded-lg border noto-border bg-[var(--noto-elevated)]/95 p-0.5 opacity-0 shadow-sm backdrop-blur-md transition-opacity group-hover/bmc:opacity-100 group-focus-within/bmc:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
-          {onConvertToMention && (
-            <button
-              type="button"
-              onClick={onConvertToMention}
-              title="Turn into mention"
-              aria-label="Turn into mention"
-              className="inline-flex h-6 cursor-pointer items-center rounded-full px-2 text-[11px] font-medium text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-            >
-              Mention
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={startEditing}
-            title="Edit bookmark"
-            aria-label="Edit bookmark"
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
-          >
-            <EditPencil className="h-3 w-3" />
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -270,10 +257,53 @@ export function BookmarkCard({
             }}
             title={copied ? "Copied link" : "Copy link"}
             aria-label={copied ? "Copied link" : "Copy link"}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+            className={ACTION_ICON_BTN}
           >
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
+          <button
+            type="button"
+            onClick={() => url && void openExternal(url)}
+            title="Open in browser"
+            aria-label="Open in browser"
+            className={ACTION_ICON_BTN}
+          >
+            <ArrowTopRightSm className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={startEditing}
+            title="Edit bookmark"
+            aria-label="Edit bookmark"
+            className={ACTION_ICON_BTN}
+          >
+            <EditPencil className="h-3.5 w-3.5" />
+          </button>
+          {onConvertToMention && (
+            <button
+              type="button"
+              onClick={onConvertToMention}
+              title="Turn into link"
+              aria-label="Turn into link"
+              className={ACTION_ICON_BTN}
+            >
+              <Link className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDelete && (
+            <>
+              <div className="mx-0.5 h-3.5 w-px bg-[var(--noto-border)]" />
+              <button
+                type="button"
+                onClick={onDelete}
+                title="Delete bookmark"
+                aria-label="Delete bookmark"
+                className={ACTION_DANGER_BTN}
+              >
+                <Trash className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -305,7 +335,6 @@ export function MentionPopover({
   onRemoveLink?: () => void;
   onClose: () => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftUrl, setDraftUrl] = useState(url);
   const [draftTitle, setDraftTitle] = useState(title);
@@ -317,7 +346,7 @@ export function MentionPopover({
     setDraftTitle(title);
   }, [url, title]);
 
-  const left = Math.min(Math.max(12, anchorRect.left), window.innerWidth - 316);
+  const left = Math.min(Math.max(12, anchorRect.left), window.innerWidth - 356);
   const openUp = window.innerHeight - anchorRect.bottom < 160;
   const top = openUp ? Math.max(12, anchorRect.top - 52) : anchorRect.bottom + 6;
 
@@ -326,7 +355,6 @@ export function MentionPopover({
     const nextTitle = draftTitle.trim() || domainOf(nextUrl) || nextUrl;
     onEdit(nextTitle, nextUrl);
     setEditing(false);
-    setMenuOpen(false);
     onClose();
   };
 
@@ -385,89 +413,67 @@ export function MentionPopover({
           </div>
         </div>
       ) : (
-        <div className="relative flex min-w-[240px] max-w-[300px] items-center gap-2 rounded-xl border noto-border bg-[var(--noto-elevated)]/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-2xl">
+        <div className="flex max-w-[340px] items-center gap-0.5 rounded-xl border noto-border bg-[var(--noto-elevated)]/95 p-1 pl-2.5 shadow-2xl backdrop-blur-2xl">
           <button
             type="button"
             onClick={() => { void openExternal(url); onClose(); }}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:text-[var(--noto-text)]"
+            className="mr-1.5 flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-[12.5px] text-[var(--noto-text-secondary)] transition-colors hover:text-[var(--noto-text)]"
             title={url}
           >
             <Link className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{domainOf(url) || url}</span>
+            <span className="min-w-0 max-w-[140px] flex-1 truncate">{domainOf(url) || url}</span>
           </button>
           <button
             type="button"
             onClick={copy}
             title={copied ? "Copied" : "Copy link"}
             aria-label={copied ? "Copied" : "Copy link"}
-            className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+            className={ACTION_ICON_BTN}
           >
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
           <button
             type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            title="More options"
-            aria-label="More options"
-            aria-expanded={menuOpen}
-            className={cn(
-              "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border text-[var(--noto-text-secondary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]",
-              menuOpen ? "border-[var(--noto-border-strong)] bg-[var(--noto-hover)] text-[var(--noto-text)]" : "noto-border",
-            )}
+            onClick={() => { void openExternal(url); onClose(); }}
+            title="Open in browser"
+            aria-label="Open in browser"
+            className={ACTION_ICON_BTN}
           >
-            <span className="text-[12px] leading-none tracking-widest">···</span>
+            <ArrowTopRightSm className="h-3.5 w-3.5" />
           </button>
-
-          {menuOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-[188px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/98 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            title="Edit title & link"
+            aria-label="Edit title & link"
+            className={ACTION_ICON_BTN}
+          >
+            <EditPencil className="h-3.5 w-3.5" />
+          </button>
+          {onConvertToBookmark && (
+            <button
+              type="button"
+              onClick={() => { onConvertToBookmark(); onClose(); }}
+              title="Turn into bookmark"
+              aria-label="Turn into bookmark"
+              className={ACTION_ICON_BTN}
+            >
+              <PiBookmarkSimple className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onRemoveLink && (
+            <>
+              <div className="mx-0.5 h-3.5 w-px bg-[var(--noto-border)]" />
               <button
                 type="button"
-                onClick={() => { setEditing(true); setMenuOpen(false); }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
+                onClick={() => { onRemoveLink(); onClose(); }}
+                title="Remove link"
+                aria-label="Remove link"
+                className={ACTION_DANGER_BTN}
               >
-                <EditPencil className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                <span>Edit title &amp; link</span>
+                <Trash className="h-3.5 w-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => { void openExternal(url); onClose(); }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-              >
-                <ArrowTopRightSm className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                <span>Open in browser</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { copy(); }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-              >
-                <Copy className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                <span>{copied ? "Copied!" : "Copy link"}</span>
-              </button>
-              {onConvertToBookmark && (
-                <button
-                  type="button"
-                  onClick={() => { onConvertToBookmark(); onClose(); }}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left text-[var(--noto-text)] hover:bg-[var(--noto-hover)]"
-                >
-                  <PiBookmarkSimple className="h-3 w-3 text-[var(--noto-text-secondary)]" />
-                  <span>Turn into bookmark</span>
-                </button>
-              )}
-              {onRemoveLink && (
-                <>
-                  <div className="my-[3px] h-px bg-[var(--noto-border)]" />
-                  <button
-                    type="button"
-                    onClick={() => { onRemoveLink(); onClose(); }}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left text-[#ef6461] hover:bg-[var(--noto-hover)]"
-                  >
-                    <Link className="h-3 w-3" />
-                    <span>Remove link</span>
-                  </button>
-                </>
-              )}
-            </div>
+            </>
           )}
         </div>
       )}

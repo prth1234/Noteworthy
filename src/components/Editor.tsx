@@ -3089,6 +3089,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
                   const label = (b.text || domainOf(u) || u).replace(/[\[\]]/g, "");
                   morphBlock(b.id, "paragraph", { clearText: true, seed: { text: `[${label}](${u}) `, url: undefined }, focus: "end" });
                 }}
+                onDelete={locked ? undefined : () => deleteBlock(b.id)}
               />
             )}
             {b.type === "image" && (
