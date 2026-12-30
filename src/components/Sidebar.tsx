@@ -12,7 +12,7 @@ import { Popover } from "@openai/apps-sdk-ui/components/Popover";
 import { Tooltip } from "@openai/apps-sdk-ui/components/Tooltip";
 import { ArrowDownAZ, LayoutList, ListFilter, Loader, Lock, Pencil, RotateCcw, Unlock, X } from "lucide-react";
 import { NOTE_ICONS, NoteIcon, normalizeCustomIcon, resolveNoteIcon, sidebarIconId, type IconPlacement } from "@/lib/noteIcons";
-import { applyClusters, TAG_COLORS } from "@/lib/tags";
+import { applyClusters, TAG_COLORS, tagAvatarColor } from "@/lib/tags";
 import { shortcutKeys } from "@/lib/shortcuts";
 import { TRASH_TTL_MS } from "@/lib/store";
 import type { FavPosition, Note, NoteSort, Settings, Tag } from "@/lib/types";
@@ -495,7 +495,6 @@ export function Sidebar(p: Props) {
                     >
                       <span
                         className="inline-flex"
-                        style={t.color ? ({ "--tag-color": t.color, "--tag-bg": active ? `color-mix(in srgb, ${t.color} 18%, var(--noto-sidebar))` : "var(--noto-sidebar)" } as React.CSSProperties) : undefined}
                         onContextMenu={(e) => {
                           if (!p.onSetTagColor) return;
                           e.preventDefault();
@@ -505,23 +504,17 @@ export function Sidebar(p: Props) {
                       >
                         <Avatar
                           size={24}
-                          color="secondary"
+                          color={tagAvatarColor(t.color)}
                           variant="soft"
                           Icon={TagGlyph}
                           onClick={() => setSection(active ? "all" : key)}
                           className={cn(
                             "cursor-pointer",
-                            t.color
-                              ? cn(
-                                  "!text-[var(--tag-color)] !border-[var(--tag-color)] !bg-[var(--tag-bg)]",
-                                  active ? "!border-[1.5px]" : "!border opacity-90 hover:opacity-100",
-                                )
-                              : cn(
-                                  "!bg-[var(--noto-sidebar)] !border-current",
-                                  active
-                                    ? "!border-[1.5px] !text-[var(--noto-text)]"
-                                    : "!border !text-[var(--noto-text)]/55 hover:!text-[var(--noto-text)]/85",
-                                ),
+                            !t.color && cn(
+                              "!bg-[var(--noto-sidebar)] !border-current",
+                              active ? "!border-[1.5px] !text-[var(--noto-text)]" : "!border !text-[var(--noto-text)]/55 hover:!text-[var(--noto-text)]/85",
+                            ),
+                            t.color && active && "ring-2 ring-[var(--noto-text)]",
                           )}
                         />
                       </span>
@@ -558,9 +551,9 @@ export function Sidebar(p: Props) {
                               setAvatarColorMenu(null);
                             }}
                             className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                            style={{ backgroundColor: c.value || "var(--noto-text)" }}
+                            
                           >
-                            {isSelected && <Check className={cn("h-3 w-3", c.checkClass)} />}
+                            <Avatar size={20} color={tagAvatarColor(c.value)} variant="soft" name={isSelected ? "✓" : ""} />
                           </button>
                         );
                       })}
@@ -851,8 +844,16 @@ export function Sidebar(p: Props) {
                                     Apply
                                   </Button>
                                 </div>
-                                {p.onSetTagColor && (
-                                  <div className="flex items-center gap-1.5 border-t border-[var(--noto-border)] pt-1.5">
+
+                              </div>
+                            </Menu.SubContent>
+                          </Menu.Sub>
+                        )}
+                        {p.onSetTagColor && (
+                          <Menu.Sub>
+                            <Menu.SubTrigger>Avatar color</Menu.SubTrigger>
+                            <Menu.SubContent minWidth={200}>
+                                  <div className="flex items-center gap-1.5 p-2">
                                     {TAG_COLORS.map((c) => {
                                       const active = (t.color ?? "") === c.value;
                                       return (
@@ -864,15 +865,13 @@ export function Sidebar(p: Props) {
                                           aria-pressed={active}
                                           onClick={() => p.onSetTagColor?.(t.id, c.value)}
                                           className="flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                                          style={{ backgroundColor: c.value || "var(--noto-text)" }}
+                                          
                                         >
-                                          {active && <Check className={cn("h-2.5 w-2.5", c.checkClass)} />}
+                                          <Avatar size={20} color={tagAvatarColor(c.value)} variant="soft" name={active ? "✓" : ""} />
                                         </button>
                                       );
                                     })}
                                   </div>
-                                )}
-                              </div>
                             </Menu.SubContent>
                           </Menu.Sub>
                         )}

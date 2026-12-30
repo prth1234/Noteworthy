@@ -586,3 +586,17 @@
     scroll-behavior: auto;
   }
 }
+
+/* Keep the index available on compact screens and swap the selected story in place. */
+.rn-entry[hidden] { display: none; }
+.rn-entry { margin: 0; padding: 0; border: 0; border-radius: 0; }
+.rn-grid-single .rn-entry-title { font-family: var(--rn-font-serif); font-size: 28px; font-weight: 400; line-height: 1.1; }
+.rn-grid-single .rn-entry-detail { font-size: 15px; line-height: 1.6; }
+@media (max-width: 680px) {
+  .rn-layout:not(.rn-layout-single) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rn-layout:not(.rn-layout-single) .rn-rail { display: block; padding: 20px 52px 0 24px; border: 0; background: transparent; }
+  .rn-rail-year, .rn-rail-indicator, .rn-rail-dot { display: none; }
+  .rn-rail-list { flex-direction: row; overflow-x: auto; gap: 14px; }
+  .rn-rail-item { width: auto; flex: none; padding: 5px 0; }
+  .rn-rail-item.is-active { border-bottom: 1px solid currentColor; border-radius: 0; }
+}
