@@ -75,11 +75,13 @@ const linkBlocks: Block[] = [
   { id: "b1", type: "bookmark", text: "GitHub - me/app", url: "https://github.com/me/app" },
   { id: "b2", type: "image", text: "pic", url: "https://example.com/a.png" },
   { id: "b3", type: "paragraph", text: "see [docs](https://example.com) here" },
+  { id: "b4", type: "paragraph", text: "[GitHub - me/app](https://github.com/me/app)" },
 ];
 const linkBack = markdownToBlocks(blocksToMarkdown("T", linkBlocks, false), "T");
 eq("rt-bookmark", [linkBack[0].type, linkBack[0].text, linkBack[0].url], ["bookmark", "GitHub - me/app", "https://github.com/me/app"]);
 eq("rt-image", [linkBack[1].type, linkBack[1].text, linkBack[1].url], ["image", "pic", "https://example.com/a.png"]);
 eq("rt-inline-link-stays-para", linkBack[2].type, "paragraph");
+eq("rt-mention-stays-para", [linkBack[3].type, linkBack[3].text], ["paragraph", "[GitHub - me/app](https://github.com/me/app)"]);
 
 // Legacy body that still embeds the title must not duplicate it on load.
 const legacy = markdownToBlocks("# Doc\n\n# Title", "Doc");
@@ -107,11 +109,12 @@ eq("slash-html", filterSlash("/html").some((i) => i.title === "HTML"), true);
 // 5. URLs
 eq("find-urls", findUrls("see https://example.com/a and http://x.io"), ["https://example.com/a", "http://x.io"]);
 eq("domain", domainOf("https://www.example.com/p?q=1"), "example.com");
-eq("paste-ask", decorateUrlPaste("https://example.com", "ask"), { bookmark: false, suggest: true });
-eq("paste-bookmark", decorateUrlPaste("https://example.com", "bookmark"), { bookmark: true, suggest: false });
-eq("paste-off", decorateUrlPaste("https://example.com", "off"), { bookmark: false, suggest: false });
-eq("paste-plain", decorateUrlPaste("https://example.com", "plain"), { bookmark: false, suggest: false });
-eq("paste-nonurl", decorateUrlPaste("hello world", "ask"), { bookmark: false, suggest: false });
+eq("paste-ask", decorateUrlPaste("https://example.com", "ask"), { mention: false, bookmark: false, suggest: true });
+eq("paste-mention", decorateUrlPaste("https://example.com", "mention"), { mention: true, bookmark: false, suggest: false });
+eq("paste-bookmark", decorateUrlPaste("https://example.com", "bookmark"), { mention: false, bookmark: true, suggest: false });
+eq("paste-off", decorateUrlPaste("https://example.com", "off"), { mention: false, bookmark: false, suggest: false });
+eq("paste-plain", decorateUrlPaste("https://example.com", "plain"), { mention: false, bookmark: false, suggest: false });
+eq("paste-nonurl", decorateUrlPaste("hello world", "ask"), { mention: false, bookmark: false, suggest: false });
 
 // 7. Wrap/unwrap formatting (powers ⌘B / ⌘I / ⌘E)
 eq("wrap-sel", toggleWrap("hello world", 6, 11, "**"), { text: "hello **world**", start: 6, end: 15 });

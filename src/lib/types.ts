@@ -24,7 +24,7 @@ export interface Block {
   codeSize?: number;
   /** Code blocks: per-block height override in px (0 / unset = auto-fit or app default). */
   codeHeight?: number;
-  /** Bookmark blocks: fetched favicon URL (offline letter tile fallback). */
+  /** Bookmark blocks: fetched favicon URL (offline letter tile fallback). Bookmark `text` = card title, `url` = target. */
   icon?: string;
   table?: TableData;
   url?: string;
@@ -68,7 +68,16 @@ export interface Tag {
 export type FavPosition = "top" | "bottom" | "keep";
 export type NoteSort = "created-desc" | "created-asc" | "updated-desc" | "title-asc";
 
-export type SmartUrlMode = "ask" | "plain" | "link" | "bookmark" | "off";
+/**
+ * What happens when a bare URL is pasted:
+ * - "mention":  inline chip (favicon + page title) that sits in the text line
+ * - "bookmark": full-width card block (image, title, description, URL)
+ * - "ask":      paste as a link, then offer Mention / Bookmark / Keep link
+ * - "link":     keep as a plain clickable link
+ * - "plain":    keep as raw URL text
+ * - "off":      never convert or suggest
+ */
+export type SmartUrlMode = "ask" | "mention" | "bookmark" | "link" | "plain" | "off";
 export type BulletStyle = "dot" | "ring" | "dash" | "star" | "diamond" | "arrow" | "square" | "heart";
 
 export const BULLET_GLYPHS: Record<BulletStyle, [string, string, string]> = {
@@ -147,7 +156,7 @@ export const DEFAULT_SETTINGS: Settings = {
   titleFontSize: 32,
   lineHeight: 1.65,
   editorWidth: "comfortable",
-  smartUrl: "bookmark",
+  smartUrl: "mention",
   bulletStyle: "dot",
   autoSave: true,
   spellcheck: true,

@@ -101,6 +101,10 @@ struct Unfurled {
     site: String,
     /// Absolute favicon URL when the page declares one (best candidate first).
     icon: Option<String>,
+    /// Short page summary (og:description / twitter:description / meta description).
+    description: Option<String>,
+    /// Absolute preview image URL (og:image / twitter:image) for bookmark cards.
+    image: Option<String>,
 }
 
 fn decode_entities(s: &str) -> String {
@@ -261,6 +265,21 @@ fn favicon(head_lower: &str, head: &str, page: &reqwest::Url) -> Option<String> 
     fallback
 }
 
+/// Resolve an og:image value against the page URL; only http(s) images are kept
+/// so cards never try to load arbitrary schemes.
+fn absolute_image(page: &reqwest::Url, raw: &str) -> Option<String> {
+    let value = decode_entities(raw.trim());
+    if value.is_empty() {
+        return None;
+    }
+    let abs = page.join(&value).ok()?;
+    if abs.scheme() == "http" || abs.scheme() == "https" {
+        Some(abs.to_string())
+    } else {
+        None
+    }
+}
+
 #[tauri::command]
 async fn unfurl_url(url: String) -> Result<Unfurled, String> {
     let parsed = reqwest::Url::parse(url.trim()).map_err(|e| e.to_string())?;
@@ -299,10 +318,19 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
                             }
                         })
                     {
+                        let image = json
+                            .get("thumbnail_url")
+                            .and_then(|v| v.as_str())
+                            .map(|v| v.to_string());
                         return Ok(Unfurled {
                             title: t,
                             site,
                             icon: Some("https://www.youtube.com/favicon.ico".to_string()),
+                            description: json
+                                .get("author_name")
+                                .and_then(|v| v.as_str())
+                                .map(|a| a.to_string()),
+                            image,
                         });
                     }
                 }
@@ -358,11 +386,21 @@ async fn unfurl_url(url: String) -> Result<Unfurled, String> {
             || low == format!("www.{}", site.to_lowercase())
             || low.len() < 3)
     });
+    let description = meta_content(&head_lower, &head, "property", "og:description")
+        .or_else(|| meta_content(&head_lower, &head, "name", "twitter:description"))
+        .or_else(|| meta_content(&head_lower, &head, "name", "description"))
+        .and_then(|d| clean(d))
+        .map(|d| d.chars().take(320).collect::<String>());
+    let image = meta_content(&head_lower, &head, "property", "og:image")
+        .or_else(|| meta_content(&head_lower, &head, "name", "twitter:image"))
+        .and_then(|i| absolute_image(&parsed, &i));
     Ok(Unfurled {
         title: title.unwrap_or_else(|| site.clone()),
         site,
         icon: favicon(&head_lower, &head, &parsed)
             .or_else(|| parsed.join("/favicon.ico").ok().map(|u| u.to_string())),
+        description,
+        image,
     })
 }
 
@@ -546,6 +584,17 @@ mod unfurl_tests {
         let h = FIXTURE.to_string();
         let l = lower(&h);
         assert_eq!(first_h1(&l, &h).map(|t| collapse_ws(&t)).as_deref(), Some("Body Heading"));
+    }
+
+    #[test]
+    fn resolves_relative_preview_images() {
+        let page = reqwest::Url::parse("https://example.com/a/b").unwrap();
+        assert_eq!(
+            absolute_image(&page, "/img/card.png").as_deref(),
+            Some("https://example.com/img/card.png")
+        );
+        assert_eq!(absolute_image(&page, "data:image/png;base64,AAAA"), None);
+        assert_eq!(absolute_image(&page, "  "), None);
     }
 
     #[test]

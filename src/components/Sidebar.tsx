@@ -132,6 +132,24 @@ export function Sidebar(p: Props) {
   };
 
   useEffect(() => {
+    if (!openTagPickerId || !p.onDeleteTag) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "Backspace" || e.key === "Delete")) {
+        const active = document.activeElement;
+        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const tagId = openTagPickerId;
+        setOpenTagPickerId(null);
+        if (section === `tag:${tagId}`) setSection("all");
+        p.onDeleteTag?.(tagId);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [openTagPickerId, p.onDeleteTag, section]);
+
+  useEffect(() => {
     if (!openMenuId) return;
     const menuNote = p.notes.find((n) => n.id === openMenuId);
     if (!menuNote) return;
@@ -734,6 +752,7 @@ export function Sidebar(p: Props) {
                               <span className="flex w-full items-center gap-2 text-[11.5px] text-[#ef6461]">
                                 <Trash className="h-3 w-3 shrink-0" />
                                 <span className="flex-1">Delete tag</span>
+                                <kbd className="font-sans text-[10px] opacity-70">⌘⌫</kbd>
                               </span>
                             </Menu.Item>
                           </>

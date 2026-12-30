@@ -4,6 +4,9 @@ import { codeFenceInfo, parseCodeFenceInfo } from "./codeFence";
 
 export { detectFencedCode } from "./codeFence";
 
+/** Title attribute that marks a standalone link line as a bookmark card (vs. an inline mention). */
+export const BOOKMARK_MARK = "bookmark";
+
 export function emptyBlock(type: BlockType = "paragraph"): Block {
   const base: Block = { id: uid(), type, text: "" };
   if (type === "code") base.language = "text";
@@ -37,7 +40,7 @@ export function welcomeNote(): Note {
       { id: uid(), type: "divider", text: "" },
       { id: uid(), type: "h2", text: "Modular tables" },
       { id: uid(), type: "table", text: "", table: { headers: ["Environment", "Base URL"], rows: [["Dev", "https://api.local/dev"], ["Prod (US)", "https://api.example.com/us"]] } },
-      { id: uid(), type: "paragraph", text: "Paste a URL like https://example.com and Noto can keep it plain, make it a link, or save it as a bookmark — your call in Settings." },
+      { id: uid(), type: "paragraph", text: "Paste a URL like https://example.com and Noto can turn it into a mention, a bookmark card, a plain link, or ask you each time — your call in Settings." },
     ],
   };
 }
@@ -188,12 +191,13 @@ const BARE_URL_RE = /^https?:\/\/[^\s<>"'`]+$/i;
 /**
  * Post-process pasted blocks:
  * - Replace plain image filename placeholders (e.g. Notion's "image.png") with actual <img> URLs from HTML.
- * - Convert standalone URL lines/bullets into bookmark blocks while keeping inline prose links intact.
+ * - Convert standalone URL lines/bullets per the paste mode while keeping inline prose links intact:
+ *   "mention" keeps the line as text with an inline [domain](url) link, "bookmark" makes a card block.
  */
 export function enhancePastedBlocks(
   parsed: Block[],
   html: string,
-  autoBookmark: boolean,
+  urlMode: "mention" | "bookmark" | null,
   getDomain: (url: string) => string,
 ): Block[] {
   const imgs = extractHtmlImages(html);
@@ -204,12 +208,17 @@ export function enhancePastedBlocks(
       const im = imgs[imgIdx++];
       return { ...b, type: "image", text: im.alt || t, url: im.src };
     }
-    if (autoBookmark && (b.type === "paragraph" || b.type === "bullet" || b.type === "numbered")) {
+    if (urlMode && (b.type === "paragraph" || b.type === "bullet" || b.type === "numbered" || b.type === "todo")) {
       const m = t.match(/^(https?:\/\/[^\s<>"'`]+)(?:\s+(.+))?$/i);
       if (m) {
         const [, u, rest] = m;
-        if (!rest) return { ...b, type: "bookmark", text: getDomain(u), url: u };
-        if (rest.length <= 60) return { ...b, type: "bookmark", text: `${getDomain(u)} · ${rest.trim()}`, url: u };
+        const label = getDomain(u) || u;
+        if (urlMode === "bookmark" && b.type === "paragraph") {
+          if (!rest) return { ...b, type: "bookmark", text: label, url: u };
+          if (rest.length <= 60) return { ...b, type: "bookmark", text: rest.trim(), url: u };
+        } else if (urlMode === "mention" || b.type !== "paragraph") {
+          return { ...b, text: rest ? `[${label}](${u}) ${rest.trim()}` : `[${label}](${u})` };
+        }
       }
     }
     return b;
@@ -439,7 +448,7 @@ export function blocksToMarkdown(title: string, blocks: Block[], includeTitle = 
           for (const r of b.table.rows) lines.push(`| ${r.map(escCell).join(" | ")} |`);
         }
         break;
-      case "bookmark": lines.push(`[${b.text || b.url}](${b.url})`); break;
+      case "bookmark": lines.push(`[${b.text || b.url}](${b.url} "${BOOKMARK_MARK}")`); break;
       case "image": lines.push(`![${b.text}](${b.url})`); break;
       default: lines.push(b.text);
     }
@@ -486,13 +495,14 @@ export function markdownToBlocks(md: string, stripTitle?: string): Block[] {
     } else if (line.trim() === "") {
       // Blank separator lines carry no content — never materialize a block.
     } else {
-      // Bookmark / image links must round-trip back to their block types —
-      // otherwise every reload demotes them to raw "[text](url)" paragraphs.
+      // Bookmark cards and images must round-trip back to their block types.
+      // A bare "[text](url)" line is a mention (inline chip) and stays a paragraph,
+      // so you can always keep typing on the same line after reopening a note.
       const img = line.trim().match(/^!\[([^\]]*)\]\((\S+?)\)$/);
       if (img) {
         blocks.push({ id: uid(), type: "image", text: img[1], url: img[2] });
       } else {
-        const bm = line.trim().match(/^\[([^\]]+)\]\((https?:\S+?)\)$/);
+        const bm = line.trim().match(new RegExp(`^\\[([^\\]]+)\\]\\((https?:\\S+?) "${BOOKMARK_MARK}"\\)$`));
         if (bm) {
           blocks.push({ id: uid(), type: "bookmark", text: bm[1], url: bm[2] });
         } else {

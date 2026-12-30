@@ -937,13 +937,14 @@ export function SettingsDialog(p: Props) {
                   <Switch checked={s.autoSave ?? true} onCheckedChange={(v) => set({ autoSave: v })} />
                 </Row>
 
-                <Row label="Smart URL handling" description="What happens when you paste a bare URL on its own line.">
-                  <div className="w-48">
+                <Row label="Smart URL handling" description="What happens when you paste a bare URL.">
+                  <div className="w-52">
                     <Select
                       size="sm"
                       value={s.smartUrl}
                       options={[
                         { value: "ask", label: "Ask every time" },
+                        { value: "mention", label: "Convert to mention" },
                         { value: "bookmark", label: "Convert to bookmark" },
                         { value: "link", label: "Keep as link" },
                         { value: "plain", label: "Keep as plain URL" },

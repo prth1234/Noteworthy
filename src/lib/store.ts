@@ -4,6 +4,7 @@ import { createAutoSaveScheduler, shouldConfirmSyncedEntry } from "./autoSave";
 import type { Folder, Note, Settings, Tag } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { welcomeNote } from "./blocks";
+import { migrateSmartUrl } from "./urls";
 import { isTauri, uid } from "./utils";
 import { readBrowserWorkspace, writeBrowserWorkspace } from "./browserWorkspace";
 
@@ -55,6 +56,25 @@ function writeSettingsCache(settings: Settings): void {
     localStorage.setItem(SETTINGS_LS_KEY, JSON.stringify(settings));
   } catch { /* quota or disabled storage */ }
 }
+const SMART_URL_MENTION_FLAG = "noto.smartUrlMention.v1";
+
+/**
+ * One-time carry-over: before "mention" existed, the inline chip was called
+ * "bookmark". People who had that selected keep the exact behavior (now named
+ * Mention); the bookmark card is something they opt into afterwards.
+ */
+function withMentionMigration<T extends { settings: Settings }>(p: T): T {
+  try {
+    if (localStorage.getItem(SMART_URL_MENTION_FLAG)) return p;
+    localStorage.setItem(SMART_URL_MENTION_FLAG, "1");
+  } catch { /* storage disabled: keep whatever is stored */ return p; }
+  const next = migrateSmartUrl(p.settings.smartUrl, false);
+  if (next === p.settings.smartUrl) return p;
+  const migrated = { ...p, settings: { ...p.settings, smartUrl: next } };
+  if (!web) writeSettingsCache(migrated.settings);
+  return migrated;
+}
+
 const WEB_WELCOME_ID = "noteworthy-web-welcome";
 const web = !isTauri();
 export const TRASH_TTL_MS = 24 * 60 * 60 * 1000;
@@ -117,7 +137,7 @@ function load(): Persisted {
       return { ...n, title, body };
     });
     const cachedSettings = !web ? readSettingsCache() : null;
-    const out = { ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings, ...(cachedSettings ?? {}) } };
+    const out = withMentionMigration({ ...seed(), ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings, ...(cachedSettings ?? {}) } });
     const cutoff = Date.now() - TRASH_TTL_MS;
     const beforeLen = out.notes.length;
     out.notes = out.notes.filter((n) => !n.deletedAt || n.deletedAt > cutoff);
@@ -966,7 +986,7 @@ export function useStore() {
           const saved = await readBrowserWorkspace<Persisted>();
           if (!alive) return;
           if (saved) {
-            stateRef.current = saved.library;
+            stateRef.current = withMentionMigration(saved.library);
             syncQueueRef.current = new Map(saved.queue.map((entry) => [entry.noteId, entry]));
             webAccountRef.current = saved.account;
           } else {

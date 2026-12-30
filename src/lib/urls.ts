@@ -20,6 +20,10 @@ export interface Unfurled {
   title: string;
   site: string;
   icon: string | null;
+  /** Page summary (og:description) — shown on bookmark cards. */
+  description?: string | null;
+  /** Preview image (og:image) — shown on bookmark cards. */
+  image?: string | null;
 }
 
 function parsePublicHttpUrl(url: string): URL | null {
@@ -60,23 +64,61 @@ export function faviconCandidates(url: string, icon?: string): string[] {
 }
 
 const unfurlCache = new Map<string, Promise<Unfurled | null>>();
+const UNFURL_LS_KEY = "noto.unfurl.v2";
+const UNFURL_LS_MAX = 150;
+const unfurlResolved = new Map<string, Unfurled>();
+let unfurlStoreLoaded = false;
+
+function loadUnfurlStore() {
+  if (unfurlStoreLoaded) return;
+  unfurlStoreLoaded = true;
+  try {
+    const raw = localStorage.getItem(UNFURL_LS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, Unfurled>;
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && typeof v.title === "string") unfurlResolved.set(k, v);
+    }
+  } catch { /* corrupt cache is simply ignored */ }
+}
+
+function persistUnfurlStore() {
+  try {
+    const entries = Array.from(unfurlResolved.entries()).slice(-UNFURL_LS_MAX);
+    localStorage.setItem(UNFURL_LS_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch { /* quota */ }
+}
+
+/** Synchronous last-known page details so reopened notes render instantly (and offline). */
+export function cachedUnfurl(url: string): Unfurled | null {
+  loadUnfurlStore();
+  return unfurlResolved.get(url.trim()) ?? null;
+}
 
 /**
- * Page title for a URL (session-cached, deduped in flight).
- * Shell fetches it via Rust; outside Tauri it resolves null → domain fallback.
+ * Page details for a URL (session-cached, deduped in flight, remembered on disk).
+ * Shell fetches it via Rust; outside Tauri it resolves the remembered copy or
+ * null → domain fallback.
  */
 export function unfurlUrl(url: string): Promise<Unfurled | null> {
-  if (!isTauri()) return Promise.resolve(null);
   const key = url.trim();
+  if (!isTauri()) return Promise.resolve(cachedUnfurl(key));
   let p = unfurlCache.get(key);
   if (!p) {
     p = (async (): Promise<Unfurled | null> => {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const r = await invoke<Unfurled>("unfurl_url", { url: key });
-        return r && r.title ? r : null;
+        if (r && r.title) {
+          loadUnfurlStore();
+          unfurlResolved.delete(key);
+          unfurlResolved.set(key, r);
+          persistUnfurlStore();
+          return r;
+        }
+        return cachedUnfurl(key);
       } catch {
-        return null;
+        return cachedUnfurl(key);
       }
     })();
     unfurlCache.set(key, p);
@@ -180,16 +222,28 @@ export function flipSiteTitle(title: string, site: string, url?: string): string
 
 /**
  * Smart-paste policy for URLs, fully user-controlled:
- * - "plain": keep raw URL text
- * - "link": keep as inline link (rendered, still Markdown underneath)
- * - "bookmark": convert the block into a rich bookmark card
- * - "ask": insert as text but surface a one-click convert affordance
- * - "off": identical to plain, never even suggest conversion
+ * - "mention":  inline chip that stays in the text line
+ * - "bookmark": full-width bookmark card block
+ * - "ask":      insert as a link but surface Mention / Bookmark / Keep link
+ * - "link":     keep as an inline link (rendered, still Markdown underneath)
+ * - "plain" / "off": never convert or suggest
  */
-export function decorateUrlPaste(text: string, mode: SmartUrlMode): { bookmark: boolean; suggest: boolean } {
+export function decorateUrlPaste(
+  text: string,
+  mode: SmartUrlMode,
+): { mention: boolean; bookmark: boolean; suggest: boolean } {
   const isBareUrl = /^https?:\/\/\S+$/.test(text.trim());
-  if (!isBareUrl) return { bookmark: false, suggest: false };
-  if (mode === "bookmark") return { bookmark: true, suggest: false };
-  if (mode === "ask") return { bookmark: false, suggest: true };
-  return { bookmark: false, suggest: false };
+  const none = { mention: false, bookmark: false, suggest: false };
+  if (!isBareUrl) return none;
+  if (mode === "mention") return { ...none, mention: true };
+  if (mode === "bookmark") return { ...none, bookmark: true };
+  if (mode === "ask") return { ...none, suggest: true };
+  return none;
+}
+
+/** Old builds called the inline chip "bookmark"; carry those users over to "mention" once. */
+export function migrateSmartUrl(mode: string | undefined, alreadyMigrated: boolean): SmartUrlMode {
+  if (mode === "bookmark" && !alreadyMigrated) return "mention";
+  if (mode === "ask" || mode === "mention" || mode === "bookmark" || mode === "link" || mode === "plain" || mode === "off") return mode;
+  return "mention";
 }

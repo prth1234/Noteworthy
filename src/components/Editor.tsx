@@ -18,7 +18,7 @@ import { blocksToMarkdown, CHECK_ICON_SVG, codeListKey, COPY_ICON_SVG, detectFen
 import { clearInline, inlineWrap, TEXT_BLOCK_TYPES, type InlineKind } from "@/lib/inline";
 import { escapeHtml, htmlToMarkdown } from "@/lib/rich";
 import { toast } from "sonner";
-import { BookmarkPill } from "./LinkPreview";
+import { BookmarkCard, MentionPopover } from "./LinkPreview";
 import { RichText } from "./RichText";
 import { preserveEditorSelection, readEditorSelection } from "@/lib/editorSelection";
 import { FormatMenu } from "./FormatMenu";
@@ -848,6 +848,49 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
   const [findNavSeq, setFindNavSeq] = useState(0);
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const [suggestUrl, setSuggestUrl] = useState<{ blockId: string; url: string } | null>(null);
+  const [mentionHover, setMentionHover] = useState<{ blockId: string; url: string; title: string; rect: DOMRect } | null>(null);
+  const mentionCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleMentionClose = useCallback(() => {
+    if (mentionCloseTimer.current) clearTimeout(mentionCloseTimer.current);
+    mentionCloseTimer.current = setTimeout(() => setMentionHover(null), 180);
+  }, []);
+  const cancelMentionClose = useCallback(() => {
+    if (mentionCloseTimer.current) {
+      clearTimeout(mentionCloseTimer.current);
+      mentionCloseTimer.current = null;
+    }
+  }, []);
+  useEffect(() => () => { if (mentionCloseTimer.current) clearTimeout(mentionCloseTimer.current); }, []);
+  useEffect(() => {
+    const root = editorRef.current;
+    if (!root || locked) return;
+    const onOver = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href^="http"]:not([data-note-link])') as HTMLAnchorElement | null;
+      if (!a || !root.contains(a)) return;
+      const host = a.closest<HTMLElement>("[data-block-id]");
+      const blockId = host?.dataset.blockId;
+      const url = a.getAttribute("href");
+      if (!blockId || !url) return;
+      cancelMentionClose();
+      const mount = a.querySelector("i[data-ext-link-icon]");
+      const title = Array.from(a.childNodes)
+        .filter((n) => n !== mount)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .trim() || domainOf(url);
+      setMentionHover({ blockId, url, title, rect: a.getBoundingClientRect() });
+    };
+    const onOut = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href^="http"]:not([data-note-link])');
+      if (a && root.contains(a)) scheduleMentionClose();
+    };
+    root.addEventListener("mouseover", onOver);
+    root.addEventListener("mouseout", onOut);
+    return () => {
+      root.removeEventListener("mouseover", onOver);
+      root.removeEventListener("mouseout", onOut);
+    };
+  }, [cancelMentionClose, locked, scheduleMentionClose]);
   const [cellSel, setCellSel] = useState<{ el: HTMLDivElement; x: number; y: number; onSync: () => void } | null>(null);
   // Multi-block selection range (inclusive indices). Covers both mouse drag
   // across blocks and layered ⌘A (whole page = { anchor: 0, focus: len - 1 }).
@@ -1910,8 +1953,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     // split into real blocks (code fences, headings, lists, tables, quotes, paragraphs)
     // instead of dumping everything into a single block.
     if (text.includes("\n")) {
-      const autoBm = settings.smartUrl !== "off" && settings.smartUrl !== "plain";
-      const parsed = enhancePastedBlocks(markdownToBlocks(text), htmlClip, autoBm, domainOf);
+      const urlMode = settings.smartUrl === "bookmark"
+        ? "bookmark"
+        : settings.smartUrl === "mention" || settings.smartUrl === "link"
+          ? "mention"
+          : null;
+      const parsed = enhancePastedBlocks(markdownToBlocks(text), htmlClip, urlMode, domainOf);
       const hasMulti = parsed.length > 1;
       const hasStructuredSingle = parsed.length === 1 && parsed[0].type !== "paragraph";
       if (hasMulti || (hasStructuredSingle && (!block || block.text.trim() === ""))) {
@@ -1928,7 +1975,7 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
         }
       }
     }
-    const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
+    const { mention, bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
     // Resolve the editable with a DOM fallback (ref maps can lag remounts),
     // then guarantee a caret inside it — paste must never silently drop.
@@ -1947,6 +1994,15 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
       return s2;
     };
     if (bookmark) {
+      const initialLabel = domainOf(url) || url;
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("bookmark"), text: initialLabel, url }));
+      } else {
+        morphBlock(id, "bookmark", { clearText: true, seed: { text: initialLabel, url }, focus: "start" });
+      }
+      return;
+    }
+    if (mention) {
       const initialLabel = domainOf(url) || url;
       ensureCaret();
       insertHtmlAtCaret(`<a href="${escapeHtml(url)}" contenteditable="false" class="cursor-pointer underline decoration-primary/40 underline-offset-2">${escapeHtml(initialLabel)}</a>&nbsp;`);
@@ -2125,9 +2181,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
     }
     // Bare URL: keep as inline bookmark link inside paragraphs, to-dos, and lists
     // so text can always be typed before/after and cursor navigation never breaks.
-    const { bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
+    const { mention, bookmark, suggest } = decorateUrlPaste(text, settings.smartUrl);
     const url = text.trim();
     if (bookmark) {
+      e.preventDefault();
+      const initialLabel = domainOf(url) || url;
+      if (block && block.text.trim()) {
+        insertAfter(id, () => ({ ...emptyBlock("bookmark"), text: initialLabel, url }));
+      } else {
+        morphBlock(id, "bookmark", { clearText: true, seed: { text: initialLabel, url }, focus: "start" });
+      }
+    } else if (mention) {
       e.preventDefault();
       const initialLabel = domainOf(url) || url;
       const mdLink = `[${initialLabel}](${url})`;
@@ -2650,8 +2714,12 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             bodyText = lines.slice(firstIdx + 1).join("\n");
           }
           const htmlClip = e.clipboardData?.getData("text/html") ?? "";
-          const autoBm = settings.smartUrl === "bookmark" || settings.smartUrl === "link";
-          const parsed = enhancePastedBlocks(markdownToBlocks(bodyText), htmlClip, autoBm, domainOf);
+          const urlMode = settings.smartUrl === "bookmark"
+            ? "bookmark"
+            : settings.smartUrl === "mention" || settings.smartUrl === "link"
+              ? "mention"
+              : null;
+          const parsed = enhancePastedBlocks(markdownToBlocks(bodyText), htmlClip, urlMode, domainOf);
           const bodyEmpty = blocks.length === 1 && blocks[0].type === "paragraph" && !blocks[0].text.trim() && !blocks[0].table;
           const nextBlocks = bodyEmpty ? parsed : [...parsed, ...blocks];
           commit(nextTitle, nextBlocks);
@@ -2995,35 +3063,17 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
             )}
             {b.type === "table" && <TableBlock block={b} locked={locked} onPatch={(p) => patchBlock(b.id, p)} onCellSelect={setCellSel} />}
             {b.type === "bookmark" && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <BookmarkPill
-                  block={b}
-                  fallbackIcon={settings.linkIcon}
-                  onPatch={(p) => patchBlock(b.id, p)}
-                  onInsertAfter={locked ? undefined : () => {
-                    const next = blocks[idx + 1];
-                    if (next && next.type === "paragraph" && !next.text.trim()) {
-                      focusBlock(next.id, "start");
-                    } else {
-                      insertAfter(b.id, () => emptyBlock());
-                    }
-                  }}
-                />
-                {!locked && (
-                  <span
-                    aria-hidden="true"
-                    className="min-h-[1.5em] min-w-[24px] flex-1 cursor-text"
-                    onClick={() => {
-                      const next = blocks[idx + 1];
-                      if (next && next.type === "paragraph" && !next.text.trim()) {
-                        focusBlock(next.id, "start");
-                      } else {
-                        insertAfter(b.id, () => emptyBlock());
-                      }
-                    }}
-                  />
-                )}
-              </div>
+              <BookmarkCard
+                block={b}
+                fallbackIcon={settings.linkIcon}
+                locked={locked}
+                onPatch={(p) => patchBlock(b.id, p)}
+                onConvertToMention={locked ? undefined : () => {
+                  const u = b.url ?? "";
+                  const label = (b.text || domainOf(u) || u).replace(/[\[\]]/g, "");
+                  morphBlock(b.id, "paragraph", { clearText: true, seed: { text: `[${label}](${u}) `, url: undefined }, focus: "end" });
+                }}
+              />
             )}
             {b.type === "image" && (
               b.url ? (
@@ -3081,12 +3131,36 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           {suggestUrl?.blockId === b.id && (
             <div className="mt-1.5 flex items-center gap-2 rounded-xl border noto-border bg-[var(--noto-hover)] px-3 py-2 text-xs">
               <Link className="h-3.5 w-3.5 text-[var(--noto-text-secondary)]" />
-              <span className="flex-1 truncate">Convert to bookmark for <strong>{domainOf(suggestUrl.url)}</strong>?</span>
+              <span className="flex-1 truncate">Convert <strong>{domainOf(suggestUrl.url)}</strong>?</span>
               <Button color="secondary" variant="soft" size="2xs" pill={false}
-                onClick={() => { patchBlock(b.id, { type: "bookmark", text: domainOf(suggestUrl.url), url: suggestUrl.url }); setSuggestUrl(null); }}>
+                onClick={() => {
+                  const u = suggestUrl.url;
+                  const label = domainOf(u) || u;
+                  const md = `[${label}](${u})`;
+                  const curText = b.text;
+                  const nextText = curText.includes(u) ? curText.replace(u, md) : (curText.trim() ? `${curText} ${md}` : md);
+                  patchBlock(b.id, { text: nextText });
+                  const el = richRefs.current.get(b.id);
+                  if (el) el.innerHTML = renderInline(nextText);
+                  void unfurlUrl(u).then((meta) => {
+                    if (!meta?.title) return;
+                    const nice = flipSiteTitle(meta.title, meta.site || label, u).replace(/[\[\]]/g, "");
+                    if (!nice) return;
+                    patchBlock(b.id, { text: nextText.replace(md, `[${nice}](${u})`) });
+                  });
+                  setSuggestUrl(null);
+                }}>
+                Mention
+              </Button>
+              <Button color="secondary" variant="soft" size="2xs" pill={false}
+                onClick={() => {
+                  const u = suggestUrl.url;
+                  morphBlock(b.id, "bookmark", { clearText: true, seed: { text: domainOf(u), url: u }, focus: "start" });
+                  setSuggestUrl(null);
+                }}>
                 Bookmark
               </Button>
-              <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => setSuggestUrl(null)}>Keep plain</Button>
+              <Button color="secondary" variant="ghost" size="2xs" pill={false} onClick={() => setSuggestUrl(null)}>Keep link</Button>
             </div>
           )}
         </div>
@@ -3233,6 +3307,58 @@ export function Editor({ note, settings, onChange, autoFocusTitle, notes, onOpen
           appendAtEnd();
         }}
       />
+      {mentionHover && !locked && (
+        <MentionPopover
+          anchorRect={mentionHover.rect}
+          url={mentionHover.url}
+          title={mentionHover.title}
+          onMouseEnter={cancelMentionClose}
+          onMouseLeave={scheduleMentionClose}
+          onClose={() => setMentionHover(null)}
+          onEdit={(nextTitle, nextUrl) => {
+            const { blockId, url: oldUrl } = mentionHover;
+            const cur = snapRef.current.blocks.find((blk) => blk.id === blockId);
+            if (!cur) return;
+            const escaped = oldUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const nextText = cur.text.replace(new RegExp(`\\[[^\\]]*\\]\\(${escaped}\\)`), `[${nextTitle.replace(/[\[\]]/g, "")}](${nextUrl})`);
+            patchBlock(blockId, { text: nextText });
+            const el = richRefs.current.get(blockId);
+            if (el) el.innerHTML = renderInline(nextText);
+          }}
+          onConvertToBookmark={() => {
+            const { blockId, url: targetUrl, title: targetTitle } = mentionHover;
+            const cur = snapRef.current.blocks.find((blk) => blk.id === blockId);
+            if (!cur) return;
+            const escaped = targetUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const remaining = cur.text
+              .replace(new RegExp(`\\[[^\\]]*\\]\\(${escaped}\\)`), "")
+              .replace(new RegExp(escaped), "")
+              .trim();
+            if (!remaining) {
+              morphBlock(blockId, "bookmark", { clearText: true, seed: { text: targetTitle || domainOf(targetUrl), url: targetUrl }, focus: "start" });
+            } else {
+              patchBlock(blockId, { text: remaining });
+              const el = richRefs.current.get(blockId);
+              if (el) el.innerHTML = renderInline(remaining);
+              insertAfter(blockId, () => ({ ...emptyBlock("bookmark"), text: targetTitle || domainOf(targetUrl), url: targetUrl }));
+            }
+          }}
+          onRemoveLink={() => {
+            const { blockId, url: targetUrl } = mentionHover;
+            const cur = snapRef.current.blocks.find((blk) => blk.id === blockId);
+            if (!cur) return;
+            const escaped = targetUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const nextText = cur.text
+              .replace(new RegExp(`\\[([^\\]]*)\\]\\(${escaped}\\)`, "g"), "$1")
+              .replace(new RegExp(escaped, "g"), "")
+              .replace(/\s{2,}/g, " ")
+              .trim();
+            patchBlock(blockId, { text: nextText });
+            const el = richRefs.current.get(blockId);
+            if (el) el.innerHTML = renderInline(nextText);
+          }}
+        />
+      )}
       {bulletPick && onBulletStyle && (
         <>
           <div className="fixed inset-0 z-40" onMouseDown={() => setBulletPick(null)} />

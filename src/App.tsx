@@ -84,7 +84,7 @@ export default function App() {
     setZoomHud(Math.round((scale / 16) * 100));
     zoomTimer.current = window.setTimeout(() => setZoomHud(null), 1200);
   }, []);
-  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; kind: "link" | "image"; url: string; text: string; blockIdx?: number } | null>(null);
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; kind: "link" | "image"; url: string; text: string; blockIdx?: number; blockId?: string } | null>(null);
   const [settingsSection, setSettingsSection] = useState<"Appearance" | "Editor" | "Organize" | "Keyboard" | "Data" | "About" | undefined>(undefined);
   const updater = useUpdater();
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -219,6 +219,7 @@ export default function App() {
       const t = e.target as HTMLElement | null;
       const blockEl = t?.closest?.("[data-block-idx]") as HTMLElement | null;
       const blockIdx = blockEl ? Number(blockEl.dataset.blockIdx) : undefined;
+      const blockId = blockEl?.dataset.blockId;
       const tagged = t?.closest?.("[data-link-url]") as HTMLElement | null;
       const anchor = t?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (tagged || anchor) {
@@ -226,7 +227,7 @@ export default function App() {
         if (!/^https?:\/\//i.test(raw)) return;
         e.preventDefault();
         const label = tagged?.dataset.linkText || anchor?.textContent || raw;
-        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "link", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx });
+        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "link", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx, blockId });
         return;
       }
       const img = blockEl ? (t?.closest?.("img") as HTMLImageElement | null) : null;
@@ -235,7 +236,7 @@ export default function App() {
         if (!raw) return;
         e.preventDefault();
         const label = img.alt || raw;
-        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "image", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx });
+        setLinkMenu({ x: e.clientX, y: e.clientY, kind: "image", url: raw, text: label.trim().slice(0, 120) || raw, blockIdx, blockId });
       }
     };
     const dismiss = () => setLinkMenu(null);
@@ -1529,14 +1530,12 @@ export default function App() {
         </div>
       )}
       {linkMenu && (() => {
-        const targetBlock = activeNote && !activeNote.locked && linkMenu.blockIdx !== undefined
-          ? activeNote.blocks[linkMenu.blockIdx]
+        const resolvedBlockId = linkMenu.blockId
+          ?? (activeNote && linkMenu.blockIdx !== undefined ? activeNote.blocks[linkMenu.blockIdx]?.id : undefined);
+        const targetBlock = activeNote && !activeNote.locked && resolvedBlockId
+          ? activeNote.blocks.find((blk) => blk.id === resolvedBlockId)
           : undefined;
-        const canRemove = !!targetBlock && (
-          linkMenu.kind === "image"
-            ? targetBlock.type === "image"
-            : true
-        );
+        const canMutate = !!activeNote && !activeNote.locked && !!resolvedBlockId;
         const copyImageToClipboard = (src: string) => {
           void (async () => {
             try {
@@ -1579,11 +1578,11 @@ export default function App() {
                   run: () => void copyLinkText("Link", linkMenu.url),
                 },
               ] : []),
-              ...(canRemove && targetBlock ? [
+              ...(canMutate && resolvedBlockId ? [
                 {
                   label: "Duplicate", shortcut: "D", icon: <ComposeEditSquare className="h-3 w-3" />,
                   run: () => {
-                    window.dispatchEvent(new CustomEvent("noto:duplicate-block", { detail: { blockId: targetBlock.id } }));
+                    window.dispatchEvent(new CustomEvent("noto:duplicate-block", { detail: { blockId: resolvedBlockId } }));
                     setLinkMenu(null);
                   },
                 },
@@ -1612,17 +1611,17 @@ export default function App() {
                 },
               },
             ];
-        if (canRemove && targetBlock) {
+        if (canMutate && resolvedBlockId) {
           items.push({
             label: linkMenu.kind === "image" ? "Delete" : "Remove link",
             shortcut: linkMenu.kind === "image" ? "⌫" : undefined,
             icon: <Trash className="h-3 w-3" />,
             danger: true,
             run: () => {
-              if (targetBlock.type === "bookmark" || targetBlock.type === "image") {
-                window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: targetBlock.id } }));
+              if (linkMenu.kind === "image" || targetBlock?.type === "bookmark" || targetBlock?.type === "image") {
+                window.dispatchEvent(new CustomEvent("noto:delete-block", { detail: { blockId: resolvedBlockId } }));
               } else {
-                window.dispatchEvent(new CustomEvent("noto:remove-inline-link", { detail: { blockId: targetBlock.id, url: linkMenu.url } }));
+                window.dispatchEvent(new CustomEvent("noto:remove-inline-link", { detail: { blockId: resolvedBlockId, url: linkMenu.url } }));
               }
               setLinkMenu(null);
             },
@@ -1630,39 +1629,12 @@ export default function App() {
         }
         if (items.length === 0) return null;
         return (
-          <div
-            className="fixed z-[100] min-w-[144px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter"
-            style={{
-              left: Math.min(linkMenu.x, window.innerWidth - 168),
-              top: Math.min(linkMenu.y, window.innerHeight - 160),
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => e.preventDefault()}
-            role="menu"
-            aria-label={linkMenu.kind === "image" ? "Image actions" : "Link actions"}
-          >
-            {items.map((item) => (
-              <div key={item.label}>
-                {item.sepBefore && <div className="my-[3px] h-px bg-[var(--noto-border)]" />}
-                <button
-                  type="button"
-                  onClick={item.run}
-                  className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left leading-none transition-colors hover:bg-[var(--noto-hover)]",
-                    item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
-                  )}
-                >
-                  <span className={cn("shrink-0", item.danger ? "text-[#ef6461]" : "text-[var(--noto-text-secondary)]")}>{item.icon}</span>
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.shortcut && (
-                    <span className={cn("text-[10px]", item.danger ? "opacity-70" : "text-[var(--noto-text-tertiary)]")}>
-                      {item.shortcut}
-                    </span>
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
+          <LinkContextMenu
+            x={linkMenu.x}
+            y={linkMenu.y}
+            kind={linkMenu.kind}
+            items={items}
+          />
         );
       })()}
       {zoomHud !== null && (
@@ -1678,6 +1650,76 @@ export default function App() {
           className: "noto-toast",
         }}
       />
+    </div>
+  );
+}
+
+type ContextMenuItem = {
+  label: string;
+  shortcut?: string;
+  icon: React.ReactNode;
+  danger?: boolean;
+  sepBefore?: boolean;
+  run: () => void;
+};
+
+function LinkContextMenu({ x, y, kind, items }: {
+  x: number;
+  y: number;
+  kind: "link" | "image";
+  items: ContextMenuItem[];
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const target = items.find((item) => {
+        if (!item.shortcut) return false;
+        if (item.shortcut === "⌫") return key === "backspace" || key === "delete";
+        return item.shortcut.toLowerCase() === key;
+      });
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      target.run();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [items]);
+
+  return (
+    <div
+      className="fixed z-[100] min-w-[148px] rounded-[10px] border noto-border bg-[var(--noto-elevated)]/95 p-[3px] text-[11.5px] shadow-2xl backdrop-blur-2xl fade-enter"
+      style={{
+        left: Math.min(x, window.innerWidth - 172),
+        top: Math.min(y, window.innerHeight - 168),
+      }}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+      role="menu"
+      aria-label={kind === "image" ? "Image actions" : "Link actions"}
+    >
+      {items.map((item) => (
+        <div key={item.label}>
+          {item.sepBefore && <div className="my-[3px] h-px bg-[var(--noto-border)]" />}
+          <button
+            type="button"
+            onClick={item.run}
+            className={cn(
+              "flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-[5px] text-left leading-none transition-colors hover:bg-[var(--noto-hover)]",
+              item.danger ? "text-[#ef6461]" : "text-[var(--noto-text)]",
+            )}
+          >
+            <span className={cn("shrink-0", item.danger ? "text-[#ef6461]" : "text-[var(--noto-text-secondary)]")}>{item.icon}</span>
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.shortcut && (
+              <span className={cn("text-[10px]", item.danger ? "opacity-70" : "text-[var(--noto-text-tertiary)]")}>
+                {item.shortcut}
+              </span>
+            )}
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
