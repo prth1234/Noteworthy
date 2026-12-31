@@ -471,33 +471,56 @@ export function SettingsDialog(p: Props) {
                       <SegmentedControl.Option value="squiggle">Squiggle</SegmentedControl.Option>
                     </SegmentedControl>
                     <div className="flex items-center gap-1.5">
-                      {[
-                        { value: "default", label: "Theme default", swatch: "var(--noto-active)", checkClass: "text-[var(--noto-text)]" },
-                        { value: "#ffe32e", label: "Yellow", swatch: "#ffe32e", checkClass: "text-[#111111]" },
-                        { value: "#60a5fa", label: "Blue", swatch: "#60a5fa", checkClass: "text-white" },
-                        { value: "#34d399", label: "Emerald", swatch: "#34d399", checkClass: "text-[#111111]" },
-                        { value: "#f472b6", label: "Pink", swatch: "#f472b6", checkClass: "text-white" },
-                        { value: "#c084fc", label: "Violet", swatch: "#c084fc", checkClass: "text-white" },
-                        { value: "#f87171", label: "Coral", swatch: "#f87171", checkClass: "text-white" },
-                        { value: "#ffffff", label: "White", swatch: "#ffffff", checkClass: "text-[#111111]" },
-                      ].map((c) => {
+                      {(() => {
+                        const presets = [
+                          { value: "default", label: "Theme default", swatch: "var(--noto-active)", checkClass: "text-[var(--noto-text)]" },
+                          { value: "#ffe32e", label: "Yellow", swatch: "#ffe32e", checkClass: "text-[#111111]" },
+                          { value: "#60a5fa", label: "Blue", swatch: "#60a5fa", checkClass: "text-white" },
+                          { value: "#34d399", label: "Emerald", swatch: "#34d399", checkClass: "text-[#111111]" },
+                          { value: "#f472b6", label: "Pink", swatch: "#f472b6", checkClass: "text-white" },
+                          { value: "#c084fc", label: "Violet", swatch: "#c084fc", checkClass: "text-white" },
+                          { value: "#f87171", label: "Coral", swatch: "#f87171", checkClass: "text-white" },
+                          { value: "#ffffff", label: "White", swatch: "#ffffff", checkClass: "text-[#111111]" },
+                        ];
                         const cur = s.sidebarSelectionColor ?? "#ffe32e";
-                        const active = cur === c.value;
+                        const isCustom = /^#[0-9a-f]{6}$/i.test(cur) && !presets.some((x) => x.value.toLowerCase() === cur.toLowerCase());
                         return (
-                          <button
-                            key={c.label}
-                            type="button"
-                            title={c.label}
-                            aria-label={`Sidebar selection color: ${c.label}`}
-                            aria-pressed={active}
-                            onClick={() => set({ sidebarSelectionColor: c.value })}
-                            className="flex h-5 w-5 items-center justify-center rounded-full"
-                            style={{ background: c.swatch }}
-                          >
-                            {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
-                          </button>
+                          <>
+                            {presets.map((c) => {
+                              const active = cur.toLowerCase() === c.value.toLowerCase();
+                              return (
+                                <button
+                                  key={c.label}
+                                  type="button"
+                                  title={c.label}
+                                  aria-label={`Sidebar selection color: ${c.label}`}
+                                  aria-pressed={active}
+                                  onClick={() => set({ sidebarSelectionColor: c.value })}
+                                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
+                                  style={{ background: c.swatch }}
+                                >
+                                  {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
+                                </button>
+                              );
+                            })}
+                            <label
+                              title="Custom color"
+                              className={cn(
+                                "relative flex h-5 w-5 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--noto-border-strong)] bg-[conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)] transition-transform hover:scale-110",
+                                isCustom && "ring-2 ring-[var(--noto-text)] ring-offset-1 ring-offset-[var(--noto-canvas)]",
+                              )}
+                            >
+                              <input
+                                type="color"
+                                aria-label="Pick custom sidebar selection color"
+                                value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : "#ffe32e"}
+                                onChange={(e) => set({ sidebarSelectionColor: e.target.value })}
+                                className="absolute inset-0 cursor-pointer opacity-0"
+                              />
+                            </label>
+                          </>
                         );
-                      })}
+                      })()}
                     </div>
                   </div>
                 </Row>
@@ -517,32 +540,56 @@ export function SettingsDialog(p: Props) {
                         />
                       </div>
                       <div className="flex items-center gap-1.5">
-                        {[
-                          { value: "", label: "Default", checkClass: "text-[var(--noto-canvas)]" },
-                          { value: "#ffffff", label: "White", checkClass: "text-[#111111]" },
-                          { value: "#94a3b8", label: "Slate", checkClass: "text-white" },
-                          { value: "#60a5fa", label: "Blue", checkClass: "text-white" },
-                          { value: "#34d399", label: "Emerald", checkClass: "text-[#111111]" },
-                          { value: "#fbbf24", label: "Amber", checkClass: "text-[#111111]" },
-                          { value: "#f87171", label: "Coral", checkClass: "text-white" },
-                          { value: "#c084fc", label: "Violet", checkClass: "text-white" },
-                        ].map((c) => {
-                          const active = (s.appTitleColor ?? "") === c.value;
+                        {(() => {
+                          const presets = [
+                            { value: "", label: "Default", checkClass: "text-[var(--noto-canvas)]" },
+                            { value: "#ffffff", label: "White", checkClass: "text-[#111111]" },
+                            { value: "#94a3b8", label: "Slate", checkClass: "text-white" },
+                            { value: "#60a5fa", label: "Blue", checkClass: "text-white" },
+                            { value: "#34d399", label: "Emerald", checkClass: "text-[#111111]" },
+                            { value: "#fbbf24", label: "Amber", checkClass: "text-[#111111]" },
+                            { value: "#f87171", label: "Coral", checkClass: "text-white" },
+                            { value: "#c084fc", label: "Violet", checkClass: "text-white" },
+                          ];
+                          const cur = s.appTitleColor ?? "";
+                          const isCustom = /^#[0-9a-f]{6}$/i.test(cur) && !presets.some((x) => x.value.toLowerCase() === cur.toLowerCase());
                           return (
-                            <button
-                              key={c.label}
-                              type="button"
-                              title={c.label}
-                              aria-label={`Heading color: ${c.label}`}
-                              aria-pressed={active}
-                              onClick={() => set({ appTitleColor: c.value })}
-                              className="flex h-5 w-5 items-center justify-center rounded-full"
-                              style={{ backgroundColor: c.value || "var(--noto-text)" }}
-                            >
-                              {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
-                            </button>
+                            <>
+                              {presets.map((c) => {
+                                const active = cur.toLowerCase() === c.value.toLowerCase();
+                                return (
+                                  <button
+                                    key={c.label}
+                                    type="button"
+                                    title={c.label}
+                                    aria-label={`Heading color: ${c.label}`}
+                                    aria-pressed={active}
+                                    onClick={() => set({ appTitleColor: c.value })}
+                                    className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
+                                    style={{ backgroundColor: c.value || "var(--noto-text)" }}
+                                  >
+                                    {active && <Check className={cn("h-3 w-3", c.checkClass)} />}
+                                  </button>
+                                );
+                              })}
+                              <label
+                                title="Custom color"
+                                className={cn(
+                                  "relative flex h-5 w-5 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--noto-border-strong)] bg-[conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)] transition-transform hover:scale-110",
+                                  isCustom && "ring-2 ring-[var(--noto-text)] ring-offset-1 ring-offset-[var(--noto-canvas)]",
+                                )}
+                              >
+                                <input
+                                  type="color"
+                                  aria-label="Pick custom heading color"
+                                  value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : "#60a5fa"}
+                                  onChange={(e) => set({ appTitleColor: e.target.value })}
+                                  className="absolute inset-0 cursor-pointer opacity-0"
+                                />
+                              </label>
+                            </>
                           );
-                        })}
+                        })()}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
@@ -766,16 +813,21 @@ export function SettingsDialog(p: Props) {
                       );
                     })}
                     <label
-                      title="Custom hex color"
-                      className="flex h-6 cursor-pointer items-center gap-1.5 rounded-full border noto-border px-2 text-[11px] text-[var(--noto-text-secondary)] hover:bg-[var(--noto-hover)]"
+                      title="Custom color"
+                      className={cn(
+                        "relative flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--noto-border-strong)] bg-[conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)] transition-transform hover:scale-110",
+                        /^#[0-9a-f]{6}$/i.test(s.selectionColor ?? "") &&
+                          !["#3b82f6", "#8b5cf6", "#ec4899", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#ef4444"].includes((s.selectionColor ?? "").toLowerCase()) &&
+                          "ring-2 ring-[var(--noto-text)] ring-offset-1 ring-offset-[var(--noto-canvas)]",
+                      )}
                     >
                       <input
                         type="color"
+                        aria-label="Pick custom highlight color"
                         value={/^#[0-9a-f]{6}$/i.test(s.selectionColor ?? "") ? s.selectionColor : "#3b82f6"}
                         onChange={(e) => set({ selectionColor: e.target.value })}
-                        className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                        className="absolute inset-0 cursor-pointer opacity-0"
                       />
-                      <span>Custom</span>
                     </label>
                     <span
                       className="ml-auto px-2.5 py-0.5 text-[12px] text-[var(--noto-text)]"

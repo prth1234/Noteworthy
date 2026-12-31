@@ -314,7 +314,7 @@ export function TagAvatarCustomizer({
                 aria-label={c.label}
                 onClick={() => onUpdate({ color: c.id, customColor: undefined, variant })}
                 className={cn(
-                  "cursor-pointer rounded-full transition-transform hover:scale-105",
+                  "flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105",
                   selected && "ring-2 ring-[var(--noto-text)] ring-offset-1 ring-offset-[var(--noto-elevated)]",
                 )}
               >

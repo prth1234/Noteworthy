@@ -114,34 +114,60 @@ export function FormatMenu({ x, y, blockType, onAction, onTurnInto, onUnlock }: 
         <div className="mt-1 space-y-1.5 border-t noto-border px-1.5 pb-1 pt-1.5">
           <div>
             <div className="mb-1 text-[10.5px] text-[var(--noto-text-secondary)]">Text</div>
-            <div className="grid grid-cols-10 gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {TEXT_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
                   title={c}
                   onClick={() => onAction("color", c)}
-                  className="flex h-4 w-4 items-center justify-center rounded border noto-border text-[11px] font-bold hover:scale-110"
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded border noto-border text-[11px] font-bold hover:scale-110"
                   style={{ color: c }}
                 >
                   A
                 </button>
               ))}
+              <label
+                title="Custom text color"
+                onMouseDown={(e) => e.stopPropagation()}
+                className="relative flex h-4 w-4 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--noto-border-strong)] bg-[conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)] transition-transform hover:scale-110"
+              >
+                <input
+                  type="color"
+                  aria-label="Pick custom text color"
+                  defaultValue="#60a5fa"
+                  onChange={(e) => onAction("color", e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
             </div>
           </div>
           <div>
             <div className="mb-1 text-[10.5px] text-[var(--noto-text-secondary)]">Highlight</div>
-            <div className="grid grid-cols-10 gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {BG_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
                   title={c}
                   onClick={() => onAction("bg", c)}
-                  className="h-4 w-4 rounded border noto-border hover:scale-110"
+                  className="h-4 w-4 cursor-pointer rounded border noto-border hover:scale-110"
                   style={{ background: c }}
                 />
               ))}
+              <label
+                title="Custom highlight color"
+                onMouseDown={(e) => e.stopPropagation()}
+                className="relative flex h-4 w-4 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--noto-border-strong)] bg-[conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)] transition-transform hover:scale-110"
+              >
+                <input
+                  type="color"
+                  aria-label="Pick custom highlight color"
+                  defaultValue="#3b82f6"
+                  onChange={(e) => onAction("bg", e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
             </div>
           </div>
         </div>

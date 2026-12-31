@@ -363,7 +363,7 @@ export function Sidebar(p: Props) {
 
   const linkLabelClass = "underline-offset-[3px] decoration-[var(--noto-border-strong)] group-hover:underline group-hover:decoration-[var(--noto-text)]";
   const sidebarIconBtn =
-    "flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]";
+    "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-active)] hover:text-[var(--noto-text)]";
   const sidebarPillBtn =
     "cursor-pointer rounded-full px-1.5 py-0.5 text-[11px] transition-colors hover:bg-[var(--noto-active)]";
 
@@ -492,18 +492,20 @@ export function Sidebar(p: Props) {
                       side="top"
                       compact
                     >
-                      <TagAvatar
-                        tag={t}
-                        size={24}
-                        active={active}
-                        onClick={() => setSection(active ? "all" : key)}
-                        onContextMenu={(e) => {
-                          if (!p.onUpdateTag && !p.onSetTagColor) return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setAvatarColorMenu({ id: t.id, x: e.clientX, y: e.clientY });
-                        }}
-                      />
+                      <span className="inline-flex">
+                        <TagAvatar
+                          tag={t}
+                          size={24}
+                          active={active}
+                          onClick={() => setSection(active ? "all" : key)}
+                          onContextMenu={(e) => {
+                            if (!p.onUpdateTag && !p.onSetTagColor) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setAvatarColorMenu({ id: t.id, x: e.clientX, y: e.clientY });
+                          }}
+                        />
+                      </span>
                     </Tooltip>
                   );
                 })}
@@ -540,7 +542,7 @@ export function Sidebar(p: Props) {
                     type="button"
                     onClick={() => setSection("all")}
                     aria-label="Clear tag filter"
-                    className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--noto-text-tertiary)] transition-colors hover:bg-[var(--noto-hover)] hover:text-[var(--noto-text)]"
+                    className={cn(sidebarIconBtn, "shrink-0")}
                   >
                     <XCircleCrossedClose className="h-3.5 w-3.5" />
                   </button>
