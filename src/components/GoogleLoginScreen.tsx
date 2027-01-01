@@ -77,7 +77,7 @@ export function GoogleLoginScreen({
         </h1>
 
         {error && (
-          <p className="mt-4 rounded-lg bg-red-500/15 px-3 py-1.5 text-[12.5px] text-red-300 backdrop-blur-sm">
+          <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-1.5 text-[12.5px] text-red-600">
             {error}
           </p>
         )}
@@ -87,7 +87,7 @@ export function GoogleLoginScreen({
             type="button"
             disabled={busy}
             onClick={() => { void handleSignIn(); }}
-            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-dashed border-white/25 bg-transparent px-4 text-[13.5px] font-medium text-white transition-colors hover:border-white/45 hover:bg-white/[0.04] active:scale-[0.985] disabled:opacity-50"
+            className="flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-black/20 bg-white/75 px-4 text-[13.5px] font-medium text-[#111111] backdrop-blur-sm transition-colors hover:border-black/40 hover:bg-black/[0.04] active:scale-[0.985] disabled:opacity-50"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />

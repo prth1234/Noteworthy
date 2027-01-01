@@ -109,7 +109,7 @@ export function GoogleLoginScreen({
         </h1>
 
         {error && (
-          <p style={{ marginTop: 14, fontSize: 12.5, color: "#fca5a5", background: "rgba(239,68,68,0.15)", padding: "6px 12px", borderRadius: 8 }}>{error}</p>
+          <p style={{ marginTop: 14, fontSize: 12.5, color: "#dc2626", background: "rgba(239,68,68,0.1)", padding: "6px 12px", borderRadius: 8 }}>{error}</p>
         )}
 
         <div style={{ marginTop: 28, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -119,21 +119,22 @@ export function GoogleLoginScreen({
             onClick={() => { void handleSignIn(); }}
             onMouseEnter={(e) => {
               const el = e.currentTarget as HTMLButtonElement;
-              el.style.borderColor = "rgba(255, 255, 255, 0.45)";
-              el.style.background = "rgba(255, 255, 255, 0.04)";
+              el.style.borderColor = "rgba(0, 0, 0, 0.4)";
+              el.style.background = "rgba(0, 0, 0, 0.04)";
             }}
             onMouseLeave={(e) => {
               const el = e.currentTarget as HTMLButtonElement;
-              el.style.borderColor = "rgba(255, 255, 255, 0.25)";
-              el.style.background = "transparent";
+              el.style.borderColor = "rgba(0, 0, 0, 0.2)";
+              el.style.background = "rgba(255, 255, 255, 0.75)";
             }}
             style={{
               height: 44,
               width: "100%",
               borderRadius: 12,
-              background: "transparent",
-              border: "1px dashed rgba(255, 255, 255, 0.25)",
-              color: "#ffffff",
+              background: "rgba(255, 255, 255, 0.75)",
+              border: "1px dashed rgba(0, 0, 0, 0.2)",
+              color: "#111111",
+              cursor: "pointer",
               fontSize: 13.5,
               fontWeight: 500,
               display: "flex",
