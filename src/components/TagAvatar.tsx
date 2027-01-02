@@ -94,10 +94,14 @@ export function TagAvatar({
   const isColored = hasCustomHex || sdkColor !== null;
 
   const shapeCls = shape === "rounded" ? "!rounded-[7px]" : undefined;
-  const iconScaleCls = size <= 20 ? "h-3 w-3" : size >= 28 ? "h-4 w-4" : "h-3.5 w-3.5";
+  const iconPx = Math.max(9, Math.round(size * 0.58));
 
   const TagGlyph = (props: { className?: string }) => (
-    <NoteIcon id={tag.icon} className={cn(iconScaleCls, props.className)} />
+    <NoteIcon
+      id={tag.icon}
+      style={{ width: iconPx, height: iconPx, fontSize: iconPx }}
+      className={cn("shrink-0", props.className)}
+    />
   );
 
   // Content props passed directly to OpenAI SDK UI <Avatar>

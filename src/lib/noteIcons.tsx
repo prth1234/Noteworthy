@@ -13,7 +13,7 @@ import { cn } from "./utils";
 export interface IconOption {
   id: string;
   label: string;
-  Icon?: ComponentType<{ className?: string }>;
+  Icon?: ComponentType<{ className?: string; style?: React.CSSProperties }>;
   emoji?: string;
 }
 
@@ -80,25 +80,26 @@ export function normalizeCustomIcon(raw: string): string {
   return isCustomImage(value) || EMOJI_RE.test(value) ? value : `custom:${value.slice(0, 3)}`;
 }
 
-function Glyph({ opt, className }: { opt: IconOption; className?: string }) {
+function Glyph({ opt, className, style }: { opt: IconOption; className?: string; style?: React.CSSProperties }) {
   if (opt.emoji) {
     return (
-      <span className={cn("inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[13px] leading-none", className)}>
+      <span style={style} className={cn("inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[13px] leading-none", className)}>
         {opt.emoji}
       </span>
     );
   }
   const C = opt.Icon!;
-  return <C className={className} />;
+  return <C className={className} style={style} />;
 }
 
-export function NoteIcon({ id, className }: { id?: string | null; className?: string }) {
+export function NoteIcon({ id, className, style }: { id?: string | null; className?: string; style?: React.CSSProperties }) {
   if (id && isCustomImage(id)) {
     return (
       <img
         src={id}
         alt=""
         aria-hidden
+        style={style}
         className={cn("h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain", className)}
       />
     );
@@ -106,13 +107,13 @@ export function NoteIcon({ id, className }: { id?: string | null; className?: st
   if (id && isCustomEmoji(id)) {
     const glyph = id.startsWith("custom:") ? id.slice(7) : id;
     return (
-      <span className={cn("inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[13px] leading-none", className)}>
+      <span style={style} className={cn("inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[13px] leading-none", className)}>
         {glyph}
       </span>
     );
   }
   const opt = NOTE_ICONS.find((o) => o.id === id) ?? NOTE_ICONS[0];
-  return <Glyph opt={opt} className={className} />;
+  return <Glyph opt={opt} className={className} style={style} />;
 }
 
 export function FavIcon({ id, className }: { id?: string; className?: string }) {
