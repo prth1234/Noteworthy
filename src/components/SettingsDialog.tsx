@@ -15,7 +15,7 @@ import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import type { GoogleAuthState } from "@/lib/driveSync";
 import type { UpdaterState } from "@/lib/updater";
-import { BULLET_GLYPHS, type BulletStyle, type Note, type Settings, type SmartUrlMode, type Tag } from "@/lib/types";
+import { BULLET_GLYPHS, type BulletStyle, type GrainTarget, type GrainTexture, type Note, type Settings, type SmartUrlMode, type Tag } from "@/lib/types";
 import { THEMES } from "@/lib/themes";
 import { FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { NOTE_ICONS, NoteIcon, normalizeCustomIcon } from "@/lib/noteIcons";
@@ -454,6 +454,47 @@ export function SettingsDialog(p: Props) {
                     checked={s.translucentSidebar}
                     onCheckedChange={(v) => set({ translucentSidebar: v })}
                   />
+                </Row>
+                <Row
+                  label="Texture & grain"
+                  description="Add subtle film grain to the sidebar, main editor, or both."
+                  stack
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <SegmentedControl
+                        aria-label="Grain area"
+                        size="xs"
+                        value={s.grainTarget ?? "sidebar"}
+                        onChange={(v) => set({ grainTarget: v as GrainTarget })}
+                      >
+                        <SegmentedControl.Option value="sidebar">Sidebar</SegmentedControl.Option>
+                        <SegmentedControl.Option value="main">Main</SegmentedControl.Option>
+                        <SegmentedControl.Option value="both">Both</SegmentedControl.Option>
+                      </SegmentedControl>
+                      <div className="w-36">
+                        <Select
+                          size="sm"
+                          value={s.grainTexture ?? "sand"}
+                          onChange={(opt) => set({ grainTexture: opt.value as GrainTexture })}
+                          options={[
+                            { value: "sand", label: "Sand" },
+                            { value: "fine", label: "Fine" },
+                            { value: "paper", label: "Paper" },
+                            { value: "canvas", label: "Canvas" },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                    <Slider
+                      value={s.grainAmount ?? 0}
+                      min={0}
+                      max={60}
+                      step={1}
+                      unit="%"
+                      onChange={(v) => set({ grainAmount: v })}
+                    />
+                  </div>
                 </Row>
                 <Row
                   label="Sidebar selection"

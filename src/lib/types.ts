@@ -93,6 +93,8 @@ export type NoteSort = "created-desc" | "created-asc" | "updated-desc" | "title-
  * - "off":      never convert or suggest
  */
 export type SmartUrlMode = "ask" | "mention" | "bookmark" | "link" | "plain" | "off";
+export type GrainTexture = "sand" | "fine" | "paper" | "canvas";
+export type GrainTarget = "sidebar" | "main" | "both";
 export type BulletStyle = "dot" | "ring" | "dash" | "star" | "diamond" | "arrow" | "square" | "heart";
 
 export const BULLET_GLYPHS: Record<BulletStyle, [string, string, string]> = {
@@ -137,6 +139,9 @@ export interface Settings {
   showTabs: boolean;
   translucentSearch: boolean;
   translucentSidebar: boolean;
+  grainTexture?: GrainTexture;
+  grainAmount?: number;
+  grainTarget?: GrainTarget;
   showAddBlock: boolean;
   noteIcon: string;
   favIcon: string;
@@ -188,6 +193,9 @@ export const DEFAULT_SETTINGS: Settings = {
   showTabs: true,
   translucentSearch: true,
   translucentSidebar: false,
+  grainTexture: "sand",
+  grainAmount: 0,
+  grainTarget: "sidebar",
   showAddBlock: true,
   noteIcon: "apps",
   favIcon: "heart",

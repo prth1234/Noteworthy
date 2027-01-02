@@ -650,3 +650,52 @@ html.quick #root {
     transition: none;
   }
 }
+
+/* Tactile film grain / texture overlay (Settings → Appearance → Texture & grain) */
+:root {
+  --noto-grain-opacity: 0;
+  --noto-grain-blend: multiply;
+  --noto-grain-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] {
+  --noto-grain-blend: overlay;
+}
+[data-grain-texture="fine"] {
+  --noto-grain-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.35' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-grain-texture="paper"] {
+  --noto-grain-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.42' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-grain-texture="canvas"] {
+  --noto-grain-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.65 0.18' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-grain-target="sidebar"] .noto-sidebar,
+[data-grain-target="both"] .noto-sidebar,
+[data-grain-target="main"] .noto-canvas,
+[data-grain-target="both"] .noto-canvas {
+  position: relative;
+}
+
+[data-grain-target="sidebar"] .noto-sidebar::before,
+[data-grain-target="both"] .noto-sidebar::before,
+[data-grain-target="main"] .noto-canvas::before,
+[data-grain-target="both"] .noto-canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--noto-grain-img);
+  background-repeat: repeat;
+  opacity: var(--noto-grain-opacity);
+  mix-blend-mode: var(--noto-grain-blend);
+}
+
+[data-grain-target="sidebar"] .noto-sidebar > *,
+[data-grain-target="both"] .noto-sidebar > *,
+[data-grain-target="main"] .noto-canvas > *,
+[data-grain-target="both"] .noto-canvas > * {
+  position: relative;
+  z-index: 1;
+}

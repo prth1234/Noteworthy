@@ -177,7 +177,11 @@ export default function App() {
     const rad = settings.selectionRadius === "none" ? "0px" : settings.selectionRadius === "lg" ? "14px" : "8px";
     document.documentElement.style.setProperty("--noto-selection", selBg);
     document.documentElement.style.setProperty("--noto-selection-radius", rad);
-  }, [settings.appearance, settings.theme, settings.selectionColor, settings.selectionOpacity, settings.selectionRadius, systemDark]);
+    const grainAmt = Math.max(0, Math.min(60, settings.grainAmount ?? 0));
+    document.documentElement.dataset.grainTarget = grainAmt > 0 ? (settings.grainTarget ?? "sidebar") : "off";
+    document.documentElement.dataset.grainTexture = settings.grainTexture ?? "sand";
+    document.documentElement.style.setProperty("--noto-grain-opacity", String(grainAmt / 100));
+  }, [settings.appearance, settings.theme, settings.selectionColor, settings.selectionOpacity, settings.selectionRadius, settings.grainAmount, settings.grainTarget, settings.grainTexture, systemDark]);
 
   // Resolve Light/Dark/System mode into the active theme id for persistence.
   useEffect(() => {
